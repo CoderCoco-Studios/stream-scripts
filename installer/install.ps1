@@ -3,6 +3,7 @@
 # FIREBOT_SCRIPTS_DIR overrides the target folder (for testing).
 $ErrorActionPreference = 'Stop'
 
+# @spec INST-001, INST-005, GEN-002
 function Get-ScriptsDir {
     if ($env:FIREBOT_SCRIPTS_DIR) {
         return $env:FIREBOT_SCRIPTS_DIR
@@ -22,6 +23,7 @@ function Get-ScriptsDir {
     return Join-Path $root "profiles\$profileName\scripts"
 }
 
+# @spec INST-002, INST-003, INST-004
 try {
     $target = Get-ScriptsDir
     $scripts = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.js' -File)

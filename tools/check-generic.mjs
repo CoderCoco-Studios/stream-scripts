@@ -38,6 +38,7 @@ export function scanText(text) {
   return found;
 }
 
+// @spec GEN-001, GEN-003
 export function check(cwd, range) {
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const problems = [];

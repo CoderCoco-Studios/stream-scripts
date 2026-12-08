@@ -1,6 +1,7 @@
 @echo off
 rem Installs or updates the stream scripts from the latest GitHub release.
 rem STREAM_SCRIPTS_ZIP overrides the download with a local zip (for testing).
+rem @spec INST-005
 setlocal
 
 set "URL=https://github.com/CoderCoco-Studios/stream-scripts/releases/latest/download/stream-scripts.zip"

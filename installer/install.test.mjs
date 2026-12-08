@@ -41,12 +41,14 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     return spawnSync("cmd.exe", ["/d", "/c", join(here, "install.cmd")], { env, encoding: "utf8" });
   }
 
+  // @spec INST-001, GEN-002
   it("INST-001, GEN-002: installs into the logged-in profile it discovers", () => {
     const result = install(release("v1", ["a.js"]));
     expect(result.status, result.stderr).toBe(0);
     expect(existsSync(join(scripts, "a.js"))).toBe(true);
   });
 
+  // @spec INST-002, INST-003
   it("INST-002, INST-003: drops old scripts and keeps unrelated files", () => {
     install(release("v1", ["a.js", "b.js"]));
     writeFileSync(join(scripts, "mine.js"), "keep");
@@ -55,6 +57,7 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(readFileSync(join(scripts, "mine.js"), "utf8")).toBe("keep");
   });
 
+  // @spec INST-004
   it("INST-004: records the files and prints the version", () => {
     const result = install(release("v1", ["a.js"]));
     expect(result.stdout).toContain("Installed stream-scripts v1");
@@ -62,6 +65,7 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(JSON.parse(manifest)).toEqual({ version: "v1", files: ["a.js"] });
   });
 
+  // @spec INST-005
   it("INST-005: fails with a message when the release or Firebot is missing", () => {
     const missingRelease = install(join(root, "none.zip"));
     expect(missingRelease.status).toBe(1);

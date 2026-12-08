@@ -9,6 +9,7 @@ permissions:
   contents: read
 
 jobs:
+  # @spec REL-001
   test:
     strategy:
       fail-fast: false
@@ -29,6 +30,7 @@ jobs:
           npm run build
       - run: npm test
 
+  # @spec GEN-003
   generic:
     runs-on: ubuntu-latest
     steps:

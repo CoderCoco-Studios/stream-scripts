@@ -27,6 +27,7 @@ describe("repository hygiene", () => {
   });
   afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
+  // @spec GEN-001
   it("GEN-001: recognises paths, emails, session links and secrets", () => {
     expect(scanText(unixHome)).toEqual(["user home path"]);
     expect(scanText(windowsHome)).toEqual(["user home path"]);
@@ -36,16 +37,19 @@ describe("repository hygiene", () => {
     expect(scanText("%APPDATA%\\Firebot and $HOME/project " + noreply)).toEqual([]);
   });
 
+  // @spec GEN-001
   it("GEN-001: this repository's tracked files are clean", () => {
     expect(check(fileURLToPath(new URL("..", import.meta.url)))).toEqual([]);
   });
 
+  // @spec GEN-003
   it("GEN-003: reports a violating file", () => {
     writeFileSync(join(repo, "notes.txt"), unixHome);
     git("add", "notes.txt");
     expect(check(repo)).toEqual(["notes.txt: user home path"]);
   });
 
+  // @spec GEN-003
   it("GEN-003: reports a violating commit in the range", () => {
     commit(personalEmail, "change");
     expect(check(repo, "HEAD~1..HEAD")).toHaveLength(2);
@@ -60,6 +64,7 @@ describe("repository hygiene", () => {
     return check(repo, "HEAD~2..HEAD");
   };
 
+  // @spec GEN-003
   it("GEN-003: ignores a tracked file deleted but not yet staged", () => {
     writeFileSync(join(repo, "gone.txt"), "text");
     git("add", "gone.txt");
@@ -67,14 +72,17 @@ describe("repository hygiene", () => {
     expect(check(repo)).toEqual([]);
   });
 
+  // @spec GEN-003
   it("GEN-003: scans added lines that start with ++", () => {
     expect(addThenRemove(`++counter; // ${token}`)).toEqual([expect.stringMatching(/diff: secret$/)]);
   });
 
+  // @spec GEN-003
   it("GEN-003: allows a permitted address added on its own line", () => {
     expect(addThenRemove(["noreply", "github.com"].join("@"))).toEqual([]);
   });
 
+  // @spec GEN-003
   it("GEN-003: reports a personal address added on its own line", () => {
     expect(addThenRemove(personalEmail)).toEqual([expect.stringMatching(/diff: email address$/)]);
   });

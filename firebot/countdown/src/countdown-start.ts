@@ -23,6 +23,7 @@ export function getDefaultParameters(): Record<keyof StartParams, ParameterDefin
   };
 }
 
+// @spec CD-005, CD-006
 export function run(runRequest: RunRequest<StartParams>): ScriptResult {
   const minutes = Number(runRequest.parameters.minutes);
   const sourceName = runRequest.parameters.sourceName;

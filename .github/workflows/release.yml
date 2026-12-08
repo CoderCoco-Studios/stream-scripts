@@ -21,12 +21,14 @@ jobs:
           npm ci
           npm run typecheck
           npm run build
+      # @spec REL-002
       - name: Package
         run: |
           mkdir package
           cp firebot/countdown/dist/*.js installer/install.ps1 package/
           echo "$GITHUB_REF_NAME" > package/VERSION
           (cd package && zip -r ../stream-scripts.zip .)
+      # @spec REL-003
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

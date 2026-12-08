@@ -5,6 +5,7 @@ interface TickParams {
   sourceName: string;
 }
 
+// @spec CD-001, CD-002
 export function formatRemaining(msLeft: number): string {
   if (msLeft <= 0) {
     return "Starting now!";
@@ -31,6 +32,7 @@ export function getDefaultParameters(): Record<keyof TickParams, ParameterDefini
   };
 }
 
+// @spec CD-003, CD-004
 export function run(runRequest: RunRequest<TickParams>): ScriptResult {
   const endTime = Number(runRequest.parameters.endTime);
   const sourceName = runRequest.parameters.sourceName;

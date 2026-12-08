@@ -31,6 +31,38 @@ describe("countdown", () => {
     ]);
   });
 
+  // @spec CD-010
+  it("CD-010: fills the time tokens of a custom countdown text", () => {
+    expect(tick.formatRemaining(3_905_000, "{h}h {mm}m {ss}s")).toBe("1h 05m 05s");
+    expect(tick.formatRemaining(3_905_000, "{mm}:{ss}")).toBe("65:05");
+    expect(tick.formatRemaining(65_000, "{m}:{ss} ({m} min) {nope}")).toBe("1:05 (1 min) {nope}");
+  });
+
+  // @spec CD-011
+  it("CD-011: passes both texts from the start script to the tick", () => {
+    const [, loop] = start.run({
+      parameters: { minutes: 5, sourceName: "Countdown", countdownText: "Soon: {m}", finishedText: "" },
+    }).effects;
+    const [nested] = (loop.effectList as { list: { parameters: Record<string, { value: unknown }> }[] }).list;
+    const parameters = Object.fromEntries(Object.entries(nested.parameters).map(([key, p]) => [key, p.value]));
+    expect(tick.run({ parameters: parameters as never }).effects[0]).toMatchObject({ text: "Soon: 5" });
+    vi.advanceTimersByTime(300_000);
+    expect(tick.run({ parameters: parameters as never }).effects[0]).toMatchObject({ text: "" });
+  });
+
+  // @spec CD-012
+  it("CD-012: falls back to the default texts", () => {
+    const [, loop] = start.run({ parameters: { minutes: 5, sourceName: "Countdown", countdownText: "" } }).effects;
+    expect(loop).toMatchObject({
+      effectList: {
+        list: [
+          { parameters: { countdownText: { value: "Stream starts in {mm}:{ss}" }, finishedText: { value: "Starting now!" } } },
+          { type: "firebot:delay" },
+        ],
+      },
+    });
+  });
+
   // @spec CD-009
   it("CD-009: the tick ends the loop at zero", () => {
     const result = tick.run({ parameters: { endTime: Date.now(), sourceName: "Countdown" } });

@@ -1,0 +1,33 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build
+        working-directory: firebot/countdown
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+      - name: Package
+        run: |
+          mkdir package
+          cp firebot/countdown/dist/*.js installer/install.ps1 package/
+          echo "$GITHUB_REF_NAME" > package/VERSION
+          (cd package && zip -r ../stream-scripts.zip .)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" stream-scripts.zip installer/install.cmd --generate-notes --verify-tag

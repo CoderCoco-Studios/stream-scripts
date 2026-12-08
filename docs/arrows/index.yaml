@@ -38,7 +38,7 @@ arrows:
     blocks: [installer]
     blockedBy: []
     detail: release.md
-    next: "Push the first release tag"
+    next: "Run the first release"
     drift: null
   generic:
     status: MAPPED

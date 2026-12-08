@@ -16,13 +16,16 @@ removes ones it shipped earlier; other files are left alone. The download needs 
 
 ## Cut a release
 
-From an up-to-date `main`, push a version tag. GitHub Actions publishes the release if the tests
-and the generic check pass and the tagged commit is on `main`:
+In GitHub, open Actions > release > Run workflow on `main`. Or:
 
 ```bash
-git tag v0.1.0
+gh workflow run release.yml
 ```
 
-```bash
-git push origin v0.1.0
-```
+`auto` picks the version from the Conventional Commit messages; `major`, `minor` and `patch`
+override it. The first release is `v0.1.0`. Publishing needs the tests and the generic check to
+pass.
+
+The notes start with a Claude-written summary if the repository has a
+`CLAUDE_CODE_OAUTH_TOKEN` Actions secret (create one with `claude setup-token`). Without it, or if
+the summary fails, the release still publishes with the full changelog.

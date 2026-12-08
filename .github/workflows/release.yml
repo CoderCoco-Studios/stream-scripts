@@ -1,32 +1,130 @@
 name: release
 
+# @spec REL-012
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump. auto reads the commit messages. The first release is v0.1.0.
+        type: choice
+        options: [auto, major, minor, patch]
+        default: auto
 
 permissions:
   contents: read
+
+concurrency:
+  group: release
 
 jobs:
   # @spec REL-004
   verify:
     uses: ./.github/workflows/ci.yml
 
-  release:
-    needs: verify
+  prepare:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       # @spec REL-005
-      - name: Require the tagged commit to be on main
+      - name: Require the commit to be on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # @spec REL-006, REL-007, REL-008
+      - name: Choose the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          TAG=$(node tools/release.mjs version "$BUMP")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Generate the changelog
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mkdir changelog
+          npx --yes git-cliff@2.14.2 --config cliff.toml --unreleased --tag "$TAG" > changelog/changelog.md
+          npx --yes git-cliff@2.14.2 --config cliff.toml --unreleased --tag "$TAG" --context > changelog/context.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: changelog
+          path: changelog/
+          if-no-files-found: error
+
+  # Separate from publishing so the model never runs beside a token that can write.
+  # @spec REL-011
+  summarize:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: changelog
+          path: changelog
+      # @spec REL-009, REL-010
+      - name: Write the release summary
+        id: ai
+        if: env.HAS_CLAUDE_TOKEN == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          claude_args: '--model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20'
+          prompt: |
+            Read changelog/context.json and changelog/changelog.md.
+
+            Write a short "what's new" release summary as plain Markdown to
+            summary.md, using only facts present in the changelog. Group related
+            commits into user-facing bullet points instead of repeating commit
+            subjects. Skip internal-only changes (chores, CI, build, test, style,
+            refactors with no visible effect) unless there is nothing else. Use a
+            short intro sentence, then bullets under headings such as "Features"
+            and "Fixes". No preamble, no sign-off, no emoji.
+      - uses: actions/upload-artifact@v7
+        if: steps.ai.outcome == 'success'
+        with:
+          name: summary
+          path: summary.md
+
+  publish:
+    needs: [verify, prepare, summarize]
+    # A failed summary must not block a release; failed checks must.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: changelog
+          path: ${{ runner.temp }}/changelog
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: summary
+          path: ${{ runner.temp }}/summary
       - name: Build
         working-directory: firebot/countdown
         run: |
@@ -38,10 +136,12 @@ jobs:
         run: |
           mkdir package
           cp firebot/countdown/dist/*.js installer/install.ps1 package/
-          echo "$GITHUB_REF_NAME" > package/VERSION
+          echo "$TAG" > package/VERSION
           (cd package && zip -r ../stream-scripts.zip .)
+      - name: Assemble the release notes
+        run: node tools/release.mjs notes "$RUNNER_TEMP/changelog/changelog.md" "$RUNNER_TEMP/summary/summary.md" "$RUNNER_TEMP/notes.md"
       # @spec REL-003
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" stream-scripts.zip installer/install.cmd --generate-notes --verify-tag
+        run: gh release create "$TAG" stream-scripts.zip installer/install.cmd --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

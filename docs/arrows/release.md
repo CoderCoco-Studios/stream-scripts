@@ -4,7 +4,7 @@ Builds, tests and publishes the scripts as a GitHub release.
 
 ## Status
 
-**MAPPED** — last audited 2026-12-07 (git SHA `b93dc7d`). The publish workflow has never run.
+**MAPPED** — last audited 2026-12-08 (git SHA `e6c565d`). The publish workflow has never run.
 
 ## References
 
@@ -15,36 +15,38 @@ Builds, tests and publishes the scripts as a GitHub release.
 - docs/intent/release/release-design.md
 
 ### EARS
-- docs/intent/release/release-specs.md (5 specs, `REL-*`)
+- docs/intent/release/release-specs.md (12 specs, `REL-*`)
 
 ### Tests
-- tools/release.test.mjs (workflow wiring)
+- tools/release.test.mjs
 
 ### Code
 - .github/workflows/release.yml
+- tools/release.mjs
+- cliff.toml
 - .github/workflows/ci.yml (`test` job)
 
 ## Architecture
 
-**Purpose:** Turn a version tag into the zip and `install.cmd` that the installer downloads.
+**Purpose:** Turn a manual run into the zip and `install.cmd` that the installer downloads.
 
 **Key Components:**
-1. `release.yml` — on a `v*` tag, builds, packages and publishes
+1. `release.yml` — started by hand; verifies, versions, summarises and publishes
 2. `ci.yml` `test` job — builds and tests on Linux and Windows for pull requests and `main`
 
 ## Spec Coverage
 
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
-| Publish | REL-001 to REL-005 | 5 | 0 | 0 |
+| Publish | REL-001 to REL-012 | 12 | 0 | 0 |
 
-**Summary:** 5 of 5 specs implemented.
+**Summary:** 12 of 12 specs implemented.
 
 ## Key Findings
 
-1. **Never run end to end** — `release.yml` has not been triggered by a real tag.
+1. **Never run end to end** — `release.yml` has not been run.
 
 ## Work Required
 
 ### Must Fix
-1. Push the first release tag and check the result (REL-002 to REL-005)
+1. Run the first release and check the result (REL-002 to REL-011)

@@ -1,0 +1,57 @@
+schema_version: 2
+last_updated: 2026-12-07
+
+taxonomy:
+  scripts: [countdown]
+  delivery: [release, installer]
+  repository: [generic]
+
+arrows:
+  countdown:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-07
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: []
+    detail: countdown.md
+    next: "Run in a live Firebot with OBS"
+    drift: null
+  installer:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-07
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: [release]
+    detail: installer.md
+    next: "Verify the real download"
+    drift: null
+  release:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-07
+    audited: null
+    audited_sha: null
+    blocks: [installer]
+    blockedBy: []
+    detail: release.md
+    next: "Push the first release tag"
+    drift: null
+  generic:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-07
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: []
+    detail: generic.md
+    next: null
+    drift: null
+
+unmapped:
+  docs:
+    intent: []

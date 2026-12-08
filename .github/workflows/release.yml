@@ -1,0 +1,47 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # @spec REL-004
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # @spec REL-005
+      - name: Require the tagged commit to be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build
+        working-directory: firebot/countdown
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+      # @spec REL-002
+      - name: Package
+        run: |
+          mkdir package
+          cp firebot/countdown/dist/*.js installer/install.ps1 package/
+          echo "$GITHUB_REF_NAME" > package/VERSION
+          (cd package && zip -r ../stream-scripts.zip .)
+      # @spec REL-003
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" stream-scripts.zip installer/install.cmd --generate-notes --verify-tag

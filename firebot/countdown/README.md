@@ -1,7 +1,7 @@
 # Firebot countdown
 
 Counts down to stream start ("Stream starts in 04:32") in an OBS text source, updating every
-second, and ends on "Starting now!". Requires Firebot v5 with its OBS integration connected.
+second, and ends on "Starting now!". Both texts can be changed. Requires Firebot v5 with its OBS integration connected.
 
 ## Build
 
@@ -20,7 +20,9 @@ The output is `dist/countdown-tick.js` and `dist/countdown-start.js`.
 1. Turn on custom scripts in Settings > Scripts.
 2. Copy both built files into the scripts folder.
 3. Create a command (e.g. `!countdown`) or preset effect list with one **Run Custom Script** effect.
-4. Pick `countdown-start.js`, then set `minutes` and `sourceName` (the exact OBS text source name).
+4. Pick `countdown-start.js`, then set **Minutes**, **Text source name** (the exact OBS text source
+   name), **Countdown text** and **Finished text**. The countdown text takes `{h}`, `{m}`, `{mm}`
+   and `{ss}`; without `{h}`, minutes count past 59.
 
 ## Notes
 

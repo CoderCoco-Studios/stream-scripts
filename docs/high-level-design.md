@@ -8,7 +8,7 @@ streaming machine, and sharing it must not expose anything from that machine or 
 ## Approach
 
 Each stream script is written in TypeScript and bundled to a self-contained file Firebot loads.
-A version tag publishes the files as a GitHub release, and one Windows command installs or
+A manually started workflow publishes the files as a GitHub release, and one Windows command installs or
 updates them in the logged-in Firebot profile.
 
 ## Target Users

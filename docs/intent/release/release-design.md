@@ -7,25 +7,38 @@ prefix: REL
 
 ## Context and Design Philosophy
 
-A version tag is the only action needed to publish what the installer downloads.
+Running the release workflow is the only action needed to publish what the installer downloads:
+it picks the version, writes the notes and creates the tag.
 
 ## Workflows
 
 `ci.yml` typechecks, builds and tests on Linux and Windows for pull requests and pushes to
-`main`. `release.yml` runs on `v*` tags: it first runs `ci.yml` (tests and the generic check) on
-the tagged commit, refuses a commit that is not on `main`, then builds the countdown scripts, packages them with
-`install.ps1` and a `VERSION` file as `stream-scripts.zip`, and creates a GitHub release with the
-zip and `install.cmd`.
+`main`.
+
+`release.yml` is started by hand with a bump of `auto`, `major`, `minor` or `patch`:
+
+| Job | Token | Does |
+|-----|-------|------|
+| `verify` | read | Runs `ci.yml` (tests and the generic check) on the commit |
+| `prepare` | read | Refuses a commit that is not on `main`; picks the version; writes the changelog with git-cliff |
+| `summarize` | read | Has Claude summarise the changelog, when `CLAUDE_CODE_OAUTH_TOKEN` is set |
+| `publish` | write | Builds, packages `stream-scripts.zip`, assembles the notes, creates the tag and release |
+
+`tools/release.mjs` holds the version choice and note assembly so they can be tested directly.
+`cliff.toml` configures grouping and version bumps from Conventional Commit messages.
 
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |----------|--------|------------------------|-----------|
-| Trigger | `v*` tag | Every merge to `main`; manual run | [inferred] Releasing stays a deliberate act |
+| Trigger | Manual run | `v*` tag push; every merge to `main` | Releasing stays deliberate, and nobody has to work out the next version |
+| Version | git-cliff from commit messages, overridable | Typing the tag; a version file | No version-bump commit, so no token that can push to `main` |
 | Guarding a release | Reuse `ci.yml` as a called workflow | Repeating the steps in `release.yml` | One definition of "passing", including the Windows installer tests |
+| AI summary | Separate read-only job; optional | A step inside `publish` | The model never runs beside a write token, and its failure never blocks a release |
+| Action token | The job's read-only `github.token` | The action's default app token | The default can write to the repository |
 | Assets | Zip plus `install.cmd` | One asset per script | [inferred] The installer downloads one file and gets a consistent set |
 
 ## Open Questions & Future Decisions
 
 ### Deferred
-1. The publish workflow has never run; its tests check wiring only.
+1. The publish workflow has never run; its tests cover version and note logic and the workflow wiring.

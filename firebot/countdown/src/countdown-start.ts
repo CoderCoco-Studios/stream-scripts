@@ -1,8 +1,19 @@
-import { LOOP_LIST_ID, STOP_COUNTDOWN, type ParameterDefinition, type RunRequest, type ScriptResult } from "./types";
+import {
+  DEFAULT_COUNTDOWN_TEXT,
+  DEFAULT_FINISHED_TEXT,
+  LOOP_LIST_ID,
+  STOP_COUNTDOWN,
+  TEXT_PARAMETERS,
+  type ParameterDefinition,
+  type RunRequest,
+  type ScriptResult,
+} from "./types";
 
 interface StartParams {
   minutes: number | string;
   sourceName: string;
+  countdownText?: string;
+  finishedText?: string;
 }
 
 const TICK_SCRIPT = "countdown-tick.js";
@@ -20,13 +31,17 @@ export function getDefaultParameters(): Record<keyof StartParams, ParameterDefin
   return {
     minutes: { type: "number", default: 5, title: "Minutes", description: "Countdown length in minutes" },
     sourceName: { type: "string", default: "Countdown", title: "Text source name", description: "OBS text source name" },
+    ...TEXT_PARAMETERS,
   };
 }
 
-// @spec CD-005, CD-006, CD-007
+// @spec CD-005, CD-006, CD-007, CD-011, CD-012
 export function run(runRequest: RunRequest<StartParams>): ScriptResult {
   const minutes = Number(runRequest.parameters.minutes);
   const sourceName = runRequest.parameters.sourceName;
+  // Effects saved before these parameters existed do not carry them.
+  const countdownText = runRequest.parameters.countdownText || DEFAULT_COUNTDOWN_TEXT;
+  const finishedText = runRequest.parameters.finishedText ?? DEFAULT_FINISHED_TEXT;
 
   if (!Number.isFinite(minutes) || minutes <= 0 || !sourceName) {
     return { success: false, errorMessage: "minutes must be above 0 and sourceName is required.", effects: [] };
@@ -54,6 +69,8 @@ export function run(runRequest: RunRequest<StartParams>): ScriptResult {
               parameters: {
                 endTime: { type: "number", value: endTime },
                 sourceName: { type: "string", value: sourceName },
+                countdownText: { type: "string", value: countdownText },
+                finishedText: { type: "string", value: finishedText },
               },
             },
             { type: "firebot:delay", delay: 1 },

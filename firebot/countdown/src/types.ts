@@ -9,6 +9,24 @@ export const STOP_COUNTDOWN = {
   bubbleStop: true,
 };
 
+export const DEFAULT_COUNTDOWN_TEXT = "Stream starts in {mm}:{ss}";
+export const DEFAULT_FINISHED_TEXT = "Starting now!";
+
+export const TEXT_PARAMETERS: Record<"countdownText" | "finishedText", ParameterDefinition> = {
+  countdownText: {
+    type: "string",
+    default: DEFAULT_COUNTDOWN_TEXT,
+    title: "Countdown text",
+    description: "Shown while counting. Tokens: {h} hours, {m} or {mm} minutes, {ss} seconds",
+  },
+  finishedText: {
+    type: "string",
+    default: DEFAULT_FINISHED_TEXT,
+    title: "Finished text",
+    description: "Shown at zero. Leave empty to blank the source",
+  },
+};
+
 export interface Effect {
   type: string;
   [field: string]: unknown;

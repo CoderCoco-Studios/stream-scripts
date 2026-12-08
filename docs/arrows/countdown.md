@@ -15,7 +15,7 @@ The Firebot scripts that count down to stream start in an OBS text source.
 - docs/intent/countdown/countdown-design.md
 
 ### EARS
-- docs/intent/countdown/countdown-specs.md (9 specs, `CD-*`)
+- docs/intent/countdown/countdown-specs.md (12 specs, `CD-*`)
 
 ### Tests
 - firebot/countdown/test/countdown.test.ts
@@ -37,10 +37,10 @@ The Firebot scripts that count down to stream start in an OBS text source.
 
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
-| Display | CD-001 to CD-004, CD-008 | 5 | 0 | 0 |
+| Display | CD-001 to CD-004, CD-008, CD-010 to CD-012 | 8 | 0 | 0 |
 | Control | CD-005 to CD-007, CD-009 | 4 | 0 | 0 |
 
-**Summary:** 9 of 9 specs implemented.
+**Summary:** 12 of 12 specs implemented.
 
 ## Key Findings
 

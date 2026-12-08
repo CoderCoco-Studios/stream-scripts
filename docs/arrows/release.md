@@ -15,10 +15,10 @@ Builds, tests and publishes the scripts as a GitHub release.
 - docs/intent/release/release-design.md
 
 ### EARS
-- docs/intent/release/release-specs.md (3 specs, `REL-*`)
+- docs/intent/release/release-specs.md (5 specs, `REL-*`)
 
 ### Tests
-- none
+- tools/release.test.mjs (workflow wiring)
 
 ### Code
 - .github/workflows/release.yml
@@ -36,19 +36,15 @@ Builds, tests and publishes the scripts as a GitHub release.
 
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
-| Publish | REL-001 to REL-003 | 3 | 0 | 0 |
+| Publish | REL-001 to REL-005 | 5 | 0 | 0 |
 
-**Summary:** 3 of 3 specs implemented.
+**Summary:** 5 of 5 specs implemented.
 
 ## Key Findings
 
-1. **Publishing is unguarded** — `release.yml:20-37` runs typecheck and build, not the tests or the generic check.
-2. **A tag on any commit publishes** — `release.yml:3-5`; nothing requires the commit to be on `main`.
+1. **Never run end to end** — `release.yml` has not been triggered by a real tag.
 
 ## Work Required
 
 ### Must Fix
-1. Run tests and the generic check before publishing
-
-### Should Fix
-1. Decide whether only commits on `main` may be released
+1. Push the first release tag and check the result (REL-002 to REL-005)

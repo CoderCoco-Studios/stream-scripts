@@ -15,7 +15,8 @@ yourself are left alone. The download needs the repository to be public.
 
 ## Cut a release
 
-From an up-to-date `main`, push a version tag. GitHub Actions builds and publishes the release:
+From an up-to-date `main`, push a version tag. GitHub Actions publishes the release if the tests
+and the generic check pass and the tagged commit is on `main`:
 
 ```bash
 git tag v0.1.0

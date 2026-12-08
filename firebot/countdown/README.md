@@ -26,8 +26,11 @@ The output is `dist/countdown-tick.js` and `dist/countdown-start.js`.
 
 - Firebot 5.67 reloads the script file on every run. On older v5 builds, restart Firebot after
   rebuilding or enable the clear-script-cache option.
-- Only one countdown runs at a time: starting another stops the first, including any effects
-  queued after the first one's Run Custom Script effect. To stop without restarting, use a
+- Only one countdown runs at a time: starting another stops the first.
+- **Warning:** stopping or replacing a countdown does not cancel the effects after its Run Custom
+  Script effect. They run immediately, so do not put actions such as a scene switch there if they
+  must only happen at zero.
+- To stop without restarting, use a
   **Stop Effect Execution** effect on the specific list `stream-scripts-countdown` with bubbling on.
 - The Run Custom Script effect stays busy until the countdown finishes, so put anything that
   should happen immediately before it.

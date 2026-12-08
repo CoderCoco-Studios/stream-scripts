@@ -31,6 +31,21 @@ describe("countdown", () => {
     ]);
   });
 
+  // @spec CD-009
+  it("CD-009: the tick ends the loop at zero", () => {
+    const result = tick.run({ parameters: { endTime: Date.now(), sourceName: "Countdown" } });
+    const [, loop] = start.run({ parameters: { minutes: 5, sourceName: "Countdown" } }).effects;
+    expect(result.effects).toEqual([
+      expect.objectContaining({ text: "Starting now!" }),
+      {
+        type: "firebot:stop-effect-execution",
+        target: "specificList",
+        listId: (loop.effectList as { id: string }).id,
+        bubbleStop: true,
+      },
+    ]);
+  });
+
   // @spec CD-004
   it("CD-004: rejects bad tick parameters", () => {
     for (const parameters of [{ endTime: "soon", sourceName: "Countdown" }, { endTime: 1, sourceName: "" }]) {
@@ -39,12 +54,12 @@ describe("countdown", () => {
   });
 
   // @spec CD-005
-  it("CD-005: loops the tick once a second through zero", () => {
+  it("CD-005: loops the tick once a second", () => {
     const [, loop] = start.run({ parameters: { minutes: "5", sourceName: "Countdown" } }).effects;
     expect(loop).toMatchObject({
       type: "firebot:loopeffects",
       loopMode: "count",
-      loopCount: "301",
+      loopCount: "302",
       effectList: {
         list: [
           {
@@ -68,6 +83,15 @@ describe("countdown", () => {
       bubbleStop: true,
     });
     expect((loop.effectList as { id: string }).id).toBeTruthy();
+  });
+
+  // @spec CD-008
+  it("CD-008: gives every parameter a title", () => {
+    for (const script of [start, tick]) {
+      for (const definition of Object.values(script.getDefaultParameters())) {
+        expect(definition.title).toBeTruthy();
+      }
+    }
   });
 
   // @spec CD-006

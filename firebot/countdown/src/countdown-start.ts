@@ -1,4 +1,4 @@
-import type { ParameterDefinition, RunRequest, ScriptResult } from "./types";
+import { LOOP_LIST_ID, STOP_COUNTDOWN, type ParameterDefinition, type RunRequest, type ScriptResult } from "./types";
 
 interface StartParams {
   minutes: number | string;
@@ -6,8 +6,6 @@ interface StartParams {
 }
 
 const TICK_SCRIPT = "countdown-tick.js";
-// Fixed ID of the looped effect list, so a new countdown can stop the one already running.
-const LOOP_LIST_ID = "stream-scripts-countdown";
 
 export function getScriptManifest() {
   return {
@@ -20,8 +18,8 @@ export function getScriptManifest() {
 
 export function getDefaultParameters(): Record<keyof StartParams, ParameterDefinition> {
   return {
-    minutes: { type: "number", default: 5, description: "Countdown length in minutes" },
-    sourceName: { type: "string", default: "Countdown", description: "OBS text source name" },
+    minutes: { type: "number", default: 5, title: "Minutes", description: "Countdown length in minutes" },
+    sourceName: { type: "string", default: "Countdown", title: "Text source name", description: "OBS text source name" },
   };
 }
 
@@ -35,19 +33,14 @@ export function run(runRequest: RunRequest<StartParams>): ScriptResult {
   }
 
   const endTime = Date.now() + minutes * 60000;
-  // One tick per second, plus a final one that lands on "Starting now!".
-  const ticks = Math.ceil(minutes * 60) + 1;
+  // An upper bound: the tick ends the loop when it reaches zero. The two spare passes cover
+  // the tick at zero and a delay that fires slightly early.
+  const ticks = Math.ceil(minutes * 60) + 2;
 
   return {
     success: true,
     effects: [
-      {
-        type: "firebot:stop-effect-execution",
-        target: "specificList",
-        listId: LOOP_LIST_ID,
-        // Without bubbling, Firebot only ends the current pass and the old loop carries on.
-        bubbleStop: true,
-      },
+      { ...STOP_COUNTDOWN },
       {
         type: "firebot:loopeffects",
         loopMode: "count",

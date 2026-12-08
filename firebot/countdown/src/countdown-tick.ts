@@ -1,4 +1,4 @@
-import type { ParameterDefinition, RunRequest, ScriptResult } from "./types";
+import { STOP_COUNTDOWN, type ParameterDefinition, type RunRequest, type ScriptResult } from "./types";
 
 interface TickParams {
   endTime: number | string; // ms since epoch
@@ -27,12 +27,12 @@ export function getScriptManifest() {
 
 export function getDefaultParameters(): Record<keyof TickParams, ParameterDefinition> {
   return {
-    endTime: { type: "number", default: 0, description: "Countdown end (ms since epoch)" },
-    sourceName: { type: "string", default: "Countdown", description: "OBS text source name" },
+    endTime: { type: "number", default: 0, title: "End time", description: "Countdown end (ms since epoch)" },
+    sourceName: { type: "string", default: "Countdown", title: "Text source name", description: "OBS text source name" },
   };
 }
 
-// @spec CD-003, CD-004
+// @spec CD-003, CD-004, CD-005
 export function run(runRequest: RunRequest<TickParams>): ScriptResult {
   const endTime = Number(runRequest.parameters.endTime);
   const sourceName = runRequest.parameters.sourceName;
@@ -41,15 +41,18 @@ export function run(runRequest: RunRequest<TickParams>): ScriptResult {
     return { success: false, errorMessage: "endTime and sourceName are required.", effects: [] };
   }
 
-  return {
-    success: true,
-    effects: [
-      {
-        type: "firebot:obs-set-source-text",
-        textSourceName: sourceName,
-        textSource: "static",
-        text: formatRemaining(endTime - Date.now()),
-      },
-    ],
-  };
+  const msLeft = endTime - Date.now();
+  const effects: ScriptResult["effects"] = [
+    {
+      type: "firebot:obs-set-source-text",
+      textSourceName: sourceName,
+      textSource: "static",
+      text: formatRemaining(msLeft),
+    },
+  ];
+  if (msLeft <= 0) {
+    effects.push({ ...STOP_COUNTDOWN });
+  }
+
+  return { success: true, effects };
 }

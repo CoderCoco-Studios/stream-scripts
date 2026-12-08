@@ -48,6 +48,16 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(existsSync(join(scripts, "a.js"))).toBe(true);
   });
 
+  // @spec INST-001
+  it("INST-001: handles a profile name with non-ASCII characters", () => {
+    const profile = "Str\u00e9am \u00dc";
+    const firebot = join(appData, "Firebot", "v5");
+    writeFileSync(join(firebot, "global-settings.json"), JSON.stringify({ profiles: { loggedInProfile: profile } }));
+    const result = install(release("v1", ["a.js"]));
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(join(firebot, "profiles", profile, "scripts", "a.js"))).toBe(true);
+  });
+
   // @spec INST-002, INST-003
   it("INST-002, INST-003: drops old scripts and keeps unrelated files", () => {
     install(release("v1", ["a.js", "b.js"]));

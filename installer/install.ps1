@@ -15,7 +15,7 @@ function Get-ScriptsDir {
         throw "Firebot was not found (missing $settings). Install and run Firebot v5 first."
     }
 
-    $profileName = (Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json).profiles.loggedInProfile
+    $profileName = (Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json).profiles.loggedInProfile
     if (-not $profileName) {
         throw "No logged-in profile in $settings. Open Firebot once, then run this again."
     }
@@ -37,7 +37,7 @@ try {
     $manifestPath = Join-Path $target 'stream-scripts.manifest.json'
     $previous = @()
     if (Test-Path -LiteralPath $manifestPath) {
-        $previous = @((Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json).files)
+        $previous = @((Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json).files)
     }
 
     foreach ($script in $scripts) {

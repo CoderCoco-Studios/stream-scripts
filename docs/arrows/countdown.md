@@ -15,7 +15,7 @@ The Firebot scripts that count down to stream start in an OBS text source.
 - docs/intent/countdown/countdown-design.md
 
 ### EARS
-- docs/intent/countdown/countdown-specs.md (7 specs, `CD-*`)
+- docs/intent/countdown/countdown-specs.md (9 specs, `CD-*`)
 
 ### Tests
 - firebot/countdown/test/countdown.test.ts
@@ -31,22 +31,22 @@ The Firebot scripts that count down to stream start in an OBS text source.
 
 **Key Components:**
 1. Start script — fixes the end time and returns a counted loop of tick and one-second delay
-2. Tick script — formats the time left and returns one Set OBS Source Text effect
+2. Tick script — formats the time left and returns a Set OBS Source Text effect, stopping the loop at zero
 
 ## Spec Coverage
 
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
-| Display | CD-001 to CD-004 | 4 | 0 | 0 |
-| Control | CD-005 to CD-007 | 3 | 0 | 0 |
+| Display | CD-001 to CD-004, CD-008 | 5 | 0 | 0 |
+| Control | CD-005 to CD-007, CD-009 | 4 | 0 | 0 |
 
-**Summary:** 7 of 7 specs implemented.
+**Summary:** 9 of 9 specs implemented.
 
 ## Key Findings
 
-1. **Loop length is fixed in advance** — each pass takes the delay plus execution time, so zero can be reached before the last pass.
+1. **Replacing a countdown runs its caller's following effects early** — the Run Custom Script effect does not pass the stop on.
 2. **Tick filename is hard-coded** in the start script.
-3. **Replacing a countdown is verified from Firebot's source only** — not yet seen in a live Firebot.
+3. **Ending and replacing are verified with Firebot's own effect code, OBS stubbed** — not yet seen in a live Firebot.
 
 ## Work Required
 

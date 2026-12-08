@@ -13,3 +13,13 @@ pull request titles and bodies:
 
 Use environment variables (`%APPDATA%`, `%TEMP%`, `$HOME`) or placeholders instead.
 Commit with a GitHub noreply email address.
+
+## Specs
+
+Start at `SPEC.md`. Change the spec first, then the test (named by requirement ID), then the code.
+The `GEN-*` requirements override convenience.
+
+```bash
+npm test
+npm run check:generic
+```

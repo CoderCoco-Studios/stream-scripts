@@ -1,0 +1,11 @@
+{
+  "name": "stream-scripts",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "check:generic": "node tools/check-generic.mjs"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

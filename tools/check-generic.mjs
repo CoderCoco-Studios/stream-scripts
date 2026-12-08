@@ -14,6 +14,21 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const ALLOWED_EMAIL = /^(?:noreply@(?:github|anthropic)\.com|.+@users\.noreply\.github\.com|.+@example\.(?:com|org))$/;
 const COMMIT_EMAIL = /^(?:noreply@github\.com|.+@users\.noreply\.github\.com)$/;
 
+/**
+ * Returns the content of the lines a patch adds, without their diff markers. File headers are
+ * told apart by position (before the first hunk), so content that itself starts with "++" is kept.
+ */
+function addedLines(patch) {
+  const added = [];
+  let markers = 0; // Marker columns in the current hunk; 0 while in a file header.
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("diff ")) markers = 0;
+    else if (line.startsWith("@@")) markers = line.indexOf(" ") - 1;
+    else if (markers && line.slice(0, markers).includes("+")) added.push(line.slice(markers));
+  }
+  return added.join("\n");
+}
+
 /** Returns the kinds of violation found in a piece of text, never the matched value. */
 export function scanText(text) {
   const found = PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([kind]) => kind);
@@ -29,7 +44,14 @@ export function check(cwd, range) {
 
   for (const file of git("ls-files", "-z").split("\0").filter(Boolean)) {
     if (basename(file) === "package-lock.json") continue;
-    for (const kind of scanText(readFileSync(`${cwd}/${file}`, "utf8"))) {
+    let content;
+    try {
+      content = readFileSync(`${cwd}/${file}`, "utf8");
+    } catch (error) {
+      if (error.code === "ENOENT") continue; // Deleted in the working tree but not yet staged.
+      throw error;
+    }
+    for (const kind of scanText(content)) {
       problems.push(`${file}: ${kind}`);
     }
   }
@@ -42,11 +64,8 @@ export function check(cwd, range) {
       if (!COMMIT_EMAIL.test(committer)) problems.push(`commit ${short}: committer email is not a GitHub noreply address`);
       for (const kind of scanText(message)) problems.push(`commit ${short} message: ${kind}`);
       // Added lines are checked too, so a value removed by a later commit still counts.
-      const added = git("show", "--format=", "--unified=0", sha, "--", ".", ":(exclude,glob)**/package-lock.json")
-        .split("\n")
-        .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
-        .join("\n");
-      for (const kind of scanText(added)) problems.push(`commit ${short} diff: ${kind}`);
+      const patch = git("show", "--format=", "--unified=0", sha, "--", ".", ":(exclude,glob)**/package-lock.json");
+      for (const kind of scanText(addedLines(patch))) problems.push(`commit ${short} diff: ${kind}`);
     }
   }
   return problems;

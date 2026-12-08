@@ -50,4 +50,32 @@ describe("repository hygiene", () => {
     commit(personalEmail, "change");
     expect(check(repo, "HEAD~1..HEAD")).toHaveLength(2);
   });
+
+  const addThenRemove = (content) => {
+    writeFileSync(join(repo, "code.js"), content + "\n");
+    git("add", "code.js");
+    commit(noreply, "add");
+    git("rm", "-q", "code.js");
+    commit(noreply, "remove");
+    return check(repo, "HEAD~2..HEAD");
+  };
+
+  it("GEN-003: ignores a tracked file deleted but not yet staged", () => {
+    writeFileSync(join(repo, "gone.txt"), "text");
+    git("add", "gone.txt");
+    rmSync(join(repo, "gone.txt"));
+    expect(check(repo)).toEqual([]);
+  });
+
+  it("GEN-003: scans added lines that start with ++", () => {
+    expect(addThenRemove(`++counter; // ${token}`)).toEqual([expect.stringMatching(/diff: secret$/)]);
+  });
+
+  it("GEN-003: allows a permitted address added on its own line", () => {
+    expect(addThenRemove(["noreply", "github.com"].join("@"))).toEqual([]);
+  });
+
+  it("GEN-003: reports a personal address added on its own line", () => {
+    expect(addThenRemove(personalEmail)).toEqual([expect.stringMatching(/diff: email address$/)]);
+  });
 });

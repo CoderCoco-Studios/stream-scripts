@@ -1,0 +1,53 @@
+import type { ParameterDefinition, RunRequest, ScriptResult } from "./types";
+
+interface TickParams {
+  endTime: number | string; // ms since epoch
+  sourceName: string;
+}
+
+export function formatRemaining(msLeft: number): string {
+  if (msLeft <= 0) {
+    return "Starting now!";
+  }
+  const totalSeconds = Math.ceil(msLeft / 1000);
+  const mm = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+  const ss = String(totalSeconds % 60).padStart(2, "0");
+  return `Stream starts in ${mm}:${ss}`;
+}
+
+export function getScriptManifest() {
+  return {
+    name: "Countdown Tick",
+    description: "Writes the remaining time to an OBS text source.",
+    author: "me",
+    version: "1.0",
+  };
+}
+
+export function getDefaultParameters(): Record<keyof TickParams, ParameterDefinition> {
+  return {
+    endTime: { type: "number", default: 0, description: "Countdown end (ms since epoch)" },
+    sourceName: { type: "string", default: "Countdown", description: "OBS text source name" },
+  };
+}
+
+export function run(runRequest: RunRequest<TickParams>): ScriptResult {
+  const endTime = Number(runRequest.parameters.endTime);
+  const sourceName = runRequest.parameters.sourceName;
+
+  if (!Number.isFinite(endTime) || !sourceName) {
+    return { success: false, errorMessage: "endTime and sourceName are required.", effects: [] };
+  }
+
+  return {
+    success: true,
+    effects: [
+      {
+        type: "firebot:obs-set-source-text",
+        textSourceName: sourceName,
+        textSource: "static",
+        text: formatRemaining(endTime - Date.now()),
+      },
+    ],
+  };
+}

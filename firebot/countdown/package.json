@@ -1,0 +1,12 @@
+{
+  "name": "firebot-countdown",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/countdown-tick.ts src/countdown-start.ts --bundle --platform=node --format=cjs --target=node18 --outdir=dist"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

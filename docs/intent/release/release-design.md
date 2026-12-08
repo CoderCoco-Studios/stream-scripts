@@ -24,6 +24,8 @@ it picks the version, writes the notes and creates the tag.
 | `summarize` | read | Has Claude summarise the changelog, when `CLAUDE_CODE_OAUTH_TOKEN` is set |
 | `publish` | write | Builds, packages `stream-scripts.zip`, assembles the notes, creates the tag and release |
 
+The first release, when no `v*` tag exists, is always `v0.1.0`, whatever bump is chosen.
+
 `tools/release.mjs` holds the version choice and note assembly so they can be tested directly.
 `cliff.toml` configures grouping and version bumps from Conventional Commit messages.
 
@@ -32,7 +34,7 @@ it picks the version, writes the notes and creates the tag.
 | Decision | Chosen | Alternatives Considered | Rationale |
 |----------|--------|------------------------|-----------|
 | Trigger | Manual run | `v*` tag push; every merge to `main` | Releasing stays deliberate, and nobody has to work out the next version |
-| Version | git-cliff from commit messages, overridable | Typing the tag; a version file | No version-bump commit, so no token that can push to `main` |
+| Version | git-cliff from commit messages, overridable | Typing the tag; a version file | No version-bump commit, so no separate token is needed to push one |
 | Guarding a release | Reuse `ci.yml` as a called workflow | Repeating the steps in `release.yml` | One definition of "passing", including the Windows installer tests |
 | AI summary | Separate read-only job; optional | A step inside `publish` | The model never runs beside a write token, and its failure never blocks a release |
 | Action token | The job's read-only `github.token` | The action's default app token | The default can write to the repository |

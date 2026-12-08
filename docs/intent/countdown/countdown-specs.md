@@ -6,3 +6,4 @@
 - [x] **CD-004**: If the end time is not a number or the source name is empty, then the tick script shall report an error and return no effects.
 - [x] **CD-005**: When started, the start script shall return a loop that runs the tick script once a second and ends on zero.
 - [x] **CD-006**: If the minutes value is not above zero or the source name is empty, then the start script shall report an error and return no effects.
+- [x] **CD-007**: When started with valid parameters, the start script shall stop any countdown already running before beginning its own.

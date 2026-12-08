@@ -10,8 +10,9 @@ Run this in PowerShell. The same command installs and updates:
 curl.exe -fsSL -o "$env:TEMP\install.cmd" https://github.com/CoderCoco-Studios/stream-scripts/releases/latest/download/install.cmd; if ($?) { & "$env:TEMP\install.cmd" }
 ```
 
-The scripts go into the `scripts` folder of the logged-in Firebot profile. Files you added
-yourself are left alone. The download needs the repository to be public.
+The scripts go into the `scripts` folder of the logged-in Firebot profile. The installer
+overwrites files named like the ones it ships (`countdown-start.js`, `countdown-tick.js`) and
+removes ones it shipped earlier; other files are left alone. The download needs the repository to be public.
 
 ## Cut a release
 

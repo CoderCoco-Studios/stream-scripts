@@ -40,7 +40,7 @@ describe("countdown", () => {
 
   // @spec CD-005
   it("CD-005: loops the tick once a second through zero", () => {
-    const [loop] = start.run({ parameters: { minutes: "5", sourceName: "Countdown" } }).effects;
+    const [, loop] = start.run({ parameters: { minutes: "5", sourceName: "Countdown" } }).effects;
     expect(loop).toMatchObject({
       type: "firebot:loopeffects",
       loopMode: "count",
@@ -56,6 +56,18 @@ describe("countdown", () => {
         ],
       },
     });
+  });
+
+  // @spec CD-007
+  it("CD-007: stops a running countdown before starting", () => {
+    const [stop, loop] = start.run({ parameters: { minutes: 5, sourceName: "Countdown" } }).effects;
+    expect(stop).toEqual({
+      type: "firebot:stop-effect-execution",
+      target: "specificList",
+      listId: (loop.effectList as { id: string }).id,
+      bubbleStop: true,
+    });
+    expect((loop.effectList as { id: string }).id).toBeTruthy();
   });
 
   // @spec CD-006

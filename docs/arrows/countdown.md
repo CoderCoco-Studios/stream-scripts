@@ -15,7 +15,7 @@ The Firebot scripts that count down to stream start in an OBS text source.
 - docs/intent/countdown/countdown-design.md
 
 ### EARS
-- docs/intent/countdown/countdown-specs.md (6 specs, `CD-*`)
+- docs/intent/countdown/countdown-specs.md (7 specs, `CD-*`)
 
 ### Tests
 - firebot/countdown/test/countdown.test.ts
@@ -38,22 +38,17 @@ The Firebot scripts that count down to stream start in an OBS text source.
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
 | Display | CD-001 to CD-004 | 4 | 0 | 0 |
-| Control | CD-005 to CD-006 | 2 | 0 | 0 |
+| Control | CD-005 to CD-007 | 3 | 0 | 0 |
 
-**Summary:** 6 of 6 specs implemented.
+**Summary:** 7 of 7 specs implemented.
 
 ## Key Findings
 
-1. **Nothing stops a running countdown** — `countdown-start.ts:35-70` starts a loop without regard to one already running; two loops would write to the same source (inferred, not reproduced).
-2. **Loop length is fixed in advance** — `countdown-start.ts:42-44`; each pass takes the delay plus execution time, so zero can be reached before the last pass.
-3. **Tick filename is hard-coded** — `countdown-start.ts:8`.
-4. **Manual setup advice invites committing a user path** — `firebot/countdown/README.md:16-18` suggests editing the build output folder in `package.json`.
+1. **Loop length is fixed in advance** — each pass takes the delay plus execution time, so zero can be reached before the last pass.
+2. **Tick filename is hard-coded** in the start script.
+3. **Replacing a countdown is verified from Firebot's source only** — not yet seen in a live Firebot.
 
 ## Work Required
 
 ### Must Fix
-1. Run in a live Firebot with OBS (CD-003, CD-005)
-
-### Should Fix
-1. Decide how a running countdown is stopped or replaced
-2. Remove the build-into-Firebot advice from the README
+1. Run in a live Firebot with OBS (CD-003, CD-005, CD-007)

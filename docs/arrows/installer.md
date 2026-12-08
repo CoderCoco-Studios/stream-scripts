@@ -46,13 +46,11 @@ Installs and updates the released scripts in a Firebot profile on Windows.
 
 1. **No recovery from a partial install** — `install.ps1:46-60`; a failed copy leaves a mix of versions and the old manifest (inferred).
 2. **A corrupt manifest stops every later install** — `install.ps1:43` (inferred).
-3. **README overstates file safety** — `README.md:13-14` says added files are left alone; a file sharing a shipped name is overwritten (INST-003).
 
 ## Work Required
 
 ### Should Fix
-1. Correct the README wording (INST-003)
-2. Decide the behaviour for partial installs and a corrupt manifest
+1. Decide the behaviour for partial installs and a corrupt manifest
 
 ### Nice to Have
 1. Verify the download once the repository is public

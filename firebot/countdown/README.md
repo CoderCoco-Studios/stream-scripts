@@ -13,9 +13,7 @@ npm install
 npm run build
 ```
 
-The output is `dist/countdown-tick.js` and `dist/countdown-start.js`. To build straight into
-Firebot, change `--outdir=dist` in `package.json` to your scripts folder
-(`<Firebot root>/profiles/<profile>/scripts`).
+The output is `dist/countdown-tick.js` and `dist/countdown-start.js`.
 
 ## Firebot setup
 
@@ -28,6 +26,9 @@ Firebot, change `--outdir=dist` in `package.json` to your scripts folder
 
 - Firebot 5.67 reloads the script file on every run. On older v5 builds, restart Firebot after
   rebuilding or enable the clear-script-cache option.
+- Only one countdown runs at a time: starting another stops the first, including any effects
+  queued after the first one's Run Custom Script effect. To stop without restarting, use a
+  **Stop Effect Execution** effect on the specific list `stream-scripts-countdown` with bubbling on.
 - The Run Custom Script effect stays busy until the countdown finishes, so put anything that
   should happen immediately before it.
 - If you rename the tick file, update `TICK_SCRIPT` in `src/countdown-start.ts`.

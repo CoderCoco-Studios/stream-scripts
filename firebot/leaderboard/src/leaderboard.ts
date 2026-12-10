@@ -105,7 +105,6 @@ export interface ParameterDefinition {
 
 const POINTS: Record<number, number> = { 1: 500, 2: 300, 3: 100 };
 const NO_POINTS = "No points yet";
-const FISHING_BOT = "codercocobot";
 
 export function getScriptManifest() {
   return {
@@ -177,7 +176,7 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
     },
     fishingBot: {
       type: "string",
-      default: FISHING_BOT,
+      default: "",
       title: "Fishing bot account",
       description:
         "The account that announces LurkBaits catches in chat. Each catch earns the viewer 10 points per gold, at most 1000. Leave empty to turn fishing points off. Used on the Chat Message event, the lurk points timer and the giveaway",
@@ -341,11 +340,10 @@ function isExcluded(list: unknown, names: (string | undefined)[]): boolean {
   return excludedNames(list).some((entry) => names.some((name) => sameName(name, entry)));
 }
 
-// The account that announces catches earns nothing and wins nothing. An effect saved without the
-// parameter means the usual one.
+// The account that announces catches earns nothing and wins nothing. None is named by default.
 // @spec LB-104, LB-105
 function isFishingBot({ parameters }: RunRequest, username: string): boolean {
-  return sameName(username, excludedNames(parameters.fishingBot ?? FISHING_BOT)[0]);
+  return sameName(username, excludedNames(parameters.fishingBot)[0]);
 }
 
 function isOwnAccount({ firebot }: RunRequest, userId: string | undefined, name: string): boolean {

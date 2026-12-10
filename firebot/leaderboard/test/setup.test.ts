@@ -10,6 +10,7 @@ const load = () => JSON.parse(text);
 
 const OBS = "%%LEADERBOARD_TEXT_SOURCE%%";
 const EXCLUDED = "%%LEADERBOARD_EXCLUDED_USERS%%";
+const FISHING_BOT = "%%LEADERBOARD_FISHING_BOT%%";
 
 const DEFAULTS = Object.fromEntries(
   Object.entries(getDefaultParameters()).map(([name, definition]) => [name, definition.default]),
@@ -134,7 +135,11 @@ describe("Firebot setup file", () => {
   // @spec LB-082
   it("LB-082: !giveaway draws last month without support points", () => {
     expect(command("!giveaway")).toMatchObject({ active: true });
-    expect(changed(command("!giveaway"))).toEqual({ giveaway: "previous", excludedUsers: EXCLUDED });
+    expect(changed(command("!giveaway"))).toEqual({
+      giveaway: "previous",
+      excludedUsers: EXCLUDED,
+      fishingBot: FISHING_BOT,
+    });
     expect(command("!giveaway").effects.list[0].parameters.giveawaySupport).toBe(false);
   });
 
@@ -253,12 +258,22 @@ describe("Firebot setup file", () => {
       onlyWhenLive: true,
       sortTags: [],
     });
-    expect(changed(timers[0])).toEqual({ lurk: true, sourceName: OBS, excludedUsers: EXCLUDED });
+    expect(changed(timers[0])).toEqual({
+      lurk: true,
+      sourceName: OBS,
+      excludedUsers: EXCLUDED,
+      fishingBot: FISHING_BOT,
+    });
   });
 
   // @spec LB-110
-  it("LB-110: every effect reads catches from codercocobot", () => {
-    for (const { parameters } of effects) expect(parameters.fishingBot).toBe("codercocobot");
+  it("LB-110: asks for the fishing bot account and puts it where it is used", () => {
+    expect(setup.importQuestions.find((q: any) => q.replaceToken === FISHING_BOT)).toMatchObject({ answer: "" });
+    const set = allOf(imported({ [FISHING_BOT]: "examplefishingbot" }))
+      .filter((c: any) => c.effects.list[0].parameters.fishingBot === "examplefishingbot")
+      .map((c: any) => c.id);
+    expect(set.sort()).toEqual([event("chat-message").id, command("!giveaway").id, timers[0].id].sort());
+    for (const c of allOf(imported())) expect(c.effects.list[0].parameters.fishingBot).toBe("");
   });
 
   // @spec GEN-001

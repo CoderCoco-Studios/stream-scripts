@@ -50,10 +50,11 @@ The output is `dist/leaderboard.js`.
    import does not replace them, so a hand-made event beside the imported one awards **double
    points**.
 5. In Firebot, open **File > Firebot Setups > Import Firebot Setup...** and choose the file.
-   Answer the two questions:
+   Answer the three questions:
    - the exact name of the OBS text source (filled in as `Leaderboard`);
    - usernames to exclude from chat points, lurk points and the giveaway, such as other bots,
-     separated by commas. It can stay empty.
+     separated by commas. It can stay empty;
+   - the account that announces [LurkBaits catches](#fishing-points-lurkbaits). It can stay empty.
 6. Create three channel point rewards, for first, second and third, and limit each to one
    redemption per stream in its Twitch settings. Setups cannot create rewards, so add the effect
    to each one (skip a reward that already has it):
@@ -98,13 +99,17 @@ Catches announced in chat by your bot earn points.
    @SampleViewer you caught a common Salmon weighing 10.8kg worth 11 gold! You now have 68 gold
    ```
 
-2. Import the setup file (above). It reads catches from the account `codercocobot`.
-3. If another account posts your catches, change **Fishing bot account** on the **Leaderboard:
-   Chat Message** event, the **Leaderboard: Lurk points** timer and the `!giveaway` command. Do it
-   again after importing again.
+2. Import the setup file (above). At **Which account announces your LurkBaits catches in
+   chat?**, enter that account's username. Leave it empty to leave fishing points off.
 
 That account earns no points of its own, and it can be your Firebot bot account or in
-**Excluded usernames**. Clear **Fishing bot account** to turn fishing points off.
+**Excluded usernames**. To change it later, import again, or edit **Fishing bot account** on the
+**Leaderboard: Chat Message** event, the **Leaderboard: Lurk points** timer and the `!giveaway`
+command.
+
+> **Warning:** if the fishing bot account is the same account Firebot posts with, any command that
+> repeats a viewer's text at the start of a message can be used to fake a catch. Check your
+> commands, or let a separate account announce catches.
 
 ## Manual setup
 

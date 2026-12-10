@@ -37,7 +37,7 @@ One Firebot custom script, `leaderboard.js`, with nine parameters:
 | Giveaway | `off` (default), `current` or `previous`: on a hotkey or command, draws that month's winners |
 | Support points count for giveaway | Off by default. On, subs, sub streaks, gifts, bits and raids count towards prizes |
 | Lurk points | On a timer, awards points to everyone in chat while the stream is live |
-| Fishing bot account | The account whose catch announcements earn points. `codercocobot` unless changed; empty turns fishing points off |
+| Fishing bot account | The account whose catch announcements earn points. Empty, the default, leaves fishing points off |
 
 It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
 with Place `0`, once on each Firebot event that awards points, on the Chat Message, Stream
@@ -173,8 +173,11 @@ records nothing.
 
 Only the sender's username is compared with the Fishing bot account, ignoring case, so a viewer
 typing the same text earns nothing. The bot account may be any account, including Firebot's bot
-or one in Excluded usernames. It earns no chat or lurk points and cannot win a giveaway. A
-parameter that is missing means `codercocobot`; an empty one means no account is read.
+or one in Excluded usernames. It earns no chat or lurk points and cannot win a giveaway. While the
+parameter is missing or empty no account is read.
+
+Everything the account says is trusted. When it is also the account Firebot posts with, a command
+whose reply begins with text a viewer supplied lets that viewer write a catch announcement.
 
 Catches count whether or not the stream is live: the game decides when viewers can fish. The
 streamer account, Firebot's bot account and the Excluded usernames of the Chat Message effect earn
@@ -549,10 +552,12 @@ check.
 |---|---|---|
 | OBS text source name | `Leaderboard` | Every effect that updates OBS |
 | Excluded usernames | Empty | The Chat Message event, the lurk points timer and the `!giveaway` command |
+| Fishing bot account | Empty | The Chat Message event, the lurk points timer and the `!giveaway` command |
 
 Firebot replaces each question's token in every string of the components, and refuses to import
 while any question has no answer. It applies a `defaultAnswer` only when that is not empty, so
-the excluded usernames question carries `"answer": ""` to be answered from the start.
+the excluded usernames and fishing bot questions carry `"answer": ""` to be answered from the
+start.
 
 ### Channel point rewards
 
@@ -623,6 +628,7 @@ release carries every script under `firebot/`, and the setup file.
 | Lurk records | One per viewer per award | One per viewer per stream, updated | Every award is a record, so month views and corrections need nothing special |
 | After the streamer ends a stream that is still live | Lurk points continue | Stop with the session | Lurk points follow the broadcast, not chat activity |
 | A resub streak of 1 | Earns 100 | Bonus only from 2 | It is a shared streak, and the rate is per month |
+| Naming the fishing bot | An import question, empty by default | A default account name | The account differs for every streamer |
 | Reading catches | The bot's chat message | A LurkBaits integration | The announcement is already in chat and needs no account or key |
 | Which gold counts | The catch's worth | The viewer's total | Points are for what was just caught |
 | Viewer lookup | Twitch, then Firebot's viewer database | Matching names in the point history | Finds a viewer on their first catch |

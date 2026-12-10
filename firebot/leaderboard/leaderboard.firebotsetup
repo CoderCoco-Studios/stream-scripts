@@ -22,6 +22,15 @@
       "answerType": "text",
       "answer": "",
       "presetOptions": []
+    },
+    {
+      "id": "leaderboard-fishing-bot",
+      "question": "Which account announces your LurkBaits catches in chat?",
+      "helpText": "Its username. Leave empty if you do not use LurkBaits.",
+      "replaceToken": "%%LEADERBOARD_FISHING_BOT%%",
+      "answerType": "text",
+      "answer": "",
+      "presetOptions": []
     }
   ],
   "components": {
@@ -62,7 +71,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -104,7 +113,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -156,7 +165,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -208,7 +217,7 @@
                 "giveaway": "previous",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
               }
             }
           ]
@@ -242,7 +251,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
               }
             }
           ]
@@ -272,7 +281,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -302,7 +311,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -332,7 +341,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -362,7 +371,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -392,7 +401,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -422,7 +431,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -452,7 +461,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -482,7 +491,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -512,7 +521,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -542,7 +551,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -572,7 +581,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -605,7 +614,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -633,7 +642,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -661,7 +670,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": false,
-                "fishingBot": "codercocobot"
+                "fishingBot": ""
               }
             }
           ]
@@ -693,7 +702,7 @@
                 "giveaway": "off",
                 "giveawaySupport": false,
                 "lurk": true,
-                "fishingBot": "codercocobot"
+                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
               }
             }
           ]

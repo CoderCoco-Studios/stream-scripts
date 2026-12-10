@@ -1,3 +1,4 @@
+import type { Database } from "sql.js";
 import type { PointRecord } from "./store";
 
 export interface Standing {
@@ -22,6 +23,19 @@ function compareNames(a: string, b: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+function bestFirst(viewers: Viewer[]): RankedViewer[] {
+  return viewers
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.places[0] - a.places[0] ||
+        b.places[1] - a.places[1] ||
+        b.places[2] - a.places[2] ||
+        compareNames(a.name, b.name),
+    )
+    .map(({ userId, name, score }) => ({ userId, name, score }));
+}
+
 // Every viewer in the records, best first.
 // @spec LB-008, LB-009
 export function rankAll(records: PointRecord[]): RankedViewer[] {
@@ -43,22 +57,31 @@ export function rankAll(records: PointRecord[]): RankedViewer[] {
     }
   }
 
-  return [...viewers.values()]
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        b.places[0] - a.places[0] ||
-        b.places[1] - a.places[1] ||
-        b.places[2] - a.places[2] ||
-        compareNames(a.name, b.name),
-    )
-    .map(({ userId, name, score }) => ({ userId, name, score }));
+  return bestFirst([...viewers.values()]);
 }
 
-// The leaderboard as shown.
-// @spec LB-010
-export function rank(records: PointRecord[]): Standing[] {
-  return rankAll(records)
+const placements = (place: number) =>
+  `sum(CASE WHEN type = 'placement' THEN json_extract(data, '$.place') = ${place} ELSE 0 END)`;
+
+// The leaderboard as shown, added up by the database so that no record has to be read out of it.
+// `between` limits it to records from the first time up to, not including, the second. With one
+// max() in the query, SQLite takes `user` from the row that has it: the viewer's latest name.
+// @spec LB-008, LB-009, LB-010, LB-055
+export function standings(db: Database, between?: [string, string]): Standing[] {
+  const rows =
+    db.exec(
+      `SELECT user_id, user, max(at), sum(points), ${placements(1)}, ${placements(2)}, ${placements(3)}
+       FROM points ${between ? "WHERE at >= ? AND at < ?" : ""} GROUP BY user_id`,
+      between,
+    )[0]?.values ?? [];
+  const viewers = rows.map(([userId, user, at, score, first, second, third]) => ({
+    userId: userId as string,
+    name: user as string,
+    score: score as number,
+    places: [first, second, third] as Viewer["places"],
+    latest: Date.parse(at as string),
+  }));
+  return bestFirst(viewers)
     .slice(0, SHOWN)
     .map(({ name, score }) => ({ name, score }));
 }

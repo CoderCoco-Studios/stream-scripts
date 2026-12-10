@@ -312,11 +312,18 @@ reads the file, changes the copy, writes it to a temporary name and renames that
 original. Loading sql.js is asynchronous, so `run` is too; everything from reading the file to
 renaming happens without yielding, so two events cannot interleave.
 
-The script runs on every chat message, so two things are kept on `globalThis` between runs: the
-loaded sql.js, and the bytes of the last database that passed the record check. A run that finds
-the file unchanged does not check every record again; any difference is checked in full.
+The script runs on every chat message, and runs that arrive together are worked through one at a
+time, so the last of a burst waits for all of the others inside its 10 seconds. A long history
+therefore has to cost each run little:
 
-Reading and writing sit in one module: load all records, append one, and read or change the
+- Two things are kept on `globalThis` between runs: the loaded sql.js, and the bytes of the last
+  database the script checked or wrote. Every record is checked only when the file holds anything
+  else.
+- The leaderboard is added up by SQLite (`GROUP BY user_id`), and only when a run shows it. A chat
+  message that earns no points adds nothing up.
+- Only the giveaway reads every record out of the database. It runs when the streamer asks.
+
+Reading and writing sit in one module: load all records, append some, and read or change the
 database as one step. A change that does nothing writes nothing, so the many chat messages that
 do not count leave the file alone.
 
@@ -568,6 +575,8 @@ release carries every script under `firebot/`, and the setup file.
 | How a lurk run is recognised | A Lurk points parameter, accepted from timers | Any timer run | A timer that posts the leaderboard in chat keeps doing that |
 | Time of the last lurk award | Read from the `lurk` records | A table of its own; memory | The records already say it, and survive a restart |
 | Lurk award spacing | At least 9 minutes 30 seconds | Fixed clock windows; exactly 10 minutes | Clock windows let two awards land seconds apart, and an exact limit rejects a timer that fires slightly early |
+| Totals | Added up by SQL when shown | Reading every record into the script; stored running totals | Reading every record takes most of a run on a long history, and stored totals could disagree with the records |
+| Extra indexes | None | Indexes on `user_id`, `type` or `at` | Each write saves the whole file, so a larger file costs every counted message more than an index saves when the leaderboard is shown |
 | Lurk records | One per viewer per award | One per viewer per stream, updated | Every award is a record, so month views and corrections need nothing special |
 | After the streamer ends a stream that is still live | Lurk points continue | Stop with the session | Lurk points follow the broadcast, not chat activity |
 | A resub streak of 1 | Earns 100 | Bonus only from 2 | It is a shared streak, and the rate is per month |
@@ -586,8 +595,8 @@ release carries every script under `firebot/`, and the setup file.
    stream fallback closes the session.
 5. The giveaway does not check for an open stream session, so a draw made before the stream is
    ended leaves out that stream's top chatter award.
-6. Lurk points add a record per viewer every 10 minutes, and each run that updates the
-   leaderboard reads every record. How large the history can grow before that matters has not been
-   measured.
+6. Lurk points add a record per viewer every 10 minutes. Each run that writes saves the whole
+   file, so its cost still grows with the history, and at some size a burst of chat would need the
+   records moved or summarised.
 7. Excluding someone after a draw takes effect only on a redraw, which also picks the random
    winner again.

@@ -14,6 +14,7 @@
 - [x] **LB-007**: If `points.sqlite` exists but cannot be read as a version 1 points database, including when any record in it is malformed, then the leaderboard script shall report an error, leave the file unchanged and return no effects.
 - [x] **LB-017**: When `points.sqlite` does not exist and `points.json` does, the leaderboard script shall copy every record from `points.json` into `points.sqlite` and rename the file to `points.json.imported`.
 - [x] **LB-018**: If `points.json` is due for import but cannot be read in full as a version 1 record file, then the leaderboard script shall report an error, leave it unchanged, create no database and return no effects.
+- [x] **LB-111**: While `points.sqlite` holds what the leaderboard script last checked or wrote, the leaderboard script shall award points and show the leaderboard without reading every record again; only the giveaway reads them all.
 
 ## Ranking
 

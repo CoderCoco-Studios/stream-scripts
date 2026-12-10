@@ -15,7 +15,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (101 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (102 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
@@ -23,6 +23,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/test/monthly.test.ts
 - firebot/leaderboard/test/setup.test.ts
 - firebot/leaderboard/test/lurk.test.ts
+- firebot/leaderboard/test/history.test.ts
 - vitest.config.mjs (imports the sql.js `.wasm` file as bytes, as the build does)
 
 ### Code
@@ -44,8 +45,8 @@ The Firebot script that awards points for first, second and third redemptions, f
 
 **Key Components:**
 1. Script — records a redemption once or a real Twitch event, routes chat, stream started, stream ended, End stream, giveaway and lurk runs, returns the OBS and chat effects, and logs a timing line
-2. Ranking — totals points per Twitch user ID and orders the top 5
-3. Store — loads all records from `points.sqlite`, appends one, and reads or changes the database as one step, using sql.js embedded in the bundle and loaded once; checks every record only when the file has changed; imports a `points.json` history when there is no database
+2. Ranking — totals points per Twitch user ID, in SQL for the leaderboard, and orders the top 5
+3. Store — loads all records from `points.sqlite`, appends one, and reads or changes the database as one step, using sql.js embedded in the bundle and loaded once; checks every record only when the file holds something the script neither checked nor wrote; imports a `points.json` history when there is no database
 4. Support — maps a Twitch event, support or watch streak, to its points and record data
 5. Session — counts chat in a stream session, awards first chatters and the top chatter, expires a session never ended
 6. Month — calendar months in local time, and the records that fall in one
@@ -61,7 +62,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
 | Recording | LB-001 to LB-005 | 5 | 0 | 0 |
-| Storage | LB-006, LB-007, LB-017, LB-018 | 4 | 0 | 0 |
+| Storage | LB-006, LB-007, LB-017, LB-018, LB-111 | 5 | 0 | 0 |
 | Ranking | LB-008 to LB-010 | 3 | 0 | 0 |
 | Display | LB-011 to LB-016 | 6 | 0 | 0 |
 | Support points | LB-019 to LB-026 | 8 | 0 | 0 |
@@ -76,7 +77,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Streaks | LB-099, LB-100 | 2 | 0 | 0 |
 | Lurk points | LB-091 to LB-098 | 8 | 0 | 0 |
 
-**Summary:** 101 of 101 specs implemented.
+**Summary:** 102 of 102 specs implemented.
 
 ## Key Findings
 
@@ -94,7 +95,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 11. **A draw does not wait for the stream to end** — an open session's top chatter award is not yet counted.
 12. **The setup file has never been imported** — its shape comes from the Firebot source.
 13. **Rewards are wired by hand** — setups cannot hold them, and a Run Effect List effect records nothing.
-14. **Lurk points grow the history fastest** — one record per viewer every 10 minutes, and each leaderboard update reads them all; not measured.
+14. **Lurk points grow the history fastest** — one record per viewer every 10 minutes. Measured outside Firebot, the last of 30 chat messages arriving at once takes about 0.5 s at 54,000 records and 1.2 s at 120,000; the cost is saving the file once per message, and grows with it.
 15. **The chatter list has no error signal** — Firebot returns an empty list when the request fails, so a failed award is silent apart from Firebot's own log.
 
 ## Work Required

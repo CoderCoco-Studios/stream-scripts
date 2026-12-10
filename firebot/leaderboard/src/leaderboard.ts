@@ -22,8 +22,8 @@ import {
   winnersMessage,
 } from "./giveaway";
 import { awardLurk, isLurkDue } from "./lurk";
-import { inMonth, monthBefore, monthName, monthOf, type Month } from "./month";
-import { rank, type Standing } from "./ranking";
+import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
+import { standings, type Standing } from "./ranking";
 import {
   announcement,
   countMessage,
@@ -35,9 +35,17 @@ import {
   markStreamStarted,
   type Chatter,
 } from "./session";
-import { appendRecords, loadRecords, openSqlite, readStore, updateStore, type PointRecord } from "./store";
+import {
+  appendRecords,
+  countRecords,
+  hasRedemption,
+  loadRecords,
+  openSqlite,
+  readStore,
+  updateStore,
+} from "./store";
 import { eventAwards } from "./support";
-import type { SqlJsStatic } from "sql.js";
+import type { Database, SqlJsStatic } from "sql.js";
 
 export interface LeaderboardParams {
   place: number | string;
@@ -178,7 +186,7 @@ function parsePlace(value: unknown): number | undefined {
 function recordPlacement(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest, place: number): void {
   const { userId, userDisplayName, username, redemptionId } = trigger.metadata;
   if (trigger.type !== "channel_reward" || !userId) return;
-  if (redemptionId && loadRecords(sqlite, scriptDataDir).some((record) => record.data.redemptionId === redemptionId)) {
+  if (redemptionId && readStore(sqlite, scriptDataDir, (db) => hasRedemption(db, redemptionId))) {
     return;
   }
 
@@ -222,10 +230,10 @@ interface Board {
 
 // The leaderboard the effect asks for.
 // @spec LB-055, LB-056
-function boardFor({ parameters }: RunRequest, records: PointRecord[]): Board {
-  if (parameters.period !== "month") return { standings: rank(records) };
+function boardFor({ parameters }: RunRequest, db: Database): Board {
+  if (parameters.period !== "month") return { standings: standings(db) };
   const month = monthOf(new Date());
-  return { standings: rank(inMonth(records, month)), month: monthName(month) };
+  return { standings: standings(db, monthSpan(month)), month: monthName(month) };
 }
 
 const noPoints = ({ month }: Board) => (month ? `${NO_POINTS} in ${month}` : NO_POINTS);
@@ -245,11 +253,27 @@ function chatText(board: Board): string {
   return `${prefix} ${board.standings.map(({ name, score }, index) => `${index + 1}. ${name} (${score})`).join(" | ")}`;
 }
 
-function obsEffects(runRequest: RunRequest, records: PointRecord[]): Effect[] {
+const namesTextSource = ({ parameters }: RunRequest) => !!parameters.sourceName?.trim();
+
+function obsEffects(runRequest: RunRequest, board: Board): Effect[] {
   const { sourceName } = runRequest.parameters;
-  if (!sourceName?.trim()) return [];
-  const text = obsText(boardFor(runRequest, records));
-  return [{ type: "firebot:obs-set-source-text", textSourceName: sourceName, textSource: "static", text }];
+  if (!namesTextSource(runRequest)) return [];
+  return [{ type: "firebot:obs-set-source-text", textSourceName: sourceName, textSource: "static", text: obsText(board) }];
+}
+
+// What the database now says: the leaderboard the effect asks for, and how many records there are.
+function readBoard(sqlite: SqlJsStatic, runRequest: RunRequest): { board: Board; records: number } {
+  return readStore(sqlite, runRequest.scriptDataDir, (db) => ({
+    board: boardFor(runRequest, db),
+    records: countRecords(db),
+  }));
+}
+
+// The OBS update after points are awarded. Without a text source nothing is added up.
+function showAward(sqlite: SqlJsStatic, runRequest: RunRequest, measurements: Measurements): Effect[] {
+  if (!namesTextSource(runRequest)) return [];
+  const { board } = timed(measurements, () => readBoard(sqlite, runRequest));
+  return obsEffects(runRequest, board);
 }
 
 const botMessage = (message: string): Effect => ({ type: "firebot:chat", message, chatter: "Bot" });
@@ -353,14 +377,14 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
     timed(measurements, () =>
       updateStore(sqlite, dataDir, (db) => {
         const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
-        return startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
+        const result = startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
+        return result && { ...result, records: countRecords(db) };
       }),
     ),
   );
   if (!counted) return unchanged();
-  const records = timed(measurements, () => loadRecords(sqlite, dataDir));
-  measurements.records = records.length;
-  return { success: true, effects: counted.award ? obsEffects(runRequest, records) : [] };
+  measurements.records = counted.records;
+  return { success: true, effects: counted.award ? showAward(sqlite, runRequest, measurements) : [] };
 }
 
 function log({ modules }: RunRequest, message: string): void {
@@ -382,11 +406,8 @@ function finishStream(
   const dataDir = runRequest.scriptDataDir;
   const ended = updateStore(sqlite, dataDir, (db) => endSession(db, new Date(), sessionId));
   if (!ended) return undefined;
-  const records = loadRecords(sqlite, dataDir);
-  return {
-    effects: [...obsEffects(runRequest, records), botMessage(announcement(ended.winner))],
-    records: records.length,
-  };
+  const { board, records } = readBoard(sqlite, runRequest);
+  return { effects: [...obsEffects(runRequest, board), botMessage(announcement(ended.winner))], records };
 }
 
 // Runs `work` once every chat message that has already arrived is counted; later ones wait for it.
@@ -545,12 +566,13 @@ async function performLurk(runRequest: RunRequest, measurements: Measurements): 
   }
   // The database is read afresh here, and nothing yields between that and the write.
   const awarded = timed(measurements, () =>
-    updateStore(sqlite, scriptDataDir, (db) => awardLurk(db, [...present.values()], arrivedAt)),
+    updateStore(sqlite, scriptDataDir, (db) =>
+      awardLurk(db, [...present.values()], arrivedAt) ? { records: countRecords(db) } : undefined,
+    ),
   );
   if (!awarded) return nothing();
-  const records = timed(measurements, () => loadRecords(sqlite, scriptDataDir));
-  measurements.records = records.length;
-  return { success: true, effects: obsEffects(runRequest, records) };
+  measurements.records = awarded.records;
+  return { success: true, effects: showAward(sqlite, runRequest, measurements) };
 }
 
 // A parameter Firebot may have saved as text.
@@ -568,18 +590,18 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
 
   // The only await: from here on nothing yields, so two runs cannot interleave.
   const sqlite = await openTimed(measurements);
-  const records: PointRecord[] = timed(measurements, () => {
+  const { board, records } = timed(measurements, () => {
     if (fromEvent) {
       recordEvent(sqlite, runRequest);
     } else if (place) {
       recordPlacement(sqlite, runRequest, place);
     }
-    return loadRecords(sqlite, runRequest.scriptDataDir);
+    return readBoard(sqlite, runRequest);
   });
-  measurements.records = records.length;
+  measurements.records = records;
 
-  const effects = obsEffects(runRequest, records);
-  if (place === 0) effects.push(botMessage(chatText(boardFor(runRequest, records))));
+  const effects = obsEffects(runRequest, board);
+  if (place === 0) effects.push(botMessage(chatText(board)));
   return { success: true, effects };
 }
 

@@ -398,13 +398,11 @@ async function performCatch(
   if (isExcluded(parameters.excludedUsers, [username, displayName])) return unchanged(measurements);
 
   const sqlite = await openTimed(measurements);
-  const records = timed(measurements, () => {
+  measurements.records = timed(measurements, () =>
     appendRecords(sqlite, scriptDataDir, [
       { id: randomUUID(), userId, user: displayName || username, at: arrivedAt.toISOString(), ...award },
-    ]);
-    return loadRecords(sqlite, scriptDataDir);
-  });
-  measurements.records = records.length;
+    ]),
+  );
   return { success: true, effects: showAward(sqlite, runRequest, measurements) };
 }
 

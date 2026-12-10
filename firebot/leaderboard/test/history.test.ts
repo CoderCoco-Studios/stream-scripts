@@ -52,6 +52,7 @@ function run(trigger: RunRequest["trigger"], parameters: Partial<RunRequest["par
     firebot: { accounts: { streamer: { username: "thestreamer", userId: "900", loggedIn: true } } },
     modules: {
       twitchApi: {
+        users: { getUsersByNames: async () => [{ id: "id-amy", name: "amy", displayName: "Amy" }] },
         streams: { getStreamersCurrentStream: async () => ({ startDate: new Date(NOW) }) },
         chat: { getAllChatters: async () => [{ userId: "id-amy", userName: "amy", userDisplayName: "Amy" }] },
       },
@@ -118,6 +119,13 @@ describe("a long history", () => {
       },
     ],
     ["a lurk award", () => run({ type: "timer", metadata: { username: "thestreamer" } }, { lurk: true })],
+    [
+      "a fishing catch",
+      () =>
+        run(event("chat-message", "fishbot", { messageText: "@Amy you caught a common Salmon weighing 1kg worth 2 gold!" }), {
+          fishingBot: "fishbot",
+        }),
+    ],
     ["showing this month", () => show({ period: "month" })],
     [
       "ending a stream",

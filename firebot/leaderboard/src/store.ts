@@ -208,14 +208,16 @@ export function loadRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[]
   return content ? readDatabase(sqlite, content, file) : importJsonHistory(sqlite, dataDir);
 }
 
-// The records are saved together or not at all.
+// The records are saved together or not at all. Returns how many records there are then.
 // @spec LB-006, LB-100
-export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: PointRecord[]): void {
+export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: PointRecord[]): number {
   const content = checkedContent(sqlite, dataDir);
-  withDatabase(sqlite, content, (db) => {
+  return withDatabase(sqlite, content, (db) => {
     if (!content) db.exec(SCHEMA);
     for (const record of records) insertRecord(db, record);
+    const total = countRecords(db);
     writeDatabase(dataDir, db);
+    return total;
   });
 }
 

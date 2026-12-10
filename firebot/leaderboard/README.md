@@ -2,8 +2,9 @@
 
 Awards points to viewers who redeem channel point rewards for being first, second or third to a
 stream, who are first to chat or chat the most, or who support the channel with subs, gifted
-subs, bits and raids, and shows an all-time top 5 in an OBS text source and in chat. Requires Firebot v5; the on-screen leaderboard also
-needs its OBS integration connected.
+subs, bits and raids, and shows a top 5, all-time or for this month, in an OBS text source and in
+chat. At the end of a month it can draw giveaway winners: the top 3 and one random viewer.
+Requires Firebot v5; the on-screen leaderboard also needs its OBS integration connected.
 
 | Earned by | Points | Awarded to |
 |---|---|---|
@@ -79,6 +80,59 @@ The output is `dist/leaderboard.js`.
 Use a separate effect for the fallback: **End stream** must stay off on the `!leaderboard` command
 and the rewards.
 
+### Monthly leaderboard
+
+13. On any effect that shows the leaderboard, set **Leaderboard period** to **This month** to
+    count only points earned in the current calendar month (your computer's time). The default,
+    **All time**, counts everything, and nothing is ever deleted. For both in chat, make two
+    commands, such as `!leaderboard` and `!monthly`.
+
+Every effect that updates the same OBS text source (rewards, events, commands, hotkeys) needs the
+same period, or the source switches between the two. After a new month starts, the source shows
+the old month until something updates it.
+
+### Monthly giveaway
+
+14. Create a command such as `!giveaway`, restricted to the streamer, with a **Run Custom Script**
+    effect: `leaderboard.js`, **Giveaway** set to **Last month** (or **This month**, to draw on
+    the last stream of a month), and in **Excluded usernames** every account that must not win,
+    such as other bots, and your moderators if they should not win. This list is read from this
+    effect, not from your Chat Message event. The streamer and bot accounts can never win.
+    The script ignores the command from anyone but the streamer account.
+15. Optionally add a hotkey with the same effect.
+
+## Running the giveaway
+
+The bot announces four winners: the top 3 by points that month, and one drawn at random from
+everyone else who has points that month, each with the same chance.
+
+- **Practise first.** Use Firebot's test button on the command or effect. The bot posts a message
+  starting `Practice only, nothing saved` (it does appear in your chat) with the current top 3 and
+  how many viewers are in the random draw. No one is drawn.
+- **Draw.** Type `!giveaway` or press the hotkey. The result is saved. With **Excluded
+  usernames** filled in, the script first looks them up on Twitch. If that fails, takes more than
+  3 seconds or finds none of them, the bot says the draw did not happen; check the spelling and
+  try again.
+- **Show it again.** Run it again: the same winners are announced, with the date they were drawn.
+- **Draw again.** Type `!giveaway redraw`, for example when a winner turns out to be ineligible
+  (add them to **Excluded usernames** first). The random winner is picked afresh. A hotkey cannot
+  redraw.
+
+Drawing **This month** saves the result for the month even if the month is not over. End the
+stream first, so that its top chatter's 1000 points are counted.
+
+### What counts towards prizes
+
+By default only points earned by playing count: placement redemptions and chat points. Points from
+subs, gifted subs, bits and raids still show on the leaderboard but do not count, so the monthly
+leaderboard and the giveaway can order viewers differently. **Support points count for giveaway**
+turns them on.
+
+**Giveaway rules vary by location.** In some places, a prize draw where paying improves the chance
+of winning is treated as an illegal lottery, and prizes can carry other requirements, such as
+published rules, age limits or tax reporting. Twitch has its own rules for promotions too. Check
+what applies to you and your viewers before running a giveaway. This script is not legal advice.
+
 ## How a stream ends
 
 When Twitch reports your stream ended, Firebot shows **Leaderboard: is the stream over?** with
@@ -129,6 +183,9 @@ Awards are in the `points` table:
 | `type` | Kind of event: `placement`, `first-chat`, `top-chatter`, `sub`, `gift`, `bits` or `raid` |
 | `data` | Details of the event, as JSON; its `type` matches the `type` column |
 
+Table `giveaways` holds every draw: the month, when it was drawn, whether support points counted
+and the winners. The newest row for a month is its result.
+
 Tables `stream_sessions` and `stream_chatters` hold each stream and how many messages counted for
 each viewer, and `stream_online` the time of the last Stream Started event. A session with `outcome` `expired` was never ended, so its top chatter
 was not awarded.
@@ -164,6 +221,7 @@ line holds no viewer names or IDs.
   events and manual triggers in Firebot just refresh the display.
 - Re-running a redemption from Firebot's activity feed does not award it twice. Replaying any
   other event from the activity feed **does** award its points again.
+- Firebot's test button on a giveaway effect only practises; it never saves a draw.
 - A resub counts only when the viewer shares it in chat.
 - Anonymous gifts award nothing.
 - Refunding a redemption in Twitch does not remove its points.

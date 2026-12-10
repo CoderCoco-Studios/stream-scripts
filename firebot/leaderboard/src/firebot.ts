@@ -5,7 +5,10 @@ import type { SqlJsStatic } from "sql.js";
 export interface FirebotModules {
   // Firebot's logger, a winston logger.
   logger?: { info?: (message: string) => void };
-  twitchApi?: { streams?: { getStreamersCurrentStream?: () => Promise<{ startDate?: Date } | null> } };
+  twitchApi?: {
+    streams?: { getStreamersCurrentStream?: () => Promise<{ startDate?: Date } | null> };
+    users?: { getUsersByNames?: (usernames: string[]) => Promise<{ id: string }[]> };
+  };
   frontendCommunicator?: {
     fireEventAsync?: (name: string, data: unknown) => Promise<unknown>;
     send?: (name: string, data: unknown) => void;
@@ -32,6 +35,8 @@ interface Shared {
 }
 
 const LIVE_FOR_MS = 60 * 1000;
+// Firebot discards the effects of a run that takes over 10 seconds.
+const LOOKUP_LIMIT_MS = 3 * 1000;
 
 // Firebot loads the script file afresh on every run, so anything that must outlive a run
 // is kept on globalThis.
@@ -69,6 +74,33 @@ export function liveStream(modules: FirebotModules | undefined): Promise<LiveStr
 
 export function forgetLiveStream(): void {
   shared().live = undefined;
+}
+
+// The Twitch user IDs behind some usernames. Undefined when Twitch cannot be asked, does not
+// answer in time or knows none of them.
+// @spec LB-064, LB-077
+export async function userIdsOf(
+  modules: FirebotModules | undefined,
+  usernames: string[],
+): Promise<string[] | undefined> {
+  // Twitch rejects a whole request over one name that cannot be a username.
+  const logins = usernames.filter((name) => /^[a-z0-9_]+$/.test(name));
+  if (logins.length === 0) return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const users = await Promise.race([
+      modules!.twitchApi!.users!.getUsersByNames!(logins),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Twitch did not answer.")), LOOKUP_LIMIT_MS);
+      }),
+    ]);
+    // Firebot answers with an empty list when the request fails.
+    return users.length ? users.map((user) => user.id) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // For a failure after the run has returned, when there is no result left to report it in.

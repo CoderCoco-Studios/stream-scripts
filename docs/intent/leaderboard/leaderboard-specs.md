@@ -6,7 +6,7 @@
 - [x] **LB-002**: The leaderboard script shall award 500 points for place 1, 300 for place 2 and 100 for place 3.
 - [x] **LB-003**: If the leaderboard script runs with Place 1, 2 or 3 from anything other than a channel reward redemption that carries a Twitch user ID, then it shall record no placement.
 - [x] **LB-004**: If a redemption ID is already recorded, then the leaderboard script shall not record it again.
-- [x] **LB-005**: If the script runs with End stream off from anything other than a Twitch event and the Place parameter is blank, missing or not 0, 1, 2 or 3, then the leaderboard script shall report an error, record nothing and return no effects.
+- [x] **LB-005**: If the script runs with End stream off and Giveaway off from anything other than a Twitch event and the Place parameter is blank, missing or not 0, 1, 2 or 3, then the leaderboard script shall report an error, record nothing and return no effects.
 
 ## Storage
 
@@ -17,22 +17,22 @@
 
 ## Ranking
 
-- [x] **LB-008**: The leaderboard shall score each Twitch user ID as the sum of the points on all its records, whatever their type or age.
+- [x] **LB-008**: The all-time leaderboard shall score each Twitch user ID as the sum of the points on all its records, whatever their type or age.
 - [x] **LB-009**: The leaderboard shall order viewers by score, then number of first-place redemptions, then second-place, then third-place, all highest first, then by name ignoring case.
 - [x] **LB-010**: The leaderboard shall show at most 5 viewers, each under the display name on the record with their latest `at`.
 
 ## Display
 
-- [x] **LB-011**: When the leaderboard script runs with a text source name, it shall return a Set OBS Source Text effect holding the line `🏆 Leaderboard` followed by one `<rank>. <name> - <score> pts` line per viewer shown.
+- [x] **LB-011**: When the leaderboard script shows the all-time leaderboard with a text source name, it shall return a Set OBS Source Text effect holding the line `🏆 Leaderboard` followed by one `<rank>. <name> - <score> pts` line per viewer shown.
 - [x] **LB-012**: If the text source name is empty or only spaces, then the leaderboard script shall return no OBS effect.
-- [x] **LB-013**: When the leaderboard script runs with Place 0, it shall return a chat message from the bot account of the form `🏆 1. <name> (<score>) | 2. <name> (<score>)`.
-- [x] **LB-014**: When the leaderboard script runs with Place 1, 2 or 3 and End stream off, it shall post no chat message.
-- [x] **LB-015**: While no records exist, the leaderboard script shall show exactly `No points yet`, with no heading or prefix, in OBS and in chat.
+- [x] **LB-013**: When the leaderboard script runs with Place 0, Giveaway off, End stream off and the all-time period, it shall return a chat message from the bot account of the form `🏆 1. <name> (<score>) | 2. <name> (<score>)`.
+- [x] **LB-014**: When the leaderboard script runs with Place 1, 2 or 3, End stream off and Giveaway off, it shall post no chat message.
+- [x] **LB-015**: While no records exist, the all-time leaderboard shall show exactly `No points yet`, with no heading or prefix, in OBS and in chat.
 - [x] **LB-016**: The leaderboard script shall give every parameter a title.
 
 ## Support points
 
-- [x] **LB-019**: When the leaderboard script runs from a Twitch event other than chat message, stream started or stream ended, it shall ignore the Place and End stream parameters, record any points the event earns, update the OBS text source when one is named, and post no chat message.
+- [x] **LB-019**: When the leaderboard script runs from a Twitch event other than chat message, stream started or stream ended, it shall ignore the Place, End stream and Giveaway parameters, record any points the event earns, update the OBS text source when one is named, and post no chat message.
 - [x] **LB-020**: When the Twitch sub event runs the script, new or resub, it shall award 500 points to the subscriber, with `data` of type `sub` holding the plan and whether it is a resub.
 - [x] **LB-021**: When the Twitch gift sub event runs the script, it shall award 250 points to the gifter, with `data` of type `gift` and count 1.
 - [x] **LB-022**: When the Twitch community subs gifted event runs the script, it shall award the gifter 250 points per sub gifted, with `data` of type `gift` holding the count.
@@ -83,3 +83,32 @@
 - [x] **LB-052**: When the Twitch stream started event runs the script, the leaderboard script shall store the time in `points.sqlite` and return no effects, and if the event is simulated or fired manually it shall change nothing.
 - [x] **LB-053**: If the dialog is answered `yes` and ending the session cannot be saved, then the leaderboard script shall show a Firebot error popup saying the stream was not ended and to use End stream.
 - [x] **LB-054**: When the dialog is cancelled or answered with anything other than `yes`, the leaderboard script shall write a line to Firebot's log saying the stream was not ended.
+
+## Monthly leaderboard
+
+- [x] **LB-055**: Where the Leaderboard period parameter is `month`, the leaderboard script shall rank, in OBS and in chat, only the records whose `at` falls in the current calendar month in the machine's local time, scored, ordered and limited as in LB-008, LB-009 and LB-010.
+- [x] **LB-056**: If the Leaderboard period parameter is missing or is anything other than `month`, then the leaderboard script shall show the all-time leaderboard.
+- [x] **LB-057**: Where the Leaderboard period is `month`, the OBS text shall be headed `🏆 <month name> Leaderboard`, and the chat message shall have the form `🏆 <month name>: 1. <name> (<score>) | 2. <name> (<score>)`.
+- [x] **LB-058**: Where the Leaderboard period is `month`, while the current month has no records, the leaderboard script shall show exactly `No points yet in <month name>` in OBS and in chat.
+
+## Giveaway
+
+- [x] **LB-059**: When the script runs with Giveaway `current` or `previous` and End stream off from a hotkey, or from a command sent by the streamer account, and no result is saved for that month, the leaderboard script shall draw the winners, save the result and post it in chat from the bot account, recording no points and returning no OBS effect.
+- [x] **LB-060**: The giveaway shall cover the current calendar month for Giveaway `current` and the one before it for `previous`, both in the machine's local time.
+- [x] **LB-061**: While Support points count for giveaway is off or missing, the giveaway shall score each viewer from only their records of that month with type `placement`, `first-chat` or `top-chatter`.
+- [x] **LB-062**: While Support points count for giveaway is on, the giveaway shall score each viewer from all their records of that month.
+- [x] **LB-063**: The giveaway shall pick no viewer whose giveaway score is zero or less, nor the streamer account, the bot account, a viewer with a username or display name in Excluded usernames on any of their records, or a viewer whose Twitch user ID Twitch gives for an excluded username.
+- [x] **LB-064**: If a draw or practice run needs the user IDs of excluded usernames and Twitch cannot be asked, fails or returns none of them, then the leaderboard script shall save nothing and post `The giveaway draw did not happen: Twitch could not look up the excluded usernames. Check their spelling and try again.` from the bot account, after the practice prefix of LB-073 on a practice run.
+- [x] **LB-077**: If Twitch has not answered the lookup of excluded usernames within 3 seconds, then the leaderboard script shall treat the lookup as failed.
+- [x] **LB-065**: The giveaway shall award its top places to the first three eligible viewers in the order of LB-009, applied to giveaway scores.
+- [x] **LB-066**: When more than three viewers are eligible, the giveaway shall pick one more, with `crypto.randomInt`, from all eligible viewers outside the top three, each with equal chance.
+- [x] **LB-067**: The giveaway announcement shall have the form `🎉 <month name> <year> giveaway winners! 1st <name> (<score> pts) | 2nd <name> (<score> pts) | 3rd <name> (<score> pts) | Random draw: <name>`, leaving out any place with no winner.
+- [x] **LB-068**: The leaderboard script shall save giveaway results in `points.sqlite` without changing its `user_version` or its point records.
+- [x] **LB-069**: When a real giveaway run finds a result saved for its month and is not a redraw, the leaderboard script shall post the latest saved winners, with `(drawn <day> <month name> <year>)` after the words `giveaway winners`, and leave the database unchanged.
+- [x] **LB-070**: When the streamer's command has `redraw`, ignoring case, as its first argument and Giveaway is set, the leaderboard script shall draw again and save the new result, keeping the earlier ones.
+- [x] **LB-071**: If no viewer is eligible, then the giveaway shall post `No one is eligible for the <month name> <year> giveaway` and save nothing.
+- [x] **LB-072**: If a drawn result cannot be saved, then the leaderboard script shall report an error and post no winners.
+- [x] **LB-073**: When the script runs with Giveaway set from a manual trigger, the leaderboard script shall save no result, draw no random winner, and post `🧪 Practice only, nothing saved. <month name> <year> giveaway: ` followed by the top places as in LB-067 and, when a random draw would be held, `| Random draw: 1 of <count> other viewers`.
+- [x] **LB-074**: If the script runs with Giveaway set from a trigger that is not a hotkey, the streamer account's command, a manual trigger or a Twitch event, then the leaderboard script shall change nothing and return no effects.
+- [x] **LB-075**: If the script runs from anything other than a Twitch event with both End stream on and Giveaway set, then the leaderboard script shall report an error, change nothing and return no effects.
+- [x] **LB-076**: If the script runs from anything other than a Twitch event with a Giveaway value other than blank, `off`, `current` or `previous`, then the leaderboard script shall report an error, change nothing and return no effects.

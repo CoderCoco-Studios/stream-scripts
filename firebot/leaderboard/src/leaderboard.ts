@@ -1,6 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
-import { askIfStreamIsOver, forgetLiveStream, liveStream, showError, type Account, type FirebotModules } from "./firebot";
+import {
+  askIfStreamIsOver,
+  forgetLiveStream,
+  liveStream,
+  showError,
+  userIdsOf,
+  type Account,
+  type FirebotModules,
+} from "./firebot";
+import {
+  drawWinners,
+  eligibleViewers,
+  nobodyMessage,
+  notDrawnMessage,
+  practiceMessage,
+  saveGiveaway,
+  savedGiveaway,
+  winnersMessage,
+} from "./giveaway";
+import { inMonth, monthBefore, monthName, monthOf, type Month } from "./month";
 import { rank, type Standing } from "./ranking";
 import {
   announcement,
@@ -22,6 +41,9 @@ export interface LeaderboardParams {
   sourceName: string;
   excludedUsers?: string;
   endStream?: boolean | string;
+  period?: string;
+  giveaway?: string;
+  giveawaySupport?: boolean | string;
 }
 
 export interface RunRequest {
@@ -34,6 +56,8 @@ export interface RunRequest {
       userId?: string;
       userDisplayName?: string;
       redemptionId?: string;
+      // Present when a command ran the script.
+      userCommand?: { args?: string[] };
       // Present when an event ran the script.
       event?: { id: string };
       eventSource?: { id: string };
@@ -56,10 +80,12 @@ export interface ScriptResult {
 }
 
 export interface ParameterDefinition {
-  type: "string" | "number" | "boolean";
+  type: "string" | "number" | "boolean" | "enum";
   default: string | number | boolean;
   title: string;
   description: string;
+  // For an enum: the label of each value.
+  options?: Record<string, string>;
 }
 
 const POINTS: Record<number, number> = { 1: 500, 2: 300, 3: 100 };
@@ -69,7 +95,7 @@ export function getScriptManifest() {
   return {
     name: "Leaderboard",
     description:
-      "Awards points for first, second and third redemptions, chatting, subs, gifts, bits and raids, and shows a leaderboard.",
+      "Awards points for first, second and third redemptions, chatting, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
     author: "me",
     version: "1.0",
   };
@@ -95,7 +121,7 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       default: "",
       title: "Excluded usernames",
       description:
-        "Accounts that earn no chat points, separated by commas. The streamer and bot accounts are always excluded. Used on the Chat Message event",
+        "Accounts that earn no chat points and cannot win the giveaway, separated by commas. The streamer and bot accounts are always excluded. Used on the Chat Message event and the giveaway",
     },
     endStream: {
       type: "boolean",
@@ -103,6 +129,28 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       title: "End stream",
       description:
         "On a hotkey, or a command you send yourself: end the stream now and award the top chatter. Ignored on events",
+    },
+    period: {
+      type: "enum",
+      default: "all-time",
+      options: { "all-time": "All time", month: "This month" },
+      title: "Leaderboard period",
+      description: "Which leaderboard OBS and chat show. Use the same choice on every effect that updates one text source",
+    },
+    giveaway: {
+      type: "enum",
+      default: "off",
+      options: { off: "Off", current: "This month", previous: "Last month" },
+      title: "Giveaway",
+      description:
+        "On a hotkey, or a command you send yourself: draw that month's winners (top 3 plus one random). Firebot's test button only practises. Ignored on events",
+    },
+    giveawaySupport: {
+      type: "boolean",
+      default: false,
+      title: "Support points count for giveaway",
+      description:
+        "Off: only points earned by playing count towards prizes. On: subs, gifts, bits and raids count too. Check your local giveaway laws before turning this on",
     },
   };
 }
@@ -154,22 +202,41 @@ function recordSupport(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunReque
   });
 }
 
-// @spec LB-011, LB-015
-function obsText(standings: Standing[]): string {
-  if (standings.length === 0) return NO_POINTS;
-  const lines = standings.map(({ name, score }, index) => `${index + 1}. ${name} - ${score} pts`);
-  return ["🏆 Leaderboard", ...lines].join("\n");
+interface Board {
+  standings: Standing[];
+  month?: string; // the month's name; absent for all time
 }
 
-// @spec LB-013, LB-015
-function chatText(standings: Standing[]): string {
-  if (standings.length === 0) return NO_POINTS;
-  return `🏆 ${standings.map(({ name, score }, index) => `${index + 1}. ${name} (${score})`).join(" | ")}`;
+// The leaderboard the effect asks for.
+// @spec LB-055, LB-056
+function boardFor({ parameters }: RunRequest, records: PointRecord[]): Board {
+  if (parameters.period !== "month") return { standings: rank(records) };
+  const month = monthOf(new Date());
+  return { standings: rank(inMonth(records, month)), month: monthName(month) };
 }
 
-function obsEffects({ parameters: { sourceName } }: RunRequest, standings: Standing[]): Effect[] {
+const noPoints = ({ month }: Board) => (month ? `${NO_POINTS} in ${month}` : NO_POINTS);
+
+// @spec LB-011, LB-015, LB-057, LB-058
+function obsText(board: Board): string {
+  if (board.standings.length === 0) return noPoints(board);
+  const heading = board.month ? `🏆 ${board.month} Leaderboard` : "🏆 Leaderboard";
+  const lines = board.standings.map(({ name, score }, index) => `${index + 1}. ${name} - ${score} pts`);
+  return [heading, ...lines].join("\n");
+}
+
+// @spec LB-013, LB-015, LB-057, LB-058
+function chatText(board: Board): string {
+  if (board.standings.length === 0) return noPoints(board);
+  const prefix = board.month ? `🏆 ${board.month}:` : "🏆";
+  return `${prefix} ${board.standings.map(({ name, score }, index) => `${index + 1}. ${name} (${score})`).join(" | ")}`;
+}
+
+function obsEffects(runRequest: RunRequest, records: PointRecord[]): Effect[] {
+  const { sourceName } = runRequest.parameters;
   if (!sourceName?.trim()) return [];
-  return [{ type: "firebot:obs-set-source-text", textSourceName: sourceName, textSource: "static", text: obsText(standings) }];
+  const text = obsText(boardFor(runRequest, records));
+  return [{ type: "firebot:obs-set-source-text", textSourceName: sourceName, textSource: "static", text }];
 }
 
 const botMessage = (message: string): Effect => ({ type: "firebot:chat", message, chatter: "Bot" });
@@ -213,21 +280,39 @@ function isAccount(account: Account | undefined, userId: string | undefined, use
   return (!!userId && userId === account.userId) || sameName(username, account.username);
 }
 
+// The Excluded usernames parameter as a list, in lower case.
+function excludedNames(list: unknown): string[] {
+  return String(list ?? "")
+    .split(",")
+    .map((name) => name.trim().replace(/^@/, "").toLowerCase())
+    .filter(Boolean);
+}
+
 // @spec LB-030
 function isExcluded(list: unknown, names: (string | undefined)[]): boolean {
-  const excluded = String(list ?? "")
-    .split(",")
-    .map((name) => name.trim().replace(/^@/, ""));
-  return excluded.some((entry) => names.some((name) => sameName(name, entry)));
+  return excludedNames(list).some((entry) => names.some((name) => sameName(name, entry)));
+}
+
+function isOwnAccount({ firebot }: RunRequest, userId: string | undefined, name: string): boolean {
+  const { streamer, bot } = firebot?.accounts ?? {};
+  return isAccount(streamer, userId, name) || isAccount(bot, userId, name);
+}
+
+// A hotkey, or a command the streamer account sent, whatever restrictions Firebot has on it.
+function isFromStreamer({ trigger: { type, metadata }, firebot }: RunRequest): boolean {
+  return (
+    type === "hotkey" ||
+    (type === "command" && isAccount(firebot?.accounts?.streamer, metadata.userId, metadata.username))
+  );
 }
 
 // Undefined when the message can earn nothing.
 // @spec LB-029
-function chatterOf({ trigger, parameters, firebot }: RunRequest): Chatter | undefined {
+function chatterOf(runRequest: RunRequest): Chatter | undefined {
+  const { trigger, parameters } = runRequest;
   const { userId, username, eventData = {} } = trigger.metadata;
   if (trigger.type !== "event" || !userId) return undefined;
-  const { streamer, bot } = firebot?.accounts ?? {};
-  if (isAccount(streamer, userId, username) || isAccount(bot, userId, username)) return undefined;
+  if (isOwnAccount(runRequest, userId, username)) return undefined;
   const displayName = eventData.userDisplayName as string | undefined;
   if (isExcluded(parameters.excludedUsers, [username, displayName])) return undefined;
   return { userId, name: displayName || username };
@@ -261,7 +346,7 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
   if (!counted) return unchanged();
   const records = timed(measurements, () => loadRecords(sqlite, dataDir));
   measurements.records = records.length;
-  return { success: true, effects: counted.award ? obsEffects(runRequest, rank(records)) : [] };
+  return { success: true, effects: counted.award ? obsEffects(runRequest, records) : [] };
 }
 
 function log({ modules }: RunRequest, message: string): void {
@@ -285,7 +370,7 @@ function finishStream(
   if (!ended) return undefined;
   const records = loadRecords(sqlite, dataDir);
   return {
-    effects: [...obsEffects(runRequest, rank(records)), botMessage(announcement(ended.winner))],
+    effects: [...obsEffects(runRequest, records), botMessage(announcement(ended.winner))],
     records: records.length,
   };
 }
@@ -345,21 +430,74 @@ async function performStreamEnded(runRequest: RunRequest, measurements: Measurem
   return nothing();
 }
 
-// The fallback for when the dialog is lost. A command counts only from the streamer, whatever
-// restrictions Firebot has on it.
+// The fallback for when the dialog is lost.
 // @spec LB-047, LB-048, LB-049
 async function performEndStream(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
-  const { type, metadata } = runRequest.trigger;
-  const streamer = runRequest.firebot?.accounts?.streamer;
-  const fromStreamer =
-    type === "hotkey" || (type === "command" && isAccount(streamer, metadata.userId, metadata.username));
-  if (!fromStreamer) return nothing();
+  if (!isFromStreamer(runRequest)) return nothing();
 
   const sqlite = await openTimed(measurements);
   const finished = timed(measurements, () => finishStream(sqlite, runRequest));
   if (!finished) return { success: true, effects: [botMessage("No stream to end")] };
   measurements.records = finished.records;
   return { success: true, effects: finished.effects };
+}
+
+type GiveawayChoice = "off" | "current" | "previous";
+
+// Undefined for a value that means nothing.
+// @spec LB-076
+function parseGiveaway(value: unknown): GiveawayChoice | undefined {
+  const choice = String(value ?? "").trim() || "off";
+  return choice === "off" || choice === "current" || choice === "previous" ? choice : undefined;
+}
+
+// Draws a month's winners, or announces the ones already drawn. A manual trigger only practises.
+// @spec LB-059, LB-060, LB-069, LB-070, LB-072, LB-073, LB-074
+async function performGiveaway(
+  runRequest: RunRequest,
+  choice: "current" | "previous",
+  measurements: Measurements,
+): Promise<ScriptResult> {
+  const { trigger, parameters, scriptDataDir } = runRequest;
+  const practice = trigger.type === "manual";
+  if (!practice && !isFromStreamer(runRequest)) return nothing();
+  const redraw = trigger.type === "command" && trigger.metadata.userCommand?.args?.[0]?.toLowerCase() === "redraw";
+  const countSupport = parameters.giveawaySupport === true || parameters.giveawaySupport === "true";
+
+  const sqlite = await openTimed(measurements);
+  const excludedIds = await userIdsOf(runRequest.modules, excludedNames(parameters.excludedUsers));
+
+  // Nothing yields from here on, so two runs cannot draw the same month twice.
+  const message = timed(measurements, () => {
+    const now = new Date();
+    const month: Month = choice === "current" ? monthOf(now) : monthBefore(monthOf(now));
+    const records = loadRecords(sqlite, scriptDataDir);
+    measurements.records = records.length;
+    const eligible = () =>
+      eligibleViewers(
+        records,
+        month,
+        countSupport,
+        (userId, name) =>
+          !!excludedIds?.includes(userId) ||
+          isOwnAccount(runRequest, userId, name) ||
+          isExcluded(parameters.excludedUsers, [name]),
+      );
+    if (!practice && !redraw) {
+      const saved = readStore(sqlite, scriptDataDir, (db) => savedGiveaway(db, month));
+      if (saved) return winnersMessage(month, saved.winners, saved.drawnAt);
+    }
+    // Names alone could let an excluded viewer win.
+    if (!excludedIds) return notDrawnMessage(practice);
+    if (practice) return practiceMessage(month, eligible());
+
+    const candidates = eligible();
+    if (candidates.length === 0) return nobodyMessage(month);
+    const winners = drawWinners(candidates);
+    updateStore(sqlite, scriptDataDir, (db) => saveGiveaway(db, month, countSupport, winners, now));
+    return winnersMessage(month, winners);
+  });
+  return { success: true, effects: [botMessage(message)] };
 }
 
 // A redemption, a support event or a request to show the leaderboard.
@@ -384,12 +522,12 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
   });
   measurements.records = records.length;
 
-  const standings = rank(records);
-  const effects = obsEffects(runRequest, standings);
-  if (place === 0) effects.push(botMessage(chatText(standings)));
+  const effects = obsEffects(runRequest, records);
+  if (place === 0) effects.push(botMessage(chatText(boardFor(runRequest, records))));
   return { success: true, effects };
 }
 
+// @spec LB-019, LB-075, LB-076
 async function perform(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters } = runRequest;
   try {
@@ -398,8 +536,15 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
       if (event === "chat-message") return await performChat(runRequest, measurements);
       if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
-    } else if (parameters.endStream === true || parameters.endStream === "true") {
-      return await performEndStream(runRequest, measurements);
+    } else {
+      const giveaway = parseGiveaway(parameters.giveaway);
+      const endStream = parameters.endStream === true || parameters.endStream === "true";
+      if (!giveaway) throw new Error("Giveaway must be off, current or previous.");
+      if (giveaway !== "off") {
+        if (endStream) throw new Error("Use End stream and Giveaway on separate effects.");
+        return await performGiveaway(runRequest, giveaway, measurements);
+      }
+      if (endStream) return await performEndStream(runRequest, measurements);
     }
     return await performLeaderboard(runRequest, measurements);
   } catch (error) {

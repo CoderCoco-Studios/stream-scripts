@@ -1,6 +1,6 @@
 # Arrow: leaderboard
 
-The Firebot script that awards points for first, second and third redemptions, for chatting during a stream, and for subs, gifts, bits and raids, and shows a leaderboard.
+The Firebot script that awards points for first, second and third redemptions, for chatting during a stream, and for subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.
 
 ## Status
 
@@ -15,11 +15,12 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (54 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (77 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
 - firebot/leaderboard/test/stream.test.ts
+- firebot/leaderboard/test/monthly.test.ts
 - vitest.config.mjs (imports the sql.js `.wasm` file as bytes, as the build does)
 
 ### Code
@@ -27,21 +28,25 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/src/firebot.ts
 - firebot/leaderboard/src/session.ts
 - firebot/leaderboard/src/ranking.ts
+- firebot/leaderboard/src/month.ts
+- firebot/leaderboard/src/giveaway.ts
 - firebot/leaderboard/src/store.ts
 - firebot/leaderboard/src/support.ts
 - firebot/leaderboard/src/wasm.d.ts
 
 ## Architecture
 
-**Purpose:** Keep a history of point awards and show the all-time top 5 on screen and in chat.
+**Purpose:** Keep a history of point awards and show the top 5, all-time or this month, on screen and in chat, and draw monthly giveaway winners.
 
 **Key Components:**
-1. Script — records a redemption once or a real Twitch event, routes chat, stream started, stream ended and End stream runs, returns the OBS and chat effects, and logs a timing line
+1. Script — records a redemption once or a real Twitch event, routes chat, stream started, stream ended, End stream and giveaway runs, returns the OBS and chat effects, and logs a timing line
 2. Ranking — totals points per Twitch user ID and orders the top 5
 3. Store — loads all records from `points.sqlite`, appends one, and reads or changes the database as one step, using sql.js embedded in the bundle and loaded once; checks every record only when the file has changed; imports a `points.json` history when there is no database
 4. Support — maps a Twitch event to its points and record data
 5. Session — counts chat in a stream session, awards first chatters and the top chatter, expires a session never ended
-6. Firebot — asks whether the stream is live and asks the streamer whether it is over; keeps what must outlive a script reload on `globalThis`
+6. Month — calendar months in local time, and the records that fall in one
+7. Giveaway — decides who can win, draws the winners, saves and reads results in `points.sqlite`, and words the announcements
+8. Firebot — asks whether the stream is live, asks the streamer whether it is over and looks up user IDs for excluded usernames; keeps what must outlive a script reload on `globalThis`
 
 **Depends on:** release (ships `leaderboard.js` in the zip).
 
@@ -59,8 +64,10 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Chat points | LB-037 to LB-040 | 4 | 0 | 0 |
 | Ending a stream | LB-041 to LB-050 | 10 | 0 | 0 |
 | Stream start and dialog failures | LB-051 to LB-054 | 4 | 0 | 0 |
+| Monthly leaderboard | LB-055 to LB-058 | 4 | 0 | 0 |
+| Giveaway | LB-059 to LB-077 | 19 | 0 | 0 |
 
-**Summary:** 54 of 54 specs implemented.
+**Summary:** 77 of 77 specs implemented.
 
 ## Key Findings
 
@@ -74,7 +81,10 @@ The Firebot script that awards points for first, second and third redemptions, f
 8. **Dialog answers are shared** — Firebot sends an input dialog's answer to every caller waiting on one, including its own features. The dialog is also unseen while Firebot is minimized to the tray.
 9. **The script runs on every chat message** — Firebot reloads the file each time; the cost has not been measured in a live Firebot.
 
+10. **A draw with exclusions needs Twitch** — records hold display names, so nothing is drawn unless Twitch gives user IDs for the excluded usernames. A misspelled name among found ones excludes nobody.
+11. **A draw does not wait for the stream to end** — an open session's top chatter award is not yet counted.
+
 ## Work Required
 
 ### Must Fix
-1. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053)
+1. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053, LB-055, LB-059, LB-063, LB-070, LB-073)

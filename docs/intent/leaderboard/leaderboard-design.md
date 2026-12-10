@@ -10,8 +10,12 @@ prefix: LB
 Viewers earn points by redeeming channel point rewards for being first, second or third to a
 stream, by being among the first to chat or chatting the most during a stream, and by supporting
 the channel with subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
-screen and in chat, and a history detailed enough to show other things later or to move into a
-database.
+screen and in chat, all-time or for the current month, and a history detailed enough to show other
+things later or to move into a database.
+
+At the end of a month the streamer gives prizes: to the three highest scores, and to one more
+viewer drawn at random so that everyone who took part has a chance. Prizes reward taking part, so
+by default paid support does not count towards them.
 
 Streams drop and Firebot restarts. Nothing a viewer has done during a stream may be lost to
 either, and only the streamer decides that a stream is over.
@@ -20,18 +24,22 @@ The history is the source of truth. Totals and rankings are calculated from it e
 
 ## The script
 
-One Firebot custom script, `leaderboard.js`, with four parameters:
+One Firebot custom script, `leaderboard.js`, with seven parameters:
 
 | Parameter | Meaning |
 |---|---|
 | Place | `1`, `2` or `3` records that placement. `0` only shows the leaderboard |
 | Text source name | OBS text source to update. Empty leaves OBS alone |
-| Excluded usernames | Comma-separated accounts that earn no chat points. Used on the chat message event |
+| Excluded usernames | Comma-separated accounts that earn no chat points and cannot win a giveaway |
 | End stream | On a hotkey or command, ends the stream session and awards the top chatter |
+| Leaderboard period | `all-time` (default) or `month`: which leaderboard OBS and chat show |
+| Giveaway | `off` (default), `current` or `previous`: on a hotkey or command, draws that month's winners |
+| Support points count for giveaway | Off by default. On, subs, gifts, bits and raids count towards prizes |
 
 It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
 with Place `0`, once on each Firebot event that awards support points, on the Chat Message,
-Stream Started and Stream Ended events, and on a hotkey or command with End stream on.
+Stream Started and Stream Ended events, on a hotkey or command with End stream on, and on a hotkey
+or command with Giveaway set.
 
 | Run | Records | Updates OBS | Posts in chat |
 |---|---|---|---|
@@ -42,6 +50,7 @@ Stream Started and Stream Ended events, and on a hotkey or command with End stre
 | From the stream started event | That the stream went live | No | No |
 | From the stream ended event | Only once the streamer confirms | On confirmation | The top chatter, on confirmation |
 | End stream | The top chatter award | Yes | The top chatter |
+| Giveaway | The drawn result | No | The winners |
 
 Limiting each reward to one redemption per stream is a Twitch reward setting. The script records
 whatever Firebot sends it.
@@ -228,6 +237,17 @@ CREATE TABLE IF NOT EXISTS stream_online (
 );
 ```
 
+Giveaway results are in one more table, added when the first result is saved:
+
+```sql
+CREATE TABLE IF NOT EXISTS giveaways (
+  month           TEXT NOT NULL,    -- 'YYYY-MM', local time
+  drawn_at        TEXT NOT NULL,
+  support_counted INTEGER NOT NULL, -- 1 when support points counted
+  winners         TEXT NOT NULL     -- JSON: {"top": [{userId, user, points}], "random": {userId, user, points} or null}
+);
+```
+
 `user_version` stays 1: the `points` table is unchanged, and a version of the script without
 these tables reads the database and keeps them.
 
@@ -261,8 +281,27 @@ left in place.
 ## Ranking and display
 
 A viewer's score is the sum of their points. Equal scores rank by number of first-place
-redemptions, then second, then third, then name. The top 5 are shown. The leaderboard is all-time: every record counts and
-nothing resets.
+redemptions, then second, then third, then name. The top 5 are shown. The all-time leaderboard
+counts every record; nothing resets.
+
+### This month
+
+With Leaderboard period `month`, the same ranking runs over only the records whose `at` falls in
+the current calendar month in the streaming machine's local time. It is a view: no record is
+changed or removed, and the all-time leaderboard stays available. Every type of record counts,
+support points included. A missing parameter, or any value but `month`, means all-time, so an
+effect configured without it shows the all-time leaderboard, and a bad value never stops an award
+being recorded.
+
+The period belongs to the effect that runs, so effects that update the same OBS text source need
+the same period. The source is rewritten only when a run updates it, so after a month ends it
+shows the old month until the next update.
+
+The heading says which month is shown: `🏆 December Leaderboard` in OBS,
+`🏆 December: 1. alice (1400) | ...` in chat, and `No points yet in December` when the month has
+no records.
+
+### All-time and shared rules
 
 Refunding a redemption in Twitch leaves its record, so the viewer keeps the points.
 
@@ -279,6 +318,89 @@ Chat gets a single line: `🏆 1. alice (1400) | 2. bob (1100)`. With no records
 
 The top chatter award is announced in chat: `🏆 alice chatted the most this stream and earns 1000
 points!`
+
+## Monthly giveaway
+
+A run with Giveaway set to `current` or `previous` draws the winners for that calendar month, in
+local time, and announces them in chat. It ignores Place and Leaderboard period and records no
+points.
+
+### Who runs it
+
+| Trigger | What happens |
+|---|---|
+| Hotkey, or a command sent by the streamer account | The real draw: saved and announced |
+| Manual (Firebot's test buttons) | A practice run: announced as practice, nothing saved, no one drawn |
+| Any other trigger that is not a Twitch event | Nothing |
+| Twitch event | The Giveaway parameter is ignored |
+
+A practice run lets the streamer check the setup, the exclusions and the top three before the
+real draw. It names the top three and says how many viewers would be in the random draw, so no
+viewer is ever told they won something that was not saved.
+
+Giveaway and End stream on the same run is an error, as is a Giveaway value other than blank,
+`off`, `current` or `previous`.
+
+### Who can win
+
+A viewer's giveaway score is the sum of their points from that month that count. With Support
+points count for giveaway off, only points earned by playing count: types `placement`,
+`first-chat` and `top-chatter`. Any other type, `sub`, `gift`, `bits`, `raid` or one added
+later, stays out until it is listed as play. With the parameter on, every record counts.
+
+Paid support is left out by default because, in some places, a prize draw where paying improves
+the odds is an illegal lottery. There is no cap on what anyone spends; it just does not buy a
+better chance at a prize.
+
+A viewer is eligible with a giveaway score above zero, unless they are the streamer account, the
+bot account or in Excluded usernames. Records hold display names, which for some viewers differ
+from the username, so the script also asks Twitch
+(`runRequest.modules.twitchApi.users.getUsersByNames`) for the user IDs behind the excluded
+usernames. The parameter is read from the effect that runs the giveaway.
+
+Matching by name alone could let an excluded viewer win, so no one is drawn unless Twitch answers.
+When the lookup fails, takes more than 3 seconds or finds none of the usernames, nothing is saved
+and the bot says so:
+
+```
+The giveaway draw did not happen: Twitch could not look up the excluded usernames. Check their spelling and try again.
+```
+
+A practice run posts the same after its practice prefix. Announcing a saved result needs no
+lookup. A lookup that finds some of the usernames is enough, so one misspelled name does not stop
+a draw. Entries that cannot be Twitch usernames, such as localized display names, are matched by
+name and not looked up. The 3 second limit keeps the run inside the 10 seconds Firebot waits for
+it; a run that overran would save a draw whose announcement Firebot discards.
+
+### Winners
+
+The first three eligible viewers, in leaderboard order, win by score. One more is drawn from all
+the other eligible viewers, each with the same chance whatever their score, using
+`crypto.randomInt`. With three or fewer eligible there is no random draw.
+
+```
+🎉 November 2026 giveaway winners! 1st alice (2400 pts) | 2nd bob (1100 pts) | 3rd carol (900 pts) | Random draw: dave
+```
+
+A practice run posts:
+
+```
+🧪 Practice only, nothing saved. November 2026 giveaway: 1st alice (2400 pts) | 2nd bob (1100 pts) | 3rd carol (900 pts) | Random draw: 1 of 4 other viewers
+```
+
+With no one eligible, the message is `No one is eligible for the November 2026 giveaway` (after
+the practice prefix on a practice run) and nothing is saved.
+
+### Saved results
+
+A draw is saved before it is announced. Running the giveaway again for the same month announces
+the saved winners, marked with the date they were drawn (`giveaway winners (drawn 1 December
+2026)!`), whatever has happened to the records or parameters since. This holds for the current
+month too: a draw made before the month is over stays the result.
+
+To draw again, the streamer sends the command with the word `redraw` after it (`!giveaway
+redraw`). It is typed each time, so no setting can be left on that re-rolls every run. A hotkey
+cannot redraw. Earlier results stay in the database; the newest one for a month is the result.
 
 ## Effects
 
@@ -322,6 +444,17 @@ release carries every script under `firebot/`.
 | Confirmation | Input dialog with `yes` filled in | A chat command only; a Firebot notification | One click, and Firebot has no confirm dialog a script can open |
 | Fallback command | Streamer account only | Leave restriction to Firebot's command settings | A viewer cannot end the stream even if the command is left unrestricted |
 | Session storage | Extra tables, `user_version` 1 | A separate file; version 2 | One file to back up, and older script versions still read it |
+| Which month a record is in | Local time of its `at` | UTC; the stream it was earned in | Matches the calendar the streamer and their prizes go by. A top chatter award confirmed after midnight on the last day counts in the new month |
+| Choosing the period | A parameter on each effect | A second script; one global setting | Lets a command show the month while another shows all-time |
+| All-time heading | `🏆 Leaderboard`, with only the month view naming its period | `🏆 All-time Leaderboard` | A configured effect with no period looks the same as it always has |
+| Support points on the month leaderboard | Shown | Leaderboard follows the giveaway's rule | The leaderboard thanks everyone for everything; only prizes are restricted. The two can order viewers differently |
+| What counts for prizes by default | A list of play types | Every type but the four support types | A new type cannot affect prize odds by accident |
+| Ties for the top three | Leaderboard order | Random choice; extra prizes | The winners match what viewers see on screen |
+| Random draw odds | Equal for everyone outside the top three | Weighted by points | Everyone who took part has the same chance |
+| Redraw | The word `redraw` after the streamer's command | A Redraw parameter; deleting the row by hand | A parameter left on would re-roll on every run |
+| Practice run | Manual triggers, naming no random winner | A Practice parameter; manual triggers do nothing | Firebot's test button is where a streamer tries things, and nothing needs switching back |
+| Excluded usernames cannot be looked up | No draw | Draw, matching by name only | A prize given to an excluded viewer is harder to undo than running the draw again |
+| Replaced results | Kept | Overwritten | The streamer can show what was drawn and when |
 
 ## Open Questions & Future Decisions
 
@@ -332,3 +465,7 @@ release carries every script under `firebot/`.
 3. Messages from a shared chat session count like any other.
 4. The dialog is not reopened after a Firebot restart; the next Stream Ended event or the End
    stream fallback closes the session.
+5. The giveaway does not check for an open stream session, so a draw made before the stream is
+   ended leaves out that stream's top chatter award.
+6. Excluding someone after a draw takes effect only on a redraw, which also picks the random
+   winner again.

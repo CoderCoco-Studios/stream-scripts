@@ -15,12 +15,13 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (77 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (90 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
 - firebot/leaderboard/test/stream.test.ts
 - firebot/leaderboard/test/monthly.test.ts
+- firebot/leaderboard/test/setup.test.ts
 - vitest.config.mjs (imports the sql.js `.wasm` file as bytes, as the build does)
 
 ### Code
@@ -33,6 +34,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/src/store.ts
 - firebot/leaderboard/src/support.ts
 - firebot/leaderboard/src/wasm.d.ts
+- firebot/leaderboard/leaderboard.firebotsetup
 
 ## Architecture
 
@@ -48,7 +50,9 @@ The Firebot script that awards points for first, second and third redemptions, f
 7. Giveaway — decides who can win, draws the winners, saves and reads results in `points.sqlite`, and words the announcements
 8. Firebot — asks whether the stream is live, asks the streamer whether it is over and looks up user IDs for excluded usernames; keeps what must outlive a script reload on `globalThis`
 
-**Depends on:** release (ships `leaderboard.js` in the zip).
+9. Setup file — creates the events, commands and reward effect lists in one Firebot import
+
+**Depends on:** release (ships `leaderboard.js` and `leaderboard.firebotsetup`).
 
 ## Spec Coverage
 
@@ -66,8 +70,9 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Stream start and dialog failures | LB-051 to LB-054 | 4 | 0 | 0 |
 | Monthly leaderboard | LB-055 to LB-058 | 4 | 0 | 0 |
 | Giveaway | LB-059 to LB-077 | 19 | 0 | 0 |
+| Firebot setup file | LB-078 to LB-090 | 13 | 0 | 0 |
 
-**Summary:** 77 of 77 specs implemented.
+**Summary:** 90 of 90 specs implemented.
 
 ## Key Findings
 
@@ -83,8 +88,11 @@ The Firebot script that awards points for first, second and third redemptions, f
 
 10. **A draw with exclusions needs Twitch** — records hold display names, so nothing is drawn unless Twitch gives user IDs for the excluded usernames. A misspelled name among found ones excludes nobody.
 11. **A draw does not wait for the stream to end** — an open session's top chatter award is not yet counted.
+12. **The setup file has never been imported** — its shape comes from the Firebot source.
+13. **Rewards are wired by hand** — setups cannot hold them, and a Run Effect List effect records nothing.
 
 ## Work Required
 
 ### Must Fix
-1. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053, LB-055, LB-059, LB-063, LB-070, LB-073)
+1. Import the setup file in a live Firebot (LB-078 to LB-090)
+2. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053, LB-055, LB-059, LB-063, LB-070, LB-073)

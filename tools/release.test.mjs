@@ -91,15 +91,15 @@ describe("release workflow", () => {
   });
 
   // @spec REL-002
-  it("REL-002: packages every script, the installer and version", () => {
+  it("REL-002: packages every script and setup file, the installer and version", () => {
     buildsEveryScript(job("publish"));
-    expect(release).toContain("cp firebot/*/dist/*.js installer/install.ps1 package/");
+    expect(release).toContain("cp firebot/*/dist/*.js firebot/*/*.firebotsetup installer/install.ps1 package/");
     expect(release).toContain('echo "$TAG" > package/VERSION');
   });
 
   // @spec REL-003
-  it("REL-003: publishes and tags the verified commit with the zip and install.cmd", () => {
-    expect(release).toContain('gh release create "$TAG" stream-scripts.zip installer/install.cmd');
+  it("REL-003: publishes and tags the verified commit with the zip, install.cmd and setup files", () => {
+    expect(release).toContain('gh release create "$TAG" stream-scripts.zip installer/install.cmd firebot/*/*.firebotsetup --target');
     expect(release).toContain('--target "$GITHUB_SHA"');
   });
 

@@ -28,7 +28,7 @@ Builds, tests and publishes the scripts as a GitHub release.
 
 ## Architecture
 
-**Purpose:** Turn a manual run into the zip and `install.cmd` that the installer downloads.
+**Purpose:** Turn a manual run into the zip and `install.cmd` that the installer downloads, plus the Firebot setup files.
 
 **Key Components:**
 1. `release.yml` — started by hand; verifies, versions, summarises and publishes

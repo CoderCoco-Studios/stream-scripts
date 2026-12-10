@@ -1,4 +1,4 @@
-# Copies the scripts that sit next to this file into Firebot's scripts folder.
+# Copies the scripts and Firebot setup files that sit next to this file into Firebot's scripts folder.
 # Only files recorded in a previous install's manifest are ever removed.
 # FIREBOT_SCRIPTS_DIR overrides the target folder (for testing).
 $ErrorActionPreference = 'Stop'
@@ -23,14 +23,16 @@ function Get-ScriptsDir {
     return Join-Path $root "profiles\$profileName\scripts"
 }
 
-# @spec INST-002, INST-003, INST-004
+# @spec INST-002, INST-003, INST-004, INST-006
 try {
     $target = Get-ScriptsDir
     $scripts = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.js' -File)
     if ($scripts.Count -eq 0) {
         throw 'The release contains no scripts.'
     }
-    $names = @($scripts | ForEach-Object { $_.Name })
+    $setups = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.firebotsetup' -File)
+    $files = $scripts + $setups
+    $names = @($files | ForEach-Object { $_.Name })
     $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
 
     New-Item -ItemType Directory -Path $target -Force | Out-Null
@@ -40,8 +42,8 @@ try {
         $previous = @((Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json).files)
     }
 
-    foreach ($script in $scripts) {
-        Copy-Item -LiteralPath $script.FullName -Destination $target -Force
+    foreach ($file in $files) {
+        Copy-Item -LiteralPath $file.FullName -Destination $target -Force
     }
 
     foreach ($old in $previous) {
@@ -56,6 +58,9 @@ try {
 
     @{ version = $version; files = $names } | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding UTF8
     Write-Host "Installed stream-scripts $version to $target"
+    foreach ($setup in $setups) {
+        Write-Host "Firebot setup to import (File > Firebot Setups): $(Join-Path $target $setup.Name)"
+    }
 }
 catch {
     [Console]::Error.WriteLine("Install failed: $($_.Exception.Message)")

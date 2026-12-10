@@ -415,10 +415,60 @@ took in total and in the database, and how many records there are, so a slowdown
 placed. A chat message that changes nothing writes no line, so chat does not flood the log. The
 line carries no viewer names or IDs.
 
+## Firebot setup file
+
+Using the script takes a dozen or more triggers, each with the same effect and slightly different
+parameters. `firebot/leaderboard/leaderboard.firebotsetup` is a Firebot setup file that creates
+them in one import (File > Firebot Setups > Import Firebot Setup). It is plain JSON, checked in
+as written, and tested against the script's parameter definitions.
+
+| Component | Contents |
+|---|---|
+| Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid |
+| `!leaderboard` command | All-time leaderboard in chat, and updates OBS |
+| `!monthly` command | This month's leaderboard in chat only |
+| `!endstream` command | End stream; streamer only |
+| `!giveaway` command | Last month's giveaway, support points not counted; streamer only |
+| Preset effect lists | One per channel point reward (first, second, third), to copy into the reward |
+
+Every effect runs `leaderboard.js` and carries all of the script's parameters. Every effect that
+updates OBS uses the all-time period, so the text source never switches between periods;
+`!monthly` names no text source for the same reason. The streamer-only commands carry a Firebot
+permission restriction for the Streamer role with no failure message, on top of the script's own
+check.
+
+### Import questions
+
+| Question | Filled in with | Goes into |
+|---|---|---|
+| OBS text source name | `Leaderboard` | Every effect that updates OBS |
+| Excluded usernames | Empty | The Chat Message event and the `!giveaway` command |
+
+Firebot replaces each question's token in every string of the components, and refuses to import
+while any question has no answer. It applies a `defaultAnswer` only when that is not empty, so
+the excluded usernames question carries `"answer": ""` to be answered from the start.
+
+### Channel point rewards
+
+A setup cannot hold channel point rewards. The streamer creates each reward, then copies the
+effect from its preset effect list and pastes it into the reward. The effect has to sit in the
+reward itself: run through a Run Effect List effect, its trigger is the preset list, not the
+redemption, and no placement is recorded.
+
+### Importing again
+
+Firebot matches commands, events and preset effect lists by ID. Every component keeps its ID
+across releases, so importing a newer file replaces the components in place, discarding any
+edits made to them. Triggers made by hand have other IDs and stay beside the imported ones, so a
+hand-made event for the same Twitch event awards its points twice.
+
+The file holds no hotkeys: a hotkey has to carry its key combination, so each import would
+replace the key the streamer had chosen.
+
 ## Build and delivery
 
 The source lives in `firebot/leaderboard/`, built and tested like the countdown scripts. One
-release carries every script under `firebot/`.
+release carries every script under `firebot/`, and the setup file.
 
 ## Decisions & Alternatives
 
@@ -455,6 +505,11 @@ release carries every script under `firebot/`.
 | Practice run | Manual triggers, naming no random winner | A Practice parameter; manual triggers do nothing | Firebot's test button is where a streamer tries things, and nothing needs switching back |
 | Excluded usernames cannot be looked up | No draw | Draw, matching by name only | A prize given to an excluded viewer is harder to undo than running the draw again |
 | Replaced results | Kept | Overwritten | The streamer can show what was drawn and when |
+| How the setup file is made | Checked-in JSON, verified by tests | Generated at build time | What ships is what is reviewed, and the IDs are visibly fixed |
+| Rewards | Preset effect lists to copy from | A Run Effect List effect in each reward; accepting preset list runs as redemptions | A preset list run loses the redemption trigger, and the script keeps one clear rule for what a redemption is |
+| Hotkeys | Left out | Imported with no key | Importing again would wipe the chosen key |
+| `!monthly` and OBS | Chat only | Updating the same text source | One source shows one period |
+| OBS period in the setup | All-time, not asked | An import question | One less question; the streamer can change it on the effects |
 
 ## Open Questions & Future Decisions
 

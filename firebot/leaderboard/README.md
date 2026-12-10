@@ -30,7 +30,59 @@ npm run build
 
 The output is `dist/leaderboard.js`.
 
-## Firebot setup
+## Import the setup (recommended)
+
+`leaderboard.firebotsetup` creates the events and commands for you.
+
+1. Install the scripts with the [one-line installer](../../README.md#install-or-update-windows).
+   It puts `leaderboard.js` and `leaderboard.firebotsetup` in your Firebot profile's `scripts`
+   folder and prints the setup file's path. You can also
+   [download the setup file](https://github.com/CoderCoco-Studios/stream-scripts/releases/latest/download/leaderboard.firebotsetup)
+   on its own; `leaderboard.js` still has to be in the `scripts` folder.
+2. Turn on custom scripts in Settings > Scripts.
+3. In OBS, create a text source for the leaderboard (e.g. `Leaderboard`).
+4. **If you made any of these events or commands by hand, delete them first.** The import does
+   not replace them, so a hand-made event beside the imported one awards **double points**.
+5. In Firebot, open **File > Firebot Setups > Import Firebot Setup...** and choose the file.
+   Answer the two questions:
+   - the exact name of the OBS text source (filled in as `Leaderboard`);
+   - usernames to exclude from chat points and the giveaway, such as other bots, separated by
+     commas. It can stay empty.
+6. Create three channel point rewards, for first, second and third, and limit each to one
+   redemption per stream in its Twitch settings. Setups cannot create rewards, so add the effect
+   to each one (skip a reward that already has it):
+   1. In **Preset Effect Lists**, open **Leaderboard: First place reward (copy into reward)**.
+   2. Choose **Copy all effects** from the effect list's menu.
+   3. Open your first place reward, choose **Paste effects** and save.
+   4. Repeat for second and third.
+
+   Paste the effect itself. A **Run Effect List** effect pointing at the preset list records
+   nothing.
+7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
+
+| Imported | What it does |
+|---|---|
+| 11 events | Chat points, stream start and end, subs, gifts, cheers, power-ups and raids |
+| `!leaderboard` | All-time top 5 in chat; refreshes OBS |
+| `!monthly` | This month's top 5 in chat; leaves OBS alone |
+| `!endstream` (streamer only) | Ends the stream if you miss the popup |
+| `!giveaway` (streamer only) | Draws last month's winners; see [Running the giveaway](#running-the-giveaway) |
+| 3 preset effect lists | The effects to paste into your rewards |
+
+Hotkeys are not included, so that importing again never replaces a key you chose. To add one, see
+steps 12 and 15 below.
+
+### Importing again
+
+To pick up a newer version of the setup, import it again and answer the questions again. The
+items are updated in place, **overwriting any changes you made to them**, such as renamed command
+triggers, extra effects or items you disabled. Rewards are not touched. Keep the imported events
+on the main Events list: one moved into an event set stays there, and the import adds a second
+copy that awards points again.
+
+## Manual setup
+
+Only needed if you do not import the setup file.
 
 1. Turn on custom scripts in Settings > Scripts.
 2. Copy the built file into the scripts folder.

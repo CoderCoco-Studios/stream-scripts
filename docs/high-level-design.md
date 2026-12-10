@@ -11,6 +11,9 @@ Each stream script is written in TypeScript and bundled to a self-contained file
 A manually started workflow publishes the files as a GitHub release, and one Windows command installs or
 updates them in the logged-in Firebot profile.
 
+A script that needs many Firebot triggers comes with a Firebot setup file, which creates them in
+one import.
+
 A script that has to remember things between streams keeps them in a data file in the Firebot
 profile, separate from the installed scripts, so installing an update leaves it alone.
 

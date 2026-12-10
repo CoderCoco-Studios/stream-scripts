@@ -67,6 +67,21 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(readFileSync(join(scripts, "mine.js"), "utf8")).toBe("keep");
   });
 
+  // @spec INST-001, INST-006
+  it("INST-001, INST-006: installs setup files and says where they are", () => {
+    const result = install(release("v1", ["a.js", "a.firebotsetup"]));
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(join(scripts, "a.firebotsetup"))).toBe(true);
+    expect(result.stdout).toContain(join(scripts, "a.firebotsetup"));
+  });
+
+  // @spec INST-002
+  it("INST-002: drops a setup file the release no longer ships", () => {
+    install(release("v1", ["a.js", "a.firebotsetup"]));
+    expect(install(release("v2", ["a.js"])).status).toBe(0);
+    expect(existsSync(join(scripts, "a.firebotsetup"))).toBe(false);
+  });
+
   // @spec INST-004
   it("INST-004: records the files and prints the version", () => {
     const result = install(release("v1", ["a.js"]));

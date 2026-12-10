@@ -14,11 +14,13 @@ the Firebot scripts folder.
 
 `install.cmd` downloads the release zip (or copies `STREAM_SCRIPTS_ZIP`), unpacks it to a fresh
 temporary folder and runs `install.ps1`. The PowerShell script finds the logged-in profile in
-`global-settings.json` (or uses `FIREBOT_SCRIPTS_DIR`), copies the shipped scripts, removes
-scripts a previous manifest lists that are no longer shipped, and writes
-`stream-scripts.manifest.json`.
+`global-settings.json` (or uses `FIREBOT_SCRIPTS_DIR`), copies the shipped scripts and Firebot
+setup files, removes files a previous manifest lists that are no longer shipped, and writes
+`stream-scripts.manifest.json`. It prints the path of each setup file, which the user imports in
+Firebot by hand.
 
-The zip layout (`*.js`, `install.ps1`, `VERSION`) is the contract with the release component.
+The zip layout (`*.js`, `*.firebotsetup`, `install.ps1`, `VERSION`) is the contract with the
+release component.
 
 ## Decisions & Alternatives
 
@@ -27,6 +29,8 @@ The zip layout (`*.js`, `install.ps1`, `VERSION`) is the contract with the relea
 | Packaging | Batch file that downloads a zip | Self-extracting executable | [inferred] No unsigned binary to trigger SmartScreen |
 | Removing old files | Only names in the previous manifest | Clearing the folder | [inferred] The folder holds other people's scripts |
 | Shipped filenames | Always overwritten | Refusing on collision | [inferred] The shipped names belong to the installer |
+| Where setup files go | The scripts folder | Downloads; a folder of their own | Firebot's script settings open that folder in one click, and its script list shows only `.js` files |
+| Importing setup files | Left to the user | Writing Firebot's configuration files | Import asks questions, and Firebot overwrites its files while running |
 
 ## Open Questions & Future Decisions
 

@@ -139,7 +139,7 @@ jobs:
       - name: Package
         run: |
           mkdir package
-          cp firebot/*/dist/*.js installer/install.ps1 package/
+          cp firebot/*/dist/*.js firebot/*/*.firebotsetup installer/install.ps1 package/
           echo "$TAG" > package/VERSION
           (cd package && zip -r ../stream-scripts.zip .)
       - name: Assemble the release notes
@@ -148,4 +148,4 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" stream-scripts.zip installer/install.cmd --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+        run: gh release create "$TAG" stream-scripts.zip installer/install.cmd firebot/*/*.firebotsetup --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

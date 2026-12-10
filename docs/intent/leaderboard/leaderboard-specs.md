@@ -112,3 +112,19 @@
 - [x] **LB-074**: If the script runs with Giveaway set from a trigger that is not a hotkey, the streamer account's command, a manual trigger or a Twitch event, then the leaderboard script shall change nothing and return no effects.
 - [x] **LB-075**: If the script runs from anything other than a Twitch event with both End stream on and Giveaway set, then the leaderboard script shall report an error, change nothing and return no effects.
 - [x] **LB-076**: If the script runs from anything other than a Twitch event with a Giveaway value other than blank, `off`, `current` or `previous`, then the leaderboard script shall report an error, change nothing and return no effects.
+
+## Firebot setup file
+
+- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold exactly one active event for each of the Twitch events chat message, stream started, stream ended, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up and raid.
+- [x] **LB-079**: The setup file shall hold an active command `!leaderboard` that runs the script with Place 0, the all-time period and the OBS text source.
+- [x] **LB-080**: The setup file shall hold an active command `!monthly` that runs the script with Place 0, the `month` period and no text source name.
+- [x] **LB-081**: The setup file shall hold an active command `!endstream` that runs the script with End stream on and the OBS text source.
+- [x] **LB-082**: The setup file shall hold an active command `!giveaway` that runs the script with Giveaway `previous` and Support points count for giveaway off.
+- [x] **LB-083**: The setup file shall restrict `!endstream` and `!giveaway` to the Twitch Streamer role, with no restriction failure message.
+- [x] **LB-084**: The setup file shall hold three preset effect lists, for first, second and third, each with one effect that runs the script with Place 1, 2 or 3 respectively and the OBS text source.
+- [x] **LB-085**: Every effect in the setup file shall be a Run Custom Script effect for `leaderboard.js` whose parameters are exactly those the script defines, with End stream and Giveaway off except on the commands of LB-081 and LB-082.
+- [x] **LB-086**: Every effect in the setup file that names the OBS text source shall use the all-time period.
+- [x] **LB-087**: When the setup file is imported, it shall ask for the OBS text source name, filled in with `Leaderboard`, and put the answer in every event except stream started, in `!leaderboard`, in `!endstream` and in the preset effect lists.
+- [x] **LB-088**: When the setup file is imported, it shall ask for excluded usernames and put the answer in the chat message event and `!giveaway`.
+- [x] **LB-089**: Where the excluded usernames question is left empty, the setup file shall import with no excluded usernames.
+- [x] **LB-090**: Every command, event and preset effect list in the setup file shall have a unique ID that stays the same from one release to the next.

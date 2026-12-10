@@ -31,12 +31,16 @@ interface Shared {
   // The last database file that passed the record check, and its bytes.
   checked?: { file: string; content: Buffer };
   live?: { askedAt: number; answer: Promise<LiveStream | null> };
+  // Settles when the last message waiting to be counted has been.
+  counting?: Promise<unknown>;
   dialogOpen?: boolean;
 }
 
 const LIVE_FOR_MS = 60 * 1000;
 // Firebot discards the effects of a run that takes over 10 seconds.
 const LOOKUP_LIMIT_MS = 3 * 1000;
+// Firebot drops the effects of a run longer than 10 seconds; this leaves time for the rest of it.
+const LOOKUP_TIMEOUT_MS = 5 * 1000;
 
 // Firebot loads the script file afresh on every run, so anything that must outlive a run
 // is kept on globalThis.
@@ -56,6 +60,19 @@ async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStrea
   }
 }
 
+// A lookup Twitch has not answered in time is unreadable; whatever it says later is ignored.
+async function askTwitchInTime(modules: FirebotModules | undefined): Promise<LiveStream | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(resolve, LOOKUP_TIMEOUT_MS, null);
+  });
+  try {
+    return await Promise.race([askTwitch(modules), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Null when offline or when Twitch cannot be asked. A "live" answer is reused for a minute, and
 // messages arriving while it is being fetched share it. "Offline" is never reused, so the first
 // messages of a stream are not missed.
@@ -63,7 +80,7 @@ async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStrea
 export function liveStream(modules: FirebotModules | undefined): Promise<LiveStream | null> {
   const state = shared();
   if (!state.live || Date.now() - state.live.askedAt >= LIVE_FOR_MS) {
-    const asked = { askedAt: Date.now(), answer: askTwitch(modules) };
+    const asked = { askedAt: Date.now(), answer: askTwitchInTime(modules) };
     state.live = asked;
     void asked.answer.then((stream) => {
       if (!stream && state.live === asked) state.live = undefined;
@@ -103,6 +120,16 @@ export async function userIdsOf(
   }
 }
 
+// Runs `work` once `pending` has settled and all work queued before it is done, so that a message
+// whose status check answers first cannot overtake an earlier one.
+// @spec LB-037
+export function inArrivalOrder<A, T>(pending: Promise<A>, work: (answer: A) => T): Promise<T> {
+  const state = shared();
+  const done = Promise.all([pending, state.counting]).then(([answer]) => work(answer));
+  state.counting = done.catch(() => {});
+  return done;
+}
+
 // For a failure after the run has returned, when there is no result left to report it in.
 export function showError(modules: FirebotModules | undefined, message: string): void {
   modules?.frontendCommunicator?.send?.("error", message);
@@ -128,7 +155,10 @@ export function askIfStreamIsOver(
   const communicator = modules?.frontendCommunicator;
   if (!communicator?.fireEventAsync) throw new Error("Firebot offers no way to open a dialog.");
 
-  const award = leader ? ` and give <b>${escapeHtml(leader)}</b> the points for chatting the most` : "";
+  // Chat can still be counted while the dialog waits, so the leader named may not be the winner.
+  const award = leader
+    ? ` and give the points for chatting the most to whoever has chatted the most when you save (right now <b>${escapeHtml(leader)}</b>)`
+    : "";
   const answer = communicator.fireEventAsync("openGetInputModal", {
     config: {
       label: "Leaderboard: is the stream over?",

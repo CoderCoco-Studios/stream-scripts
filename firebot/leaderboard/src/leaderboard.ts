@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { rank, type Standing } from "./ranking";
-import { appendRecord, loadRecords } from "./store";
+import { appendRecord, loadRecords, openSqlite } from "./store";
+import type { SqlJsStatic } from "sql.js";
 
 export interface LeaderboardParams {
   place: number | string;
@@ -78,12 +79,14 @@ function parsePlace(value: unknown): number | undefined {
 }
 
 // @spec LB-001, LB-002, LB-003, LB-004
-function recordPlacement({ scriptDataDir, trigger }: RunRequest, place: number): void {
+function recordPlacement(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest, place: number): void {
   const { userId, userDisplayName, username, redemptionId } = trigger.metadata;
   if (trigger.type !== "channel_reward" || !userId) return;
-  if (redemptionId && loadRecords(scriptDataDir).some((record) => record.data.redemptionId === redemptionId)) return;
+  if (redemptionId && loadRecords(sqlite, scriptDataDir).some((record) => record.data.redemptionId === redemptionId)) {
+    return;
+  }
 
-  appendRecord(scriptDataDir, {
+  appendRecord(sqlite, scriptDataDir, {
     id: randomUUID(),
     userId,
     user: userDisplayName || username,
@@ -106,8 +109,8 @@ function chatText(standings: Standing[]): string {
   return `🏆 ${standings.map(({ name, score }, index) => `${index + 1}. ${name} (${score})`).join(" | ")}`;
 }
 
-// @spec LB-005, LB-007, LB-011, LB-012, LB-013, LB-014
-export function run(runRequest: RunRequest): ScriptResult {
+// @spec LB-005, LB-006, LB-007, LB-011, LB-012, LB-013, LB-014, LB-017, LB-018
+export async function run(runRequest: RunRequest): Promise<ScriptResult> {
   const place = parsePlace(runRequest.parameters.place);
   if (place === undefined) {
     return { success: false, errorMessage: "Place must be 0, 1, 2 or 3.", effects: [] };
@@ -115,10 +118,12 @@ export function run(runRequest: RunRequest): ScriptResult {
 
   let standings: Standing[];
   try {
+    // The only await: from here on nothing yields, so two runs cannot interleave.
+    const sqlite = await openSqlite();
     if (place > 0) {
-      recordPlacement(runRequest, place);
+      recordPlacement(sqlite, runRequest, place);
     }
-    standings = rank(loadRecords(runRequest.scriptDataDir));
+    standings = rank(loadRecords(sqlite, runRequest.scriptDataDir));
   } catch (error) {
     return { success: false, errorMessage: `Leaderboard: ${(error as Error).message}`, effects: [] };
   }

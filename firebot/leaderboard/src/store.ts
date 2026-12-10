@@ -1,8 +1,12 @@
-// The only code that touches the point history, so a database can replace the file by
-// replacing this module. Everything is synchronous: nothing can run between a read and the
-// write that follows it.
+// The only code that touches the point history. sql.js works on a copy of the database in
+// memory, so a write reads the file, changes the copy and renames a new file over the old one.
+// Everything after openSqlite() is synchronous: nothing can run between a read and the write
+// that follows it.
 import * as fs from "node:fs";
 import * as path from "node:path";
+import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
+// Embedded in the bundle, because only the script file itself is installed.
+import wasm from "sql.js/dist/sql-wasm.wasm";
 
 export interface PointRecord {
   id: string;
@@ -14,8 +18,26 @@ export interface PointRecord {
   data: { type: string; [field: string]: unknown };
 }
 
-const FILE_NAME = "points.json";
+const DATABASE_NAME = "points.sqlite";
+const JSON_NAME = "points.json";
 const VERSION = 1;
+
+const SCHEMA = `
+  CREATE TABLE points (
+    id      TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    user    TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    points  INTEGER NOT NULL,
+    type    TEXT NOT NULL,
+    data    TEXT NOT NULL
+  );
+  PRAGMA user_version = ${VERSION};
+`;
+
+export function openSqlite(): Promise<SqlJsStatic> {
+  return initSqlJs({ wasmBinary: wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength) as ArrayBuffer });
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,17 +57,55 @@ function isRecord(value: unknown): value is PointRecord {
   );
 }
 
-// @spec LB-007
-export function loadRecords(dataDir: string): PointRecord[] {
-  const file = path.join(dataDir, FILE_NAME);
-  let content: string;
+function readIfPresent(file: string): Buffer | undefined {
   try {
-    content = fs.readFileSync(file, "utf8");
+    return fs.readFileSync(file);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
   }
+}
 
+function withDatabase<T>(sqlite: SqlJsStatic, content: Buffer | undefined, use: (db: Database) => T): T {
+  const db = new sqlite.Database(content);
+  try {
+    return use(db);
+  } finally {
+    db.close();
+  }
+}
+
+function parseData(text: unknown): unknown {
+  if (typeof text !== "string") return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+// @spec LB-007
+function readDatabase(sqlite: SqlJsStatic, content: Buffer, file: string): PointRecord[] {
+  const notOurs = `${file} is not a version ${VERSION} points database.`;
+  const rows = withDatabase(sqlite, content, (db) => {
+    try {
+      if (db.exec("PRAGMA user_version")[0].values[0][0] !== VERSION) throw new Error(notOurs);
+      return db.exec("SELECT id, user_id, user, at, points, type, data FROM points ORDER BY rowid")[0]?.values ?? [];
+    } catch {
+      throw new Error(notOurs);
+    }
+  });
+
+  return rows.map(([id, userId, user, at, points, type, text], index) => {
+    const record = { id, userId, user, at, points, data: parseData(text) };
+    if (!isRecord(record) || record.data.type !== type) {
+      throw new Error(`${file} has a malformed record at position ${index + 1}.`);
+    }
+    return record;
+  });
+}
+
+function parseJsonHistory(content: string, file: string): PointRecord[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
@@ -62,13 +122,61 @@ export function loadRecords(dataDir: string): PointRecord[] {
   return parsed.records as PointRecord[];
 }
 
+function insert(db: Database, { id, userId, user, at, points, data }: PointRecord): void {
+  db.run("INSERT INTO points (id, user_id, user, at, points, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    id,
+    userId,
+    user,
+    at,
+    points,
+    data.type,
+    JSON.stringify(data),
+  ]);
+}
+
 // @spec LB-006
-export function appendRecord(dataDir: string, record: PointRecord): void {
-  const records = [...loadRecords(dataDir), record];
+function writeDatabase(dataDir: string, db: Database): void {
   fs.mkdirSync(dataDir, { recursive: true });
-  const file = path.join(dataDir, FILE_NAME);
+  const file = path.join(dataDir, DATABASE_NAME);
   // Renaming over the original means a write that fails midway cannot truncate the history.
   const temporary = `${file}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify({ version: VERSION, records }, null, 2));
+  fs.writeFileSync(temporary, db.export());
   fs.renameSync(temporary, file);
+}
+
+// The database is written before the JSON file is renamed, so a failure never loses history.
+// @spec LB-017, LB-018
+function importJsonHistory(sqlite: SqlJsStatic, dataDir: string): PointRecord[] {
+  const file = path.join(dataDir, JSON_NAME);
+  const content = readIfPresent(file);
+  if (!content) return [];
+
+  const records = parseJsonHistory(content.toString("utf8"), file);
+  withDatabase(sqlite, undefined, (db) => {
+    db.exec(SCHEMA);
+    // Throws on a repeated id, before anything is written.
+    for (const record of records) insert(db, record);
+    writeDatabase(dataDir, db);
+  });
+  fs.renameSync(file, `${file}.imported`);
+  return records;
+}
+
+// @spec LB-007, LB-017
+export function loadRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[] {
+  const file = path.join(dataDir, DATABASE_NAME);
+  const content = readIfPresent(file);
+  return content ? readDatabase(sqlite, content, file) : importJsonHistory(sqlite, dataDir);
+}
+
+// @spec LB-006
+export function appendRecord(sqlite: SqlJsStatic, dataDir: string, record: PointRecord): void {
+  // Imports a JSON history and refuses a bad database before anything is changed.
+  loadRecords(sqlite, dataDir);
+  const content = readIfPresent(path.join(dataDir, DATABASE_NAME));
+  withDatabase(sqlite, content, (db) => {
+    if (!content) db.exec(SCHEMA);
+    insert(db, record);
+    writeDatabase(dataDir, db);
+  });
 }

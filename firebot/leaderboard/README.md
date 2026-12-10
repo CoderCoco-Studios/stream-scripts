@@ -38,10 +38,29 @@ The output is `dist/leaderboard.js`.
 
 ## Points history
 
-Every award is kept in `points.json`, in the Firebot profile's `script-data/leaderboard/` folder,
-named after the script's manifest name. Installing an update leaves it alone. To correct or remove
-an award, edit the file by hand. If the script cannot read the file, it reports an error and
+Every award is kept in `points.sqlite`, a SQLite database in the Firebot profile's
+`script-data/leaderboard/` folder, named after the script's manifest name. Installing an update
+leaves it alone. SQLite is built into `leaderboard.js`, so there is nothing else to install.
+
+The database has one table, `points`:
+
+| Column | Holds |
+|---|---|
+| `id` | Unique ID of the award |
+| `user_id` | Twitch user ID |
+| `user` | Display name at the time |
+| `at` | Time of the award, ISO 8601, UTC |
+| `points` | Points awarded |
+| `type` | Kind of event, e.g. `placement` |
+| `data` | Details of the event, as JSON; its `type` matches the `type` column |
+
+To correct or remove an award, edit the database with a SQLite tool such as DB Browser for
+SQLite, between redemptions. If the script cannot read the database, it reports an error and
 leaves it untouched.
+
+If the folder has no `points.sqlite` but has a `points.json` history, the next run copies every
+record into a new database and renames the file to `points.json.imported`. If any of it cannot be
+read, the script reports an error and leaves the file as it is.
 
 ## Notes
 

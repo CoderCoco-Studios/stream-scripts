@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import initSqlJs, { type SqlJsStatic, type SqlValue } from "sql.js";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
 
@@ -14,17 +15,80 @@ let root: string;
 let dataDir: string;
 let seeded = 0;
 
-const pointsFile = () => path.join(dataDir, "points.json");
-const readFile = () => JSON.parse(fs.readFileSync(pointsFile(), "utf8"));
-// A missing file holds no records.
-const records = () => (fs.existsSync(pointsFile()) ? readFile().records : []);
+const SCHEMA = `
+  CREATE TABLE points (
+    id      TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    user    TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    points  INTEGER NOT NULL,
+    type    TEXT NOT NULL,
+    data    TEXT NOT NULL
+  );
+`;
+// No types or constraints, so that a test can store a malformed value.
+const LOOSE_SCHEMA = "CREATE TABLE points (id, user_id, user, at, points, type, data);";
+const COLUMNS = "id, user_id, user, at, points, type, data";
 
-function writeRaw(content: string) {
-  fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(pointsFile(), content);
+let SQL: SqlJsStatic;
+
+const databaseFile = () => path.join(dataDir, "points.sqlite");
+const jsonFile = () => path.join(dataDir, "points.json");
+const importedFile = () => path.join(dataDir, "points.json.imported");
+
+function query<T>(read: (db: InstanceType<SqlJsStatic["Database"]>) => T): T {
+  const db = new SQL.Database(fs.readFileSync(databaseFile()));
+  try {
+    return read(db);
+  } finally {
+    db.close();
+  }
 }
 
-const seed = (list: object[]) => writeRaw(JSON.stringify({ version: 1, records: list }));
+const select = (sql: string) => query((db) => db.exec(sql)[0]?.values ?? []);
+
+// A missing database holds no records.
+function records(): any[] {
+  if (!fs.existsSync(databaseFile())) return [];
+  return select(`SELECT ${COLUMNS} FROM points ORDER BY rowid`).map(([id, userId, user, at, points, , data]) => ({
+    id,
+    userId,
+    user,
+    at,
+    points,
+    data: JSON.parse(data as string),
+  }));
+}
+
+function writeFile(file: string, content: string | Uint8Array) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(file, content);
+}
+
+function database(rows: SqlValue[][], { schema = SCHEMA, version = 1 } = {}): Uint8Array {
+  const db = new SQL.Database();
+  try {
+    db.exec(`${schema} PRAGMA user_version = ${version};`);
+    for (const row of rows) db.run(`INSERT INTO points (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)`, row);
+    return db.export();
+  } finally {
+    db.close();
+  }
+}
+
+const row = ({ id, userId, user, at, points, data }: any): SqlValue[] => [
+  id,
+  userId,
+  user,
+  at,
+  points,
+  data.type,
+  JSON.stringify(data),
+];
+
+const seed = (list: object[]) => writeFile(databaseFile(), database(list.map(row)));
+const writeJson = (content: string) => writeFile(jsonFile(), content);
+const seedJson = (list: unknown[]) => writeJson(JSON.stringify({ version: 1, records: list }));
 
 function record(user: string, points: number, data: object, at = "2026-11-01T20:00:00.000Z", userId = `id-${user}`) {
   seeded += 1;
@@ -43,7 +107,12 @@ interface Options {
   metadata?: Partial<RunRequest["trigger"]["metadata"]>;
 }
 
-function run({ place = 1, sourceName = "Leaderboard", type = "channel_reward", metadata }: Options = {}): ScriptResult {
+function run({
+  place = 1,
+  sourceName = "Leaderboard",
+  type = "channel_reward",
+  metadata,
+}: Options = {}): Promise<ScriptResult> {
   return leaderboard.run({
     parameters: { place, sourceName },
     scriptDataDir: dataDir,
@@ -66,6 +135,10 @@ const chatMessage = (result: ScriptResult) => effectsOfType(result, CHAT)[0]?.me
 const show = () => run({ place: 0, type: "command" });
 
 describe("leaderboard", () => {
+  beforeAll(async () => {
+    SQL = await initSqlJs();
+  });
+
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date(NOW) });
     root = fs.mkdtempSync(path.join(os.tmpdir(), "leaderboard-test-"));
@@ -80,8 +153,8 @@ describe("leaderboard", () => {
 
   describe("recording", () => {
     // @spec LB-001
-    it("LB-001: appends one record for a channel reward redemption", () => {
-      expect(run({ place: 1 })).toMatchObject({ success: true });
+    it("LB-001: appends one record for a channel reward redemption", async () => {
+      expect(await run({ place: 1 })).toMatchObject({ success: true });
       expect(records()).toEqual([
         {
           id: expect.any(String),
@@ -96,40 +169,40 @@ describe("leaderboard", () => {
     });
 
     // @spec LB-001
-    it("LB-001: keeps earlier records and gives each new one its own id", () => {
+    it("LB-001: keeps earlier records and gives each new one its own id", async () => {
       const earlier = placed("bob", 2);
       seed([earlier]);
-      run({ place: 1, metadata: { redemptionId: "redemption-1" } });
-      run({ place: 1, metadata: { redemptionId: "redemption-2" } });
+      await run({ place: 1, metadata: { redemptionId: "redemption-1" } });
+      await run({ place: 1, metadata: { redemptionId: "redemption-2" } });
       expect(records()).toHaveLength(3);
       expect(records()[0]).toEqual(earlier);
       expect(new Set(records().map((r: { id: string }) => r.id)).size).toBe(3);
     });
 
     // @spec LB-001
-    it("LB-001: records a Place passed as a string as a number", () => {
-      run({ place: "2" });
+    it("LB-001: records a Place passed as a string as a number", async () => {
+      await run({ place: "2" });
       expect(records()).toEqual([
         expect.objectContaining({ points: 300, data: expect.objectContaining({ place: 2 }) }),
       ]);
     });
 
     // @spec LB-001
-    it.each([undefined, ""])("LB-001: falls back to the username when the display name is %j", (userDisplayName) => {
-      run({ metadata: { userDisplayName } });
+    it.each([undefined, ""])("LB-001: falls back to the username when the display name is %j", async (userDisplayName) => {
+      await run({ metadata: { userDisplayName } });
       expect(records()).toEqual([expect.objectContaining({ user: "alice" })]);
     });
 
     // @spec LB-001
-    it.each([undefined, ""])("LB-001: records a redemption whose redemption ID is %j, without one", (redemptionId) => {
-      expect(run({ metadata: { redemptionId } })).toMatchObject({ success: true });
+    it.each([undefined, ""])("LB-001: records a redemption whose redemption ID is %j, without one", async (redemptionId) => {
+      expect(await run({ metadata: { redemptionId } })).toMatchObject({ success: true });
       expect(records()).toHaveLength(1);
       expect(records()[0].data).toStrictEqual({ type: "placement", place: 1 });
     });
 
     // @spec LB-001
-    it.each([0, "0"])("LB-001: records nothing for Place %j", (place) => {
-      expect(run({ place })).toMatchObject({ success: true });
+    it.each([0, "0"])("LB-001: records nothing for Place %j", async (place) => {
+      expect(await run({ place })).toMatchObject({ success: true });
       expect(records()).toEqual([]);
     });
 
@@ -138,44 +211,44 @@ describe("leaderboard", () => {
       [1, 500],
       [2, 300],
       [3, 100],
-    ])("LB-002: place %i is worth %i points", (place, points) => {
-      run({ place });
+    ])("LB-002: place %i is worth %i points", async (place, points) => {
+      await run({ place });
       expect(records()).toEqual([expect.objectContaining({ points })]);
     });
 
     // @spec LB-003
-    it.each(["command", "manual"] as const)("LB-003: records nothing for a %s trigger", (type) => {
-      expect(run({ type })).toMatchObject({ success: true });
+    it.each(["command", "manual"] as const)("LB-003: records nothing for a %s trigger", async (type) => {
+      expect(await run({ type })).toMatchObject({ success: true });
       expect(records()).toEqual([]);
     });
 
     // @spec LB-003
-    it.each([undefined, ""])("LB-003: records nothing for a redemption with user ID %j", (userId) => {
-      expect(run({ metadata: { userId } })).toMatchObject({ success: true });
+    it.each([undefined, ""])("LB-003: records nothing for a redemption with user ID %j", async (userId) => {
+      expect(await run({ metadata: { userId } })).toMatchObject({ success: true });
       expect(records()).toEqual([]);
     });
 
     // @spec LB-004
-    it("LB-004: records a redemption ID once", () => {
-      run();
+    it("LB-004: records a redemption ID once", async () => {
+      await run();
       const first = records();
       vi.advanceTimersByTime(60_000);
-      expect(run()).toMatchObject({ success: true });
+      expect(await run()).toMatchObject({ success: true });
       expect(first).toHaveLength(1);
       expect(records()).toEqual(first);
     });
 
     // @spec LB-004
-    it("LB-004: does not treat redemptions without a redemption ID as repeats", () => {
-      run({ metadata: { redemptionId: undefined } });
-      run({ metadata: { redemptionId: undefined } });
+    it("LB-004: does not treat redemptions without a redemption ID as repeats", async () => {
+      await run({ metadata: { redemptionId: undefined } });
+      await run({ metadata: { redemptionId: undefined } });
       expect(records()).toHaveLength(2);
     });
 
     // @spec LB-005
-    it.each([4, -1, 1.5, "4", "first", "", "  ", null, undefined])("LB-005: rejects Place %j", (place) => {
+    it.each([4, -1, 1.5, "4", "first", "", "  ", null, undefined])("LB-005: rejects Place %j", async (place) => {
       // Passed straight through, so that undefined is not replaced by the helper's default.
-      const result = leaderboard.run({
+      const result = await leaderboard.run({
         parameters: { place: place as number, sourceName: "Leaderboard" },
         scriptDataDir: dataDir,
         trigger: { type: "channel_reward", metadata: { username: "alice", userId: "12345678" } },
@@ -186,18 +259,59 @@ describe("leaderboard", () => {
     });
   });
 
+  const good = {
+    id: "a",
+    userId: "1",
+    user: "amy",
+    at: "2026-11-01T20:00:00.000Z",
+    points: 5,
+    data: { type: "placement", place: 1 },
+  };
+
+  // Runs both a recording and a showing run, and expects each to fail and change nothing.
+  async function expectRefused(file: string) {
+    const before = fs.readFileSync(file);
+    for (const place of [1, 0]) {
+      const result = await run({ place });
+      expect(result).toMatchObject({ success: false, effects: [] });
+      expect(result.errorMessage).toBeTruthy();
+      expect(fs.readFileSync(file).equals(before)).toBe(true);
+      expect(fs.readdirSync(dataDir)).toEqual([path.basename(file)]);
+    }
+  }
+
   describe("storage", () => {
     // @spec LB-006
-    it("LB-006: creates the folder and a version 1 points.json", () => {
+    it("LB-006: creates the folder and a version 1 points.sqlite", async () => {
       expect(fs.existsSync(dataDir)).toBe(false);
-      run();
-      expect(readFile()).toEqual({ version: 1, records: [expect.objectContaining({ user: "Alice" })] });
+      await run();
+      expect(select("PRAGMA user_version")).toEqual([[1]]);
+      expect(select("SELECT name, type, \"notnull\", pk FROM pragma_table_info('points')")).toEqual([
+        ["id", "TEXT", 0, 1],
+        ["user_id", "TEXT", 1, 0],
+        ["user", "TEXT", 1, 0],
+        ["at", "TEXT", 1, 0],
+        ["points", "INTEGER", 1, 0],
+        ["type", "TEXT", 1, 0],
+        ["data", "TEXT", 1, 0],
+      ]);
+      expect(select(`SELECT ${COLUMNS} FROM points`)).toEqual([
+        [
+          expect.any(String),
+          "12345678",
+          "Alice",
+          NOW,
+          500,
+          "placement",
+          JSON.stringify({ type: "placement", place: 1, redemptionId: "redemption-1" }),
+        ],
+      ]);
     });
 
     // @spec LB-006
-    it("LB-006: creates the file in a folder that already exists", () => {
+    it("LB-006: creates the database in a folder that already exists", async () => {
       fs.mkdirSync(dataDir, { recursive: true });
-      run();
+      await run();
       expect(records()).toHaveLength(1);
     });
 
@@ -205,16 +319,47 @@ describe("leaderboard", () => {
     it.each([
       ["Place 0", { place: 0, type: "command" as const }],
       ["a manual run", { type: "manual" as const }],
-    ])("LB-006: creates nothing on %s, which writes no record", (_, options) => {
-      expect(run(options)).toMatchObject({ success: true });
+    ])("LB-006: creates nothing on %s, which writes no record", async (_, options) => {
+      expect(await run(options)).toMatchObject({ success: true });
       expect(fs.existsSync(dataDir)).toBe(false);
     });
 
     // @spec LB-006
-    it("LB-006: leaves only points.json behind", () => {
-      run({ metadata: { redemptionId: "redemption-1" } });
-      run({ metadata: { redemptionId: "redemption-2" } });
-      expect(fs.readdirSync(dataDir)).toEqual(["points.json"]);
+    it("LB-006: leaves only points.sqlite behind", async () => {
+      await run({ metadata: { redemptionId: "redemption-1" } });
+      await run({ metadata: { redemptionId: "redemption-2" } });
+      expect(fs.readdirSync(dataDir)).toEqual(["points.sqlite"]);
+    });
+
+    // @spec LB-006
+    it("LB-006: keeps what else is in the database when appending", async () => {
+      seed([good]);
+      writeFile(
+        databaseFile(),
+        query((db) => {
+          db.exec("CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES ('kept');");
+          return db.export();
+        }),
+      );
+      await run();
+      expect(records()).toHaveLength(2);
+      expect(select("SELECT text FROM notes")).toEqual([["kept"]]);
+    });
+
+    // @spec LB-006
+    it("LB-006: records both of two runs started together", async () => {
+      const results = await Promise.all([
+        run({ place: 1, metadata: { userId: "1", redemptionId: "redemption-1" } }),
+        run({ place: 2, metadata: { userId: "2", redemptionId: "redemption-2" } }),
+      ]);
+      expect(results.map((result) => result.success)).toEqual([true, true]);
+      expect(records().map((r) => r.userId).sort()).toEqual(["1", "2"]);
+    });
+
+    // @spec LB-004
+    it("LB-004: records a redemption once when two runs for it start together", async () => {
+      await Promise.all([run(), run()]);
+      expect(records()).toHaveLength(1);
     });
 
     // @spec LB-006
@@ -224,6 +369,134 @@ describe("leaderboard", () => {
 
     // @spec LB-007
     it.each([
+      ["is empty", () => ""],
+      ["is not a database", () => "not a database, just text".repeat(100)],
+      ["has no points table", () => database([], { schema: "CREATE TABLE other (id);" })],
+      ["is missing a column", () => database([], { schema: "CREATE TABLE points (id, user_id, user, at, points, type);" })],
+      ["has no version", () => database([], { version: 0 })],
+      ["has another version", () => database([], { version: 2 })],
+      ["is cut short", () => database([row(good)]).slice(0, 1500)],
+    ])("LB-007: leaves the file alone when it %s", async (_, content) => {
+      writeFile(databaseFile(), content());
+      await expectRefused(databaseFile());
+    });
+
+    // @spec LB-007
+    it("LB-007: accepts a record without a redemption ID", async () => {
+      seed([good]);
+      expect(chatMessage(await show())).toBe("🏆 1. amy (5)");
+    });
+
+    const [ID, USER_ID, USER, AT, POINTS_, TYPE, DATA] = [0, 1, 2, 3, 4, 5, 6];
+    const placement = (extra: object) => JSON.stringify({ type: "placement", ...extra });
+
+    // @spec LB-007
+    it.each<[string, number, SqlValue]>([
+      ["a missing id", ID, null],
+      ["an empty id", ID, ""],
+      ["a missing user ID", USER_ID, null],
+      ["an empty user ID", USER_ID, ""],
+      ["a missing user", USER, null],
+      ["a missing time", AT, null],
+      ["a time that is not a time", AT, "yesterday"],
+      ["missing points", POINTS_, null],
+      ["points that are text", POINTS_, "five"],
+      ["a missing type", TYPE, null],
+      ["a type that differs from its data", TYPE, "bonus"],
+      ["missing data", DATA, null],
+      ["data that is not JSON", DATA, "{ nope"],
+      ["data that is JSON null", DATA, "null"],
+      ["data without a type", DATA, "{}"],
+      ["a placement without a place", DATA, placement({})],
+      ["a placement with place 4", DATA, placement({ place: 4 })],
+      ["a redemption ID that is not text", DATA, placement({ place: 1, redemptionId: 7 })],
+    ])("LB-007: leaves the file alone when one record has %s", async (_, column, value) => {
+      const bad = row({ ...good, id: "b" });
+      bad[column] = value;
+      writeFile(databaseFile(), database([row(good), bad], { schema: LOOSE_SCHEMA }));
+      await expectRefused(databaseFile());
+    });
+
+    // @spec LB-007
+    it("LB-007: reports an error when points.sqlite cannot be read at all", async () => {
+      fs.mkdirSync(databaseFile(), { recursive: true });
+      const result = await run();
+      expect(result).toMatchObject({ success: false, effects: [] });
+      expect(result.errorMessage).toBeTruthy();
+      expect(fs.statSync(databaseFile()).isDirectory()).toBe(true);
+    });
+
+    // @spec LB-007
+    it("LB-007: does not fall back to points.json when the database is bad", async () => {
+      writeFile(databaseFile(), "nope");
+      seedJson([good]);
+      expect(await run()).toMatchObject({ success: false, effects: [] });
+      expect(fs.readFileSync(databaseFile(), "utf8")).toBe("nope");
+      expect(fs.readdirSync(dataDir).sort()).toEqual(["points.json", "points.sqlite"]);
+    });
+  });
+
+  describe("JSON import", () => {
+    const history = [
+      placed("bob", 2),
+      bonus("alice", 1000),
+      record("carol", 100, { type: "placement", place: 3 }),
+      record("dan", 7, { type: "raid", viewers: 12, from: "O'Brien" }),
+    ];
+
+    // @spec LB-017
+    it.each([
+      ["showing", { place: 0, type: "command" as const }],
+      ["manual", { type: "manual" as const }],
+    ])("LB-017: copies every record on a %s run and renames points.json", async (_, options) => {
+      seedJson(history);
+      const content = fs.readFileSync(jsonFile(), "utf8");
+      expect(await run(options)).toMatchObject({ success: true });
+      expect(records()).toEqual(history);
+      expect(select("PRAGMA user_version")).toEqual([[1]]);
+      expect(fs.readdirSync(dataDir).sort()).toEqual(["points.json.imported", "points.sqlite"]);
+      expect(fs.readFileSync(importedFile(), "utf8")).toBe(content);
+    });
+
+    // @spec LB-017
+    it("LB-017: shows the imported history", async () => {
+      seedJson(history);
+      expect(chatMessage(await show())).toBe("🏆 1. alice (1000) | 2. bob (300) | 3. carol (100) | 4. dan (7)");
+    });
+
+    // @spec LB-017
+    it("LB-017: imports before appending a new record", async () => {
+      seedJson(history);
+      await run();
+      expect(records()).toEqual([...history, expect.objectContaining({ user: "Alice" })]);
+    });
+
+    // @spec LB-017, LB-004
+    it("LB-017: does not record an imported redemption again", async () => {
+      seedJson([record("Alice", 500, { type: "placement", place: 1, redemptionId: "redemption-1" })]);
+      await run();
+      expect(records()).toHaveLength(1);
+    });
+
+    // @spec LB-017
+    it("LB-017: imports an empty record list", async () => {
+      seedJson([]);
+      expect(await show()).toMatchObject({ success: true });
+      expect(records()).toEqual([]);
+      expect(fs.readdirSync(dataDir).sort()).toEqual(["points.json.imported", "points.sqlite"]);
+    });
+
+    // @spec LB-017
+    it("LB-017: ignores points.json once points.sqlite exists", async () => {
+      seed([good]);
+      seedJson(history);
+      await run();
+      expect(records().map((r) => r.user)).toEqual(["amy", "Alice"]);
+      expect(fs.readdirSync(dataDir).sort()).toEqual(["points.json", "points.sqlite"]);
+    });
+
+    // @spec LB-018
+    it.each([
       ["is empty", ""],
       ["is not JSON", "{ nope"],
       ["is JSON null", "null"],
@@ -232,32 +505,13 @@ describe("leaderboard", () => {
       ["has another version", '{"version":2,"records":[]}'],
       ["has no records", '{"version":1}'],
       ["has records that are not a list", '{"version":1,"records":{}}'],
-    ])("LB-007: leaves the file alone when it %s", (_, content) => {
-      writeRaw(content);
-      for (const place of [1, 0]) {
-        const result = run({ place });
-        expect(result).toMatchObject({ success: false, effects: [] });
-        expect(result.errorMessage).toBeTruthy();
-        expect(fs.readFileSync(pointsFile(), "utf8")).toBe(content);
-      }
+      ["repeats a record id", JSON.stringify({ version: 1, records: [good, good] })],
+    ])("LB-018: leaves points.json alone when it %s", async (_, content) => {
+      writeJson(content);
+      await expectRefused(jsonFile());
     });
 
-    const good = {
-      id: "a",
-      userId: "1",
-      user: "amy",
-      at: "2026-11-01T20:00:00.000Z",
-      points: 5,
-      data: { type: "placement", place: 1 },
-    };
-
-    // @spec LB-007
-    it("LB-007: accepts a record without a redemption ID", () => {
-      seed([good]);
-      expect(chatMessage(show())).toBe("🏆 1. amy (5)");
-    });
-
-    // @spec LB-007
+    // @spec LB-018
     it.each([
       ["null", null],
       ["a string", "amy"],
@@ -275,62 +529,56 @@ describe("leaderboard", () => {
       ["a placement without a place", { ...good, data: { type: "placement" } }],
       ["a placement with place 4", { ...good, data: { type: "placement", place: 4 } }],
       ["a redemption ID that is not text", { ...good, data: { type: "placement", place: 1, redemptionId: 7 } }],
-    ])("LB-007: leaves the file alone when one record is %s", (_, bad) => {
-      const content = JSON.stringify({ version: 1, records: [good, bad] });
-      writeRaw(content);
-      for (const place of [1, 0]) {
-        const result = run({ place });
-        expect(result).toMatchObject({ success: false, effects: [] });
-        expect(result.errorMessage).toBeTruthy();
-        expect(fs.readFileSync(pointsFile(), "utf8")).toBe(content);
-      }
+    ])("LB-018: leaves points.json alone when one record is %s", async (_, bad) => {
+      seedJson([{ ...good, id: "first" }, bad]);
+      await expectRefused(jsonFile());
     });
 
-    // @spec LB-007
-    it("LB-007: reports an error when points.json cannot be read at all", () => {
-      fs.mkdirSync(pointsFile(), { recursive: true });
-      const result = run();
+    // @spec LB-018
+    it("LB-018: reports an error when points.json cannot be read at all", async () => {
+      fs.mkdirSync(jsonFile(), { recursive: true });
+      const result = await run();
       expect(result).toMatchObject({ success: false, effects: [] });
       expect(result.errorMessage).toBeTruthy();
-      expect(fs.statSync(pointsFile()).isDirectory()).toBe(true);
+      expect(fs.readdirSync(dataDir)).toEqual(["points.json"]);
     });
   });
 
   describe("ranking", () => {
     // @spec LB-008
-    it("LB-008: sums all of a viewer's points, whatever their type or age", () => {
+    it("LB-008: sums all of a viewer's points, whatever their type or age", async () => {
       seed([
         placed("alice", 1, "2019-01-01T00:00:00.000Z"),
         bonus("alice", 1000),
         placed("alice", 3),
       ]);
-      expect(chatMessage(show())).toBe("🏆 1. alice (1600)");
+      expect(chatMessage(await show())).toBe("🏆 1. alice (1600)");
     });
 
     // @spec LB-008
-    it("LB-008: scores by user ID, not by name", () => {
+    it("LB-008: scores by user ID, not by name", async () => {
       seed([
         placed("sam", 1, undefined, "id-1"),
         placed("sam", 2, undefined, "id-2"),
         placed("sam", 3, undefined, "id-1"),
       ]);
-      expect(chatMessage(show())).toBe("🏆 1. sam (600) | 2. sam (300)");
+      expect(chatMessage(await show())).toBe("🏆 1. sam (600) | 2. sam (300)");
     });
 
     // @spec LB-009
-    it("LB-009: orders by score first", () => {
+    it("LB-009: orders by score first", async () => {
       seed([placed("amy", 1), bonus("zed", 600)]);
-      expect(chatMessage(show())).toBe("🏆 1. zed (600) | 2. amy (500)");
+      expect(chatMessage(await show())).toBe("🏆 1. zed (600) | 2. amy (500)");
     });
 
     // @spec LB-009
-    it("LB-009: breaks a score tie by first places", () => {
+    it("LB-009: breaks a score tie by first places", async () => {
       seed([placed("amy", 2), placed("amy", 3), placed("amy", 3), placed("zed", 1)]);
-      expect(chatMessage(show())).toBe("🏆 1. zed (500) | 2. amy (500)");
+      expect(chatMessage(await show())).toBe("🏆 1. zed (500) | 2. amy (500)");
     });
 
     // @spec LB-009
-    it("LB-009: then by second places", () => {
+    it("LB-009: then by second places", async () => {
       seed([
         placed("amy", 2),
         placed("amy", 3),
@@ -339,31 +587,31 @@ describe("leaderboard", () => {
         placed("zed", 2),
         placed("zed", 2),
       ]);
-      expect(chatMessage(show())).toBe("🏆 1. zed (600) | 2. amy (600)");
+      expect(chatMessage(await show())).toBe("🏆 1. zed (600) | 2. amy (600)");
     });
 
     // @spec LB-009
-    it("LB-009: then by third places", () => {
+    it("LB-009: then by third places", async () => {
       seed([bonus("amy", 200), placed("zed", 3), placed("zed", 3)]);
-      expect(chatMessage(show())).toBe("🏆 1. zed (200) | 2. amy (200)");
+      expect(chatMessage(await show())).toBe("🏆 1. zed (200) | 2. amy (200)");
     });
 
     // @spec LB-009
-    it("LB-009: then by name", () => {
+    it("LB-009: then by name", async () => {
       seed([placed("zed", 1), placed("amy", 1), placed("max", 1)]);
-      expect(chatMessage(show())).toBe("🏆 1. amy (500) | 2. max (500) | 3. zed (500)");
+      expect(chatMessage(await show())).toBe("🏆 1. amy (500) | 2. max (500) | 3. zed (500)");
     });
 
     // @spec LB-009
-    it("LB-009: compares names ignoring case", () => {
+    it("LB-009: compares names ignoring case", async () => {
       seed([placed("Zed", 1), placed("amy", 1), placed("Max", 1), placed("bob", 1)]);
-      expect(chatMessage(show())).toBe("🏆 1. amy (500) | 2. bob (500) | 3. Max (500) | 4. Zed (500)");
+      expect(chatMessage(await show())).toBe("🏆 1. amy (500) | 2. bob (500) | 3. Max (500) | 4. Zed (500)");
     });
 
     // @spec LB-010
-    it("LB-010: shows at most 5 viewers", () => {
+    it("LB-010: shows at most 5 viewers", async () => {
       seed(["f", "e", "d", "c", "b", "a"].map((user, index) => bonus(user, index + 1)));
-      const result = show();
+      const result = await show();
       expect(chatMessage(result)).toBe("🏆 1. a (6) | 2. b (5) | 3. c (4) | 4. d (3) | 5. e (2)");
       expect(obsText(result)).toBe(
         "🏆 Leaderboard\n1. a - 6 pts\n2. b - 5 pts\n3. c - 4 pts\n4. d - 3 pts\n5. e - 2 pts",
@@ -371,29 +619,29 @@ describe("leaderboard", () => {
     });
 
     // @spec LB-010
-    it("LB-010: uses the display name on the most recent record", () => {
+    it("LB-010: uses the display name on the most recent record", async () => {
       seed([
         placed("OldName", 1, "2026-10-01T20:00:00.000Z", "id-1"),
         placed("NewName", 2, "2026-11-01T20:00:00.000Z", "id-1"),
       ]);
-      expect(chatMessage(show())).toBe("🏆 1. NewName (800)");
+      expect(chatMessage(await show())).toBe("🏆 1. NewName (800)");
     });
 
     // @spec LB-010
-    it("LB-010: goes by the record's time, not its position in the file", () => {
+    it("LB-010: goes by the record's time, not its position in the database", async () => {
       seed([
         placed("NewName", 2, "2026-11-01T20:00:00.000Z", "id-1"),
         placed("OldName", 1, "2026-10-01T20:00:00.000Z", "id-1"),
       ]);
-      expect(chatMessage(show())).toBe("🏆 1. NewName (800)");
+      expect(chatMessage(await show())).toBe("🏆 1. NewName (800)");
     });
   });
 
   describe("display", () => {
     // @spec LB-011
-    it("LB-011: writes the leaderboard to the OBS text source", () => {
+    it("LB-011: writes the leaderboard to the OBS text source", async () => {
       seed([placed("bob", 2), placed("alice", 1)]);
-      expect(effectsOfType(run({ place: 0, type: "command", sourceName: "Top viewers" }), OBS)).toEqual([
+      expect(effectsOfType(await run({ place: 0, type: "command", sourceName: "Top viewers" }), OBS)).toEqual([
         {
           type: OBS,
           textSourceName: "Top viewers",
@@ -404,14 +652,14 @@ describe("leaderboard", () => {
     });
 
     // @spec LB-011
-    it.each([1, 2, 3])("LB-011: includes the new record in the OBS text for Place %i", (place) => {
-      expect(obsText(run({ place }))).toBe(`🏆 Leaderboard\n1. Alice - ${POINTS[place]} pts`);
+    it.each([1, 2, 3])("LB-011: includes the new record in the OBS text for Place %i", async (place) => {
+      expect(obsText(await run({ place }))).toBe(`🏆 Leaderboard\n1. Alice - ${POINTS[place]} pts`);
     });
 
     // @spec LB-011
-    it("LB-011: still updates OBS when the run records nothing", () => {
+    it("LB-011: still updates OBS when the run records nothing", async () => {
       seed([placed("bob", 2)]);
-      expect(obsText(run({ type: "manual" }))).toBe("🏆 Leaderboard\n1. bob - 300 pts");
+      expect(obsText(await run({ type: "manual" }))).toBe("🏆 Leaderboard\n1. bob - 300 pts");
     });
 
     // @spec LB-012
@@ -420,40 +668,40 @@ describe("leaderboard", () => {
       [1, ""],
       [0, "   "],
       [1, "   "],
-    ])("LB-012: returns no OBS effect for Place %i with source name %j", (place, sourceName) => {
-      const result = run({ place, sourceName });
+    ])("LB-012: returns no OBS effect for Place %i with source name %j", async (place, sourceName) => {
+      const result = await run({ place, sourceName });
       expect(result.success).toBe(true);
       expect(effectsOfType(result, OBS)).toEqual([]);
     });
 
     // @spec LB-013
-    it.each([0, "0"])("LB-013: posts the leaderboard in chat as the bot for Place %j", (place) => {
+    it.each([0, "0"])("LB-013: posts the leaderboard in chat as the bot for Place %j", async (place) => {
       seed([placed("bob", 2), placed("alice", 1)]);
-      expect(effectsOfType(run({ place, type: "command" }), CHAT)).toEqual([
+      expect(effectsOfType(await run({ place, type: "command" }), CHAT)).toEqual([
         { type: CHAT, message: "🏆 1. alice (500) | 2. bob (300)", chatter: "Bot" },
       ]);
     });
 
     // @spec LB-014
-    it.each([1, 2, 3, "1"])("LB-014: posts no chat message for Place %j", (place) => {
-      const result = run({ place });
+    it.each([1, 2, 3, "1"])("LB-014: posts no chat message for Place %j", async (place) => {
+      const result = await run({ place });
       expect(result.success).toBe(true);
       expect(effectsOfType(result, CHAT)).toEqual([]);
     });
 
     // @spec LB-015
     it.each([
-      ["no file", () => {}],
+      ["no database", () => {}],
       ["an empty record list", () => seed([])],
-    ])("LB-015: says there are no points yet with %s", (_, arrange) => {
+    ])("LB-015: says there are no points yet with %s", async (_, arrange) => {
       arrange();
-      const result = show();
+      const result = await show();
       expect(obsText(result)).toBe("No points yet");
       expect(chatMessage(result)).toBe("No points yet");
     });
 
     // @spec LB-016
-    it("LB-016: gives every parameter a title", () => {
+    it("LB-016: gives every parameter a title", async () => {
       const parameters = leaderboard.getDefaultParameters();
       expect(Object.keys(parameters).sort()).toEqual(["place", "sourceName"]);
       for (const definition of Object.values(parameters)) {

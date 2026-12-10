@@ -133,7 +133,12 @@ A session opens on the first counted message while Twitch reports the stream liv
 (`runRequest.modules.twitchApi.streams.getStreamersCurrentStream()`). Chat while offline, or while
 the status cannot be read, is not counted at all. The status is asked for only when a message
 would otherwise count, and a "live" answer is reused for 60 seconds. An "offline" answer is not
-reused, so the first messages of a stream are not missed.
+reused, so the first messages of a stream are not missed. A status Twitch has not given within 5
+seconds counts as unreadable and a later answer is ignored, because Firebot drops the effects of a
+script that runs longer than 10 seconds.
+
+Messages are counted in the order they arrive: one waits for those before it, even when its own
+status is known first.
 
 Twitch can go on reporting "offline" for a while after a stream starts, which is when the
 first-chatter awards are earned. The Twitch Stream Started event therefore records the time the
@@ -157,8 +162,9 @@ Two rules keep one stream's session apart from the next:
 
 When the Twitch Stream Ended event runs the script and a session is open, the script opens
 Firebot's text input dialog (`frontendCommunicator.fireEventAsync("openGetInputModal", ...)`),
-which names the current top chatter and has `yes` already filled in. Saving `yes` ends the
-session and awards the points. Cancelling, closing, or saving anything else leaves the session
+which has `yes` already filled in. Saving `yes` ends the session and awards the points to whoever
+leads at that moment. The dialog says so and names the leader at the time it opens, who can be
+overtaken by chat counted while it waits. Cancelling, closing, or saving anything else leaves the session
 open, so a dropped stream carries on where it was.
 
 Firebot drops the effects of a script that runs longer than 10 seconds, so the run returns as

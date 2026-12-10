@@ -50,7 +50,7 @@
 - [x] **LB-028**: When the Twitch chat message event runs the script for a viewer while Twitch reports the stream live and no stream session is open, the leaderboard script shall open a stream session and count the message in it, subject to LB-029 and LB-033.
 - [x] **LB-029**: If a chat message is from the streamer account, the bot account or an excluded username, carries no Twitch user ID, or its event is simulated or fired manually, then the leaderboard script shall record nothing from it.
 - [x] **LB-030**: The leaderboard script shall treat a viewer as excluded when their username or display name matches an entry of the comma-separated Excluded usernames parameter, ignoring case, surrounding spaces and a leading `@`.
-- [x] **LB-031**: If Twitch reports the stream offline, or the stream status cannot be read, and LB-051 does not apply, then the leaderboard script shall record nothing from a chat message, whether or not a stream session is open.
+- [x] **LB-031**: If Twitch reports the stream offline, or the stream status cannot be read, including when it is not given within 5 seconds, and LB-051 does not apply, then the leaderboard script shall record nothing from a chat message, whether or not a stream session is open.
 - [x] **LB-032**: The leaderboard script shall store stream sessions and their chatters in `points.sqlite` as each message is counted, so that an open session carries on after the stream or Firebot restarts.
 - [x] **LB-033**: If a stream session the streamer ended counted a message at or after the start of the stream now live, then the leaderboard script shall open no new session and record nothing from a chat message.
 - [x] **LB-034**: When a counted chat message arrives and the stream now live started more than 8 hours after the open session's last counted message, the leaderboard script shall close that session as expired, with no top chatter award, and open a new one.
@@ -59,14 +59,14 @@
 
 ## Chat points
 
-- [x] **LB-037**: When a viewer becomes the first, second or third chatter of a stream session, the leaderboard script shall award them 500, 300 or 100 points respectively, with `data` of type `first-chat` holding the place and the session ID.
+- [x] **LB-037**: When a viewer becomes the first, second or third chatter of a stream session, the leaderboard script shall award them 500, 300 or 100 points respectively, with `data` of type `first-chat` holding the place and the session ID, taking places in the order the viewers' messages arrive.
 - [x] **LB-038**: When a chat message earns points, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
 - [x] **LB-039**: The leaderboard script shall count a viewer's message in a stream session only when it is their first in the session or arrives at least 60 seconds after their last counted one.
 - [x] **LB-040**: When a stream session is ended by the streamer, the leaderboard script shall award 1000 points to the viewer with the most counted messages in it, choosing among equals the one who reached that count first, with `data` of type `top-chatter` holding the number of counted messages and the session ID.
 
 ## Ending a stream
 
-- [x] **LB-041**: When the Twitch stream ended event runs the script while a stream session is open, the leaderboard script shall open a Firebot text input dialog with `yes` filled in, and return without waiting for the answer.
+- [x] **LB-041**: When the Twitch stream ended event runs the script while a stream session is open, the leaderboard script shall open a Firebot text input dialog with `yes` filled in, saying that the top chatter award goes to whoever leads when it is saved and naming the current leader, and return without waiting for the answer.
 - [x] **LB-042**: When that dialog is answered `yes`, ignoring case and surrounding spaces, and the session it asked about is still open, the leaderboard script shall end that session and run an OBS update, when a text source is named, and the top chatter announcement.
 - [x] **LB-043**: If the dialog is cancelled or answered with anything else, then the leaderboard script shall leave the session open and award nothing.
 - [x] **LB-044**: While a dialog is waiting for an answer, the leaderboard script shall open no other.

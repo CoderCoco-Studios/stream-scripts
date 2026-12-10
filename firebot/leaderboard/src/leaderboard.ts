@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
-import { askIfStreamIsOver, forgetLiveStream, liveStream, showError, type Account, type FirebotModules } from "./firebot";
+import {
+  askIfStreamIsOver,
+  forgetLiveStream,
+  inArrivalOrder,
+  liveStream,
+  showError,
+  type Account,
+  type FirebotModules,
+} from "./firebot";
 import { rank, type Standing } from "./ranking";
 import {
   announcement,
@@ -248,15 +256,15 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
   if (!timed(measurements, () => readStore(sqlite, dataDir, (db) => isDue(db, chatter.userId, Date.now())))) {
     return unchanged();
   }
-  const stream = await liveStream(runRequest.modules);
-
   // The database is read afresh here, and nothing yields between that and the write.
-  const counted = timed(measurements, () =>
-    updateStore(sqlite, dataDir, (db) => {
-      const now = new Date();
-      const startedAt = stream?.startedAt ?? justStartedAt(db, now.getTime());
-      return startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, now);
-    }),
+  const counted = await inArrivalOrder(liveStream(runRequest.modules), (stream) =>
+    timed(measurements, () =>
+      updateStore(sqlite, dataDir, (db) => {
+        const now = new Date();
+        const startedAt = stream?.startedAt ?? justStartedAt(db, now.getTime());
+        return startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, now);
+      }),
+    ),
   );
   if (!counted) return unchanged();
   const records = timed(measurements, () => loadRecords(sqlite, dataDir));

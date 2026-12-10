@@ -323,6 +323,9 @@ therefore has to cost each run little:
   message that earns no points adds nothing up.
 - Only the giveaway reads every record out of the database. It runs when the streamer asks.
 
+Times are compared as instants, not as text, because an imported or hand-edited history may write
+them in any ISO 8601 form.
+
 Reading and writing sit in one module: load all records, append some, and read or change the
 database as one step. A change that does nothing writes nothing, so the many chat messages that
 do not count leave the file alone.

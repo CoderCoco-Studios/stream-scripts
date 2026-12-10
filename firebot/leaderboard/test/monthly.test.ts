@@ -580,3 +580,30 @@ describe("giveaway", () => {
     expect(result.effects).toHaveLength(1);
   });
 });
+
+// A history imported or edited by hand may write a time in any ISO 8601 form.
+describe("times written in other forms", () => {
+  const monthly = async () => obsText(await run({ period: "month" }, "command"));
+  const written = (date: Date, zone: string) => date.toISOString().replace(".000Z", zone);
+
+  // @spec LB-055
+  it.each(["Z", "+00:00", "+0000"])("LB-055: includes the month's first moment written with %s", async (zone) => {
+    seed([{ user: "amy", points: 100, at: written(new Date(2026, 11, 1), zone) }]);
+    expect(await monthly()).toBe("🏆 December Leaderboard\n1. amy - 100 pts");
+  });
+
+  // @spec LB-055
+  it.each(["Z", "+00:00", "+0000"])("LB-055: leaves out the next month's first moment written with %s", async (zone) => {
+    seed([{ user: "amy", points: 100, at: written(new Date(2027, 0, 1), zone) }]);
+    expect(await monthly()).toBe("No points yet in December");
+  });
+
+  // @spec LB-010
+  it.each(["all-time", "month"])("LB-010: shows the latest name on the %s leaderboard", async (period) => {
+    seed([
+      { user: "Newer", points: 100, userId: "id-amy", at: "2026-12-05T12:00:00.500Z" },
+      { user: "Older", points: 100, userId: "id-amy", at: "2026-12-05T12:00:00Z" },
+    ]);
+    expect(obsText(await run({ period }, "command"))).toContain("1. Newer - 200 pts");
+  });
+});

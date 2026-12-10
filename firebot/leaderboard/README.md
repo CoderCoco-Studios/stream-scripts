@@ -168,8 +168,10 @@ the old month until something updates it.
     event.
 
 Keep **Lurk points** off everywhere else. The script awards them only from a timer or a scheduled
-effect list, and at most once every 10 minutes however often it runs. The first award comes 10
-minutes after the timer starts.
+effect list. Awards are meant to be 10 minutes apart, so leave the timer at `600` seconds. To allow
+for a timer that fires a little early, the script accepts a run 30 seconds sooner: however often it
+runs, awards are never less than 9 minutes 30 seconds apart. The first award comes 10 minutes
+after the timer starts.
 
 ## Running the giveaway
 

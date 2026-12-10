@@ -464,12 +464,13 @@ the odds is an illegal lottery. There is no cap on what anyone spends; it just d
 better chance at a prize.
 
 A viewer is eligible with a giveaway score above zero, unless they are the streamer account, the
-bot account, the Fishing bot account or in Excluded usernames. Records hold display names, which for some viewers differ
-from the username, so the script also asks Twitch
+bot account, the Fishing bot account or in Excluded usernames. Records hold display names, which
+for some viewers differ from the username, so the script also asks Twitch
 (`runRequest.modules.twitchApi.users.getUsersByNames`) for the user IDs behind the excluded
-usernames. The parameter is read from the effect that runs the giveaway.
+usernames and the Fishing bot account. Both parameters are read from the effect that runs the
+giveaway.
 
-Matching by name alone could let an excluded viewer win, so no one is drawn unless Twitch answers.
+Matching by name alone could let an excluded account win, so no one is drawn unless Twitch answers.
 When the lookup fails, takes more than 3 seconds or finds none of the usernames, nothing is saved
 and the bot says so:
 

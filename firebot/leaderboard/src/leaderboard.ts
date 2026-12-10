@@ -341,9 +341,11 @@ function isExcluded(list: unknown, names: (string | undefined)[]): boolean {
 }
 
 // The account that announces catches earns nothing and wins nothing. None is named by default.
+const fishingBotName = ({ parameters }: RunRequest): string | undefined => excludedNames(parameters.fishingBot)[0];
+
 // @spec LB-104, LB-105
-function isFishingBot({ parameters }: RunRequest, username: string): boolean {
-  return sameName(username, excludedNames(parameters.fishingBot)[0]);
+function isFishingBot(runRequest: RunRequest, username: string): boolean {
+  return sameName(username, fishingBotName(runRequest));
 }
 
 function isOwnAccount({ firebot }: RunRequest, userId: string | undefined, name: string): boolean {
@@ -561,7 +563,10 @@ async function performGiveaway(
   const countSupport = isOn(parameters.giveawaySupport);
 
   const sqlite = await openTimed(measurements);
-  const excludedIds = await userIdsOf(runRequest.modules, excludedNames(parameters.excludedUsers));
+  // The fishing bot is looked up too, as its records may hold a display name unlike its username.
+  const fishingBot = fishingBotName(runRequest);
+  const barredNames = new Set([...excludedNames(parameters.excludedUsers), ...(fishingBot ? [fishingBot] : [])]);
+  const excludedIds = await userIdsOf(runRequest.modules, [...barredNames]);
 
   // Nothing yields from here on, so two runs cannot draw the same month twice.
   const message = timed(measurements, () => {

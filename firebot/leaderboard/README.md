@@ -210,9 +210,9 @@ everyone else who has points that month, each with the same chance.
   starting `Practice only, nothing saved` (it does appear in your chat) with the current top 3 and
   how many viewers are in the random draw. No one is drawn.
 - **Draw.** Type `!giveaway` or press the hotkey. The result is saved. With **Excluded
-  usernames** filled in, the script first looks them up on Twitch. If that fails, takes more than
-  3 seconds or finds none of them, the bot says the draw did not happen; check the spelling and
-  try again.
+  usernames** or a **Fishing bot account** filled in, the script first looks those accounts up on
+  Twitch. If that fails, takes more than 3 seconds or finds none of them, the bot says the draw
+  did not happen; check the spelling and try again.
 - **Show it again.** Run it again: the same winners are announced, with the date they were drawn.
 - **Draw again.** Type `!giveaway redraw`, for example when a winner turns out to be ineligible
   (add them to **Excluded usernames** first). The random winner is picked afresh. A hotkey cannot

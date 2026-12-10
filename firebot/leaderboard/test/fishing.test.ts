@@ -251,6 +251,46 @@ describe("fishing points", () => {
     expect(result.effects[0].message).toBe("🎉 December 2026 giveaway winners! 1st SampleViewer (110 pts)");
   });
 
+  // The bot's display name need not resemble its username, and records hold display names.
+  async function drawWithLocalizedBot() {
+    await say(CATCH);
+    await leaderboard.run(
+      request(
+        { type: "channel_reward", metadata: { username: BOT, userId: `id-${BOT}`, userDisplayName: "釣りボット" } },
+        { place: 1 },
+      ),
+    );
+    return leaderboard.run(request({ type: "hotkey", metadata: { username: "thestreamer" } }, { giveaway: "current" }));
+  }
+
+  // @spec LB-105
+  it("LB-105: never draws a fishing bot with a localized display name", async () => {
+    const result = await drawWithLocalizedBot();
+    expect(getUsersByNames).toHaveBeenCalledWith([BOT]);
+    expect(result.effects[0].message).toBe("🎉 December 2026 giveaway winners! 1st SampleViewer (110 pts)");
+  });
+
+  // @spec LB-064, LB-105
+  it("LB-064: draws nobody when Twitch cannot look up the fishing bot", async () => {
+    await say(CATCH);
+    getUsersByNames = vi.fn(async () => []);
+    const result = await leaderboard.run(
+      request({ type: "hotkey", metadata: { username: "thestreamer" } }, { giveaway: "current" }),
+    );
+    expect(result.effects[0].message).toContain("The giveaway draw did not happen");
+  });
+
+  // @spec LB-105
+  it("LB-105: looks the fishing bot up along with the excluded usernames", async () => {
+    await leaderboard.run(
+      request(
+        { type: "hotkey", metadata: { username: "thestreamer" } },
+        { giveaway: "current", excludedUsers: "nightbot" },
+      ),
+    );
+    expect(getUsersByNames).toHaveBeenCalledWith(["nightbot", BOT]);
+  });
+
   // @spec LB-106
   it("LB-106: looks the name up on Twitch in lower case", async () => {
     await say(CATCH);

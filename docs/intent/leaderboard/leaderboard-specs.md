@@ -10,8 +10,10 @@
 
 ## Storage
 
-- [x] **LB-006**: The leaderboard script shall keep point records in `points.json` in its Firebot script data folder, creating the folder and file when the first record is written.
-- [x] **LB-007**: If `points.json` exists but cannot be read as a version 1 record file, including when any record in it is malformed, then the leaderboard script shall report an error, leave the file unchanged and return no effects.
+- [ ] **LB-006**: The leaderboard script shall keep point records in the SQLite database `points.sqlite` in its Firebot script data folder, creating the folder and database when the first record is written.
+- [ ] **LB-007**: If `points.sqlite` exists but cannot be read as a version 1 points database, including when any record in it is malformed, then the leaderboard script shall report an error, leave the file unchanged and return no effects.
+- [ ] **LB-017**: When `points.sqlite` does not exist and `points.json` does, the leaderboard script shall copy every record from `points.json` into `points.sqlite` and rename the file to `points.json.imported`.
+- [ ] **LB-018**: If `points.json` is due for import but cannot be read in full as a version 1 record file, then the leaderboard script shall report an error, leave it unchanged, create no database and return no effects.
 
 ## Ranking
 

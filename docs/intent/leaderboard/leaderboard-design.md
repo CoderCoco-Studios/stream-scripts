@@ -63,19 +63,43 @@ redemption ID, which is recorded once.
 
 ## Storage
 
-Records live in `points.json` in the script's Firebot data folder (`runRequest.scriptDataDir`,
-under the profile's `script-data`), as `{ "version": 1, "records": [...] }`. The folder is created
-on first use.
+Records live in a SQLite database, `points.sqlite`, in the script's Firebot data folder
+(`runRequest.scriptDataDir`, under the profile's `script-data`). The folder and database are
+created when the first record is written.
 
-Reading and writing sit in one module with two operations, load all records and append one, so a
-database can replace the file by replacing that module. Each record maps to one row.
+```sql
+CREATE TABLE points (
+  id      TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  user    TEXT NOT NULL,
+  at      TEXT NOT NULL,   -- ISO 8601, UTC
+  points  INTEGER NOT NULL,
+  type    TEXT NOT NULL,   -- data.type
+  data    TEXT NOT NULL    -- the whole data object, as JSON
+);
+PRAGMA user_version = 1;
+```
 
-The read, append and write happen synchronously, so two redemptions cannot interleave. The file
-is written to a temporary name and renamed over the original. If the file exists but cannot be
-read as this format, the script reports an error and leaves it untouched.
+The script uses sql.js, SQLite compiled to WebAssembly, embedded in `leaderboard.js` so the
+installed script stays one file. sql.js works on a copy of the database in memory: the script
+reads the file, changes the copy, writes it to a temporary name and renames that over the
+original. Loading sql.js is asynchronous, so `run` is too; everything from reading the file to
+renaming happens without yielding, so two events cannot interleave.
+
+Reading and writing sit in one module with two operations, load all records and append one.
+
+If the file exists but is not a version 1 points database, the script reports an error and leaves
+it untouched.
 
 The folder name comes from the script's manifest name, so renaming the script would start a new,
 empty history.
+
+### Importing a JSON history
+
+When there is no database but the folder holds `points.json` (`{ "version": 1, "records": [...] }`),
+the script copies every record into a new database and renames the file to
+`points.json.imported`. A `points.json` that cannot be read in full is reported as an error and
+left in place.
 
 ## Ranking and display
 
@@ -112,7 +136,7 @@ release carries every script under `firebot/`.
 | Decision | Chosen | Alternatives Considered | Rationale |
 |----------|--------|------------------------|-----------|
 | What is stored | One record per award | Running totals per viewer | History supports later views such as streaks or monthly leaders |
-| Storage | JSON file | SQLite | SQLite needs a native module inside a Firebot script; a few records per stream stay small for years |
+| Storage | SQLite file through sql.js | A JSON file; better-sqlite3; a hosted database | Queryable with ordinary SQLite tools. better-sqlite3 is native code that must match Firebot's runtime, and a hosted database needs an account and a connection mid-stream |
 | Scoring | Points saved on the record | Calculated from the place when displayed | Other event types carry their own value, and past awards keep theirs |
 | Viewer identity | Twitch user ID | Username | Viewers can change their name |
 | How the place is known | Script parameter | Reading the reward name | Rewards can be named and renamed freely |
@@ -121,6 +145,5 @@ release carries every script under `firebot/`.
 ## Open Questions & Future Decisions
 
 ### Deferred
-1. Moving the records into a database.
-2. Other point events, and views over the history.
-3. Correcting or removing a record means editing the file by hand.
+1. Other point events, and views over the history.
+2. Correcting or removing a record means editing the database with a SQLite tool.

@@ -7,7 +7,8 @@ prefix: LB
 
 ## Context and Design Philosophy
 
-Viewers redeem channel point rewards for being first, second or third to a stream. The streamer
+Viewers earn points by redeeming channel point rewards for being first, second or third to a
+stream, and by supporting the channel with subs, gifted subs, bits and raids. The streamer
 wants a running leaderboard on screen and in chat, and a history detailed enough to show other
 things later or to move into a database.
 
@@ -22,13 +23,14 @@ One Firebot custom script, `leaderboard.js`, with two parameters:
 | Place | `1`, `2` or `3` records that placement. `0` only shows the leaderboard |
 | Text source name | OBS text source to update. Empty leaves OBS alone |
 
-It is used four times: once on each of the three rewards with its Place, and once on a
-`!leaderboard` command with Place `0`.
+It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
+with Place `0`, and once on each Firebot event that awards support points.
 
 | Run | Records | Updates OBS | Posts in chat |
 |---|---|---|---|
 | Place 1 to 3 | Yes, for a real viewer redemption | Yes | No |
 | Place 0 | No | Yes | Yes |
+| From a Twitch event | Yes, for a real event | Yes | No |
 
 Limiting each reward to one redemption per stream is a Twitch reward setting. The script records
 whatever Firebot sends it.
@@ -60,6 +62,27 @@ A placement is recorded when the trigger is a channel reward redemption carrying
 Test runs and manual triggers in Firebot carry the streamer's name, so they record nothing and
 only refresh the display. Re-running a redemption from Firebot's activity feed repeats its
 redemption ID, which is recorded once.
+
+## Support points
+
+The script reads which Twitch event ran it and ignores the Place parameter.
+
+| Firebot event | Points | Awarded to | `data` |
+|---|---|---|---|
+| Sub (new or resub) | 500 | Subscriber | `sub`: plan, whether a resub |
+| Gift sub | 250 | Gifter | `gift`: count of 1 |
+| Community subs gifted | 250 per sub | Gifter | `gift`: count |
+| Cheer, and the three bits power-ups | 50 per full 100 bits | Cheerer | `bits`: amount |
+| Raid | 20 per viewer, at most 2000 | Raider | `raid`: viewer count |
+
+An anonymous gift, an award worth no points, and any other event record nothing.
+
+Simulated and manually fired events record nothing. Replaying an event from Firebot's activity
+feed looks identical to a new one and counts again, because Firebot passes no event ID.
+
+Firebot reports a resub only when the viewer shares it in chat. It reports a community gift once
+as a whole, provided its setting to ignore the individual gift events that follow stays on (the
+default); with it off, each sub is counted twice.
 
 ## Storage
 
@@ -126,6 +149,12 @@ The script returns Firebot effects: `firebot:obs-set-source-text` with `textSour
 and for Place 0 `firebot:chat` sent by the bot account. Field names are taken from the Firebot
 5.67.0 source.
 
+## Timing log
+
+Each run writes one line to Firebot's log giving what ran it, whether it succeeded, how long it
+took in total and in the database, and how many records there are, so a slowdown can be seen and
+placed. The line carries no viewer names or IDs.
+
 ## Build and delivery
 
 The source lives in `firebot/leaderboard/`, built and tested like the countdown scripts. One
@@ -140,6 +169,8 @@ release carries every script under `firebot/`.
 | Scoring | Points saved on the record | Calculated from the place when displayed | Other event types carry their own value, and past awards keep theirs |
 | Viewer identity | Twitch user ID | Username | Viewers can change their name |
 | How the place is known | Script parameter | Reading the reward name | Rewards can be named and renamed freely |
+| Bits rounding | Full hundreds only | Proportional points | Matches the advertised rate and keeps scores round |
+| Replayed events | Count again | Guessing duplicates from matching amounts and times | A guess would also drop two real identical cheers |
 | One script or two | One, with Place 0 for showing | A separate show script | Shares storage and ranking with no duplicated setup |
 
 ## Open Questions & Future Decisions

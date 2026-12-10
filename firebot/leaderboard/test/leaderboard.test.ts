@@ -709,4 +709,301 @@ describe("leaderboard", () => {
       }
     });
   });
+
+  interface EventOptions {
+    place?: number | string;
+    sourceName?: string;
+    type?: "event" | "manual";
+    source?: string;
+    userId?: string;
+    username?: string;
+  }
+
+  // The trigger Firebot 5.67.0 builds for an event: user ID and username are copied from the event data.
+  function eventRequest(
+    id: string,
+    data: Record<string, unknown> = {},
+    { place = 0, sourceName = "Leaderboard", type = "event", source = "twitch", ...user }: EventOptions = {},
+  ): RunRequest {
+    const userId = "userId" in user ? user.userId : "12345678";
+    const username = user.username ?? "alice";
+    return {
+      parameters: { place, sourceName },
+      scriptDataDir: dataDir,
+      trigger: {
+        type,
+        metadata: {
+          username,
+          userId,
+          event: { id },
+          eventSource: { id: source },
+          eventData: { username, userId, userDisplayName: "Alice", ...data },
+        },
+      },
+    };
+  }
+
+  const fire = (id: string, data?: Record<string, unknown>, options?: EventOptions) =>
+    leaderboard.run(eventRequest(id, data, options));
+
+  const awarded = (points: number, data: object) => ({
+    id: expect.any(String),
+    userId: "12345678",
+    user: "Alice",
+    at: NOW,
+    points,
+    data,
+  });
+
+  const BITS_EVENTS = [
+    "cheer",
+    "bits-powerup-message-effect",
+    "bits-powerup-celebration",
+    "bits-powerup-gigantified-emote",
+  ];
+
+  // One event of each kind that earns points.
+  const EARNING: [string, Record<string, unknown>][] = [
+    ["sub", { subPlan: "1000", isResub: false }],
+    ["subs-gifted", { isAnonymous: false }],
+    ["community-subs-gifted", { subCount: 5, isAnonymous: false }],
+    ...BITS_EVENTS.map((id): [string, Record<string, unknown>] => [id, { bits: 100, isAnonymous: false }]),
+    ["raid", { viewerCount: 10 }],
+  ];
+
+  describe("support points", () => {
+    // @spec LB-019, LB-005
+    it.each([0, 1, 3, 4, "", "first", undefined])("LB-019: ignores Place %j for a Twitch event", async (place) => {
+      const request = eventRequest("cheer", { bits: 100 });
+      request.parameters.place = place as number;
+      const result = await leaderboard.run(request);
+      expect(result.success).toBe(true);
+      expect(records()).toEqual([awarded(50, { type: "bits", bits: 100 })]);
+      expect(effectsOfType(result, CHAT)).toEqual([]);
+    });
+
+    // @spec LB-019
+    it.each(EARNING)("LB-019: updates OBS and posts no chat message for %s", async (id, data) => {
+      const result = await fire(id, data);
+      expect(result.success).toBe(true);
+      expect(records()).toHaveLength(1);
+      expect(result.effects.map((effect) => effect.type)).toEqual([OBS]);
+      expect(obsText(result)).toBe(`🏆 Leaderboard\n1. Alice - ${records()[0].points} pts`);
+    });
+
+    // @spec LB-019
+    it("LB-019: returns no effects without a text source name", async () => {
+      expect(await fire("cheer", { bits: 100 }, { sourceName: "" })).toEqual({ success: true, effects: [] });
+      expect(records()).toHaveLength(1);
+    });
+
+    // @spec LB-019
+    it("LB-019: reports a bad database for an event run", async () => {
+      writeFile(databaseFile(), "nope");
+      expect(await fire("cheer", { bits: 100 })).toMatchObject({ success: false, effects: [] });
+      expect(fs.readFileSync(databaseFile(), "utf8")).toBe("nope");
+    });
+
+    // @spec LB-019, LB-008
+    it("LB-019: adds support points to a viewer's placement points", async () => {
+      seed([placed("Alice", 1, undefined, "12345678")]);
+      await fire("raid", { viewerCount: 5 });
+      expect(chatMessage(await show())).toBe("🏆 1. Alice (600)");
+    });
+
+    // @spec LB-019
+    it("LB-019: falls back to the username without a display name", async () => {
+      await fire("cheer", { bits: 100, userDisplayName: undefined });
+      expect(records()).toEqual([expect.objectContaining({ user: "alice" })]);
+    });
+
+    // @spec LB-020
+    it.each([
+      ["1000", false],
+      ["Prime", true],
+      ["3000", true],
+    ])("LB-020: awards 500 points for a %s sub, resub %j", async (subPlan, isResub) => {
+      await fire("sub", { subPlan, isResub });
+      expect(records()).toEqual([awarded(500, { type: "sub", plan: subPlan, resub: isResub })]);
+    });
+
+    // @spec LB-021
+    it("LB-021: awards the gifter 250 points for a gift sub", async () => {
+      await fire("subs-gifted", { isAnonymous: false, gifteeUsername: "Bob" });
+      expect(records()).toEqual([awarded(250, { type: "gift", count: 1 })]);
+    });
+
+    // @spec LB-022
+    it.each([
+      [1, 250],
+      [5, 1250],
+      [100, 25000],
+    ])("LB-022: awards %i community gift subs %i points", async (subCount, points) => {
+      await fire("community-subs-gifted", { subCount, isAnonymous: false });
+      expect(records()).toEqual([awarded(points, { type: "gift", count: subCount })]);
+    });
+
+    // @spec LB-023
+    it.each(BITS_EVENTS)("LB-023: awards points for bits from %s", async (id) => {
+      await fire(id, { bits: 250, isAnonymous: false });
+      expect(records()).toEqual([awarded(100, { type: "bits", bits: 250 })]);
+    });
+
+    // @spec LB-023
+    it.each([
+      [100, 50],
+      [199, 50],
+      [200, 100],
+      [10000, 5000],
+    ])("LB-023: %i bits are worth %i points", async (bits, points) => {
+      await fire("cheer", { bits });
+      expect(records()).toEqual([awarded(points, { type: "bits", bits })]);
+    });
+
+    // @spec LB-024
+    it.each([
+      [1, 20],
+      [99, 1980],
+      [100, 2000],
+      [101, 2000],
+      [5000, 2000],
+    ])("LB-024: a raid of %i viewers is worth %i points", async (viewerCount, points) => {
+      await fire("raid", { viewerCount });
+      expect(records()).toEqual([awarded(points, { type: "raid", viewers: viewerCount })]);
+    });
+
+    // Runs the event and expects success, an OBS update and no record.
+    async function expectNothingRecorded(result: ScriptResult) {
+      expect(result.success).toBe(true);
+      expect(result.effects.map((effect) => effect.type)).toEqual([OBS]);
+      expect(records()).toEqual([]);
+    }
+
+    // @spec LB-025
+    it.each(["subs-gifted", "community-subs-gifted"])("LB-025: records nothing for an anonymous %s", async (id) => {
+      // Firebot fills in the streamer's name when the event has none.
+      await expectNothingRecorded(await fire(id, { subCount: 5, isAnonymous: true }, { username: "streamer" }));
+    });
+
+    // @spec LB-025
+    it.each([undefined, ""])("LB-025: records nothing for user ID %j", async (userId) => {
+      for (const [id, data] of EARNING) {
+        await expectNothingRecorded(await fire(id, data, { userId }));
+      }
+    });
+
+    // @spec LB-025
+    it.each<[string, Record<string, unknown>]>([
+      ["cheer", { bits: 99 }],
+      ["cheer", { bits: 0 }],
+      ["cheer", {}],
+      ["cheer", { bits: "lots" }],
+      ["bits-powerup-celebration", { bits: 50 }],
+      ["community-subs-gifted", { subCount: 0 }],
+      ["community-subs-gifted", {}],
+      ["raid", { viewerCount: 0 }],
+      ["raid", { viewerCount: -3 }],
+      ["raid", {}],
+    ])("LB-025: records nothing for %s earning no points (%j)", async (id, data) => {
+      await expectNothingRecorded(await fire(id, data));
+    });
+
+    // @spec LB-025
+    it.each(["follow", "gift-sub-upgraded", "prime-sub-upgraded", "raid-sent-off", "channel-reward-redemption"])(
+      "LB-025: records nothing for the %s event",
+      async (id) => {
+        await expectNothingRecorded(await fire(id, { bits: 500, viewerCount: 5, subCount: 5 }, { place: 1 }));
+      },
+    );
+
+    // @spec LB-026
+    it.each(EARNING)("LB-026: records nothing for a simulated or manual %s", async (id, data) => {
+      await expectNothingRecorded(await fire(id, data, { type: "manual", place: 1 }));
+    });
+
+    // @spec LB-005
+    it("LB-005: still checks Place for an event that is not from Twitch", async () => {
+      const result = await fire("cheer", { bits: 100 }, { source: "firebot", place: "first" });
+      expect(result).toMatchObject({ success: false, effects: [] });
+      expect(records()).toEqual([]);
+    });
+
+    // @spec LB-019, LB-003
+    it("LB-019: awards nothing for an event that is not from Twitch", async () => {
+      const result = await fire("cheer", { bits: 100 }, { source: "firebot", place: 1 });
+      expect(result.success).toBe(true);
+      expect(records()).toEqual([]);
+    });
+  });
+
+  describe("timing log", () => {
+    const LINE =
+      /^Leaderboard: trigger=(\w+) success=(true|false) total=(\d+)ms database=(\d+)ms records=(\d+|unknown)$/;
+
+    async function logged(request: RunRequest) {
+      const info = vi.fn();
+      const result = await leaderboard.run({ ...request, modules: { logger: { info } } });
+      expect(info).toHaveBeenCalledTimes(1);
+      const line: string = info.mock.calls[0][0];
+      expect(line).toMatch(LINE);
+      const [, trigger, success, total, database, count] = line.match(LINE)!;
+      return { result, line, trigger, success, total: Number(total), database: Number(database), count };
+    }
+
+    // @spec LB-027
+    it("LB-027: logs one line for a successful run", async () => {
+      seed([placed("bob", 2)]);
+      const entry = await logged(eventRequest("cheer", { bits: 100 }));
+      expect(entry).toMatchObject({ trigger: "event", success: "true", count: "2" });
+      expect(entry.database).toBeLessThanOrEqual(entry.total);
+    });
+
+    // @spec LB-027
+    it("LB-027: carries no viewer names or IDs", async () => {
+      seed([placed("bob", 2)]);
+      const { line } = await logged(eventRequest("cheer", { bits: 100 }));
+      for (const secret of ["alice", "Alice", "bob", "12345678", "id-bob", dataDir]) {
+        expect(line).not.toContain(secret);
+      }
+    });
+
+    // @spec LB-027
+    it("LB-027: logs a run that fails on a bad database", async () => {
+      writeFile(databaseFile(), "nope");
+      const entry = await logged(eventRequest("cheer", { bits: 100 }));
+      expect(entry.result.success).toBe(false);
+      expect(entry).toMatchObject({ success: "false", count: "unknown" });
+    });
+
+    // @spec LB-027
+    it("LB-027: logs a run that fails on a bad Place", async () => {
+      const entry = await logged({
+        parameters: { place: 9, sourceName: "" },
+        scriptDataDir: dataDir,
+        trigger: { type: "command", metadata: { username: "alice" } },
+      });
+      expect(entry).toMatchObject({ trigger: "command", success: "false", database: 0, count: "unknown" });
+    });
+
+    // @spec LB-027
+    it.each([
+      ["no modules", undefined],
+      ["no logger", {}],
+      ["a logger without info", { logger: {} }],
+      [
+        "a logger that throws",
+        {
+          logger: {
+            info: () => {
+              throw new Error("log is broken");
+            },
+          },
+        },
+      ],
+    ])("LB-027: runs normally with %s", async (_, modules) => {
+      const result = await leaderboard.run({ ...eventRequest("cheer", { bits: 100 }), modules: modules as never });
+      expect(result.success).toBe(true);
+      expect(records()).toHaveLength(1);
+    });
+  });
 });

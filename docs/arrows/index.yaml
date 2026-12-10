@@ -1,5 +1,5 @@
 schema_version: 2
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 
 taxonomy:
   scripts: [countdown, leaderboard]
@@ -21,7 +21,7 @@ arrows:
   leaderboard:
     status: MAPPED
     parent: null
-    sampled: 2026-12-09
+    sampled: 2026-12-10
     audited: null
     audited_sha: null
     blocks: []

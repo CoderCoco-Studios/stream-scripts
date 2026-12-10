@@ -62,7 +62,7 @@
 - [x] **LB-037**: When a viewer becomes the first, second or third chatter of a stream session, the leaderboard script shall award them 500, 300 or 100 points respectively, with `data` of type `first-chat` holding the place and the session ID, taking places in the order the viewers' messages arrive.
 - [x] **LB-038**: When a chat message earns points, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
 - [x] **LB-039**: The leaderboard script shall count a viewer's message in a stream session only when it is their first in the session or arrives at least 60 seconds after their last counted one.
-- [x] **LB-040**: When a stream session is ended by the streamer, the leaderboard script shall award 1000 points to the viewer with the most counted messages in it, choosing among equals the one who reached that count first, with `data` of type `top-chatter` holding the number of counted messages and the session ID.
+- [x] **LB-040**: When a stream session is ended by the streamer, the leaderboard script shall first count every chat message that arrived before the end, and none that arrived after it, and then award 1000 points to the viewer with the most counted messages in it, choosing among equals the one who reached that count first, with `data` of type `top-chatter` holding the number of counted messages and the session ID.
 
 ## Ending a stream
 

@@ -31,7 +31,7 @@ interface Shared {
   // The last database file that passed the record check, and its bytes.
   checked?: { file: string; content: Buffer };
   live?: { askedAt: number; answer: Promise<LiveStream | null> };
-  // Settles when the last message waiting to be counted has been.
+  // Settles when the last work waiting its turn (counting a message, ending a stream) is done.
   counting?: Promise<unknown>;
   dialogOpen?: boolean;
 }
@@ -121,7 +121,8 @@ export async function userIdsOf(
 }
 
 // Runs `work` once `pending` has settled and all work queued before it is done, so that a message
-// whose status check answers first cannot overtake an earlier one.
+// whose status check answers first cannot overtake an earlier one, and ending a stream cannot
+// overtake a message.
 // @spec LB-037
 export function inArrivalOrder<A, T>(pending: Promise<A>, work: (answer: A) => T): Promise<T> {
   const state = shared();

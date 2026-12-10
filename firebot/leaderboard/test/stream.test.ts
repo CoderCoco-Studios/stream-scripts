@@ -276,6 +276,25 @@ describe("stream sessions", () => {
   });
 
   // @spec LB-031
+  it("LB-031: gives up on a status check after 5 seconds and ignores a late answer", async () => {
+    let late!: (stream: unknown) => void;
+    getStream.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));
+    let result: ScriptResult | undefined;
+    const running = chat("amy").then((value) => (result = value));
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(result).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    await running;
+    expect(result).toEqual({ success: true, effects: [] });
+    late({ startDate: new Date(START) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fs.existsSync(dataDir)).toBe(false);
+    await chat("bob"); // asks again
+    expect(getStream).toHaveBeenCalledTimes(2);
+    expect(chatters()).toEqual([["bob", 1, 1]]);
+  });
+
+  // @spec LB-031
   it("LB-031: reuses a live answer for a minute", async () => {
     await chat("amy");
     after(30_000);
@@ -598,6 +617,23 @@ describe("chat points", () => {
     expect(awards()).toHaveLength(2);
   });
 
+  // @spec LB-037
+  it("LB-037: keeps arrival order when a later message's status check answers first", async () => {
+    let first!: (stream: unknown) => void;
+    getStream.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
+    const amy = chat("amy");
+    await vi.advanceTimersByTimeAsync(0);
+    await online(); // forgets the pending check, so the next message asks again
+    const bob = chat("bob");
+    await vi.advanceTimersByTimeAsync(0);
+    first({ startDate: new Date(START) });
+    await Promise.all([amy, bob]);
+    expect(chatters()).toEqual([
+      ["amy", 1, 1],
+      ["bob", 2, 1],
+    ]);
+  });
+
   // @spec LB-029, LB-037
   it("LB-037: skips excluded accounts when handing out places", async () => {
     await chat("thebot", { userId: "901" });
@@ -689,7 +725,8 @@ describe("ending a stream", () => {
       config: { inputType: "text", model: "yes", label: expect.any(String), saveText: expect.any(String) },
       validation: { required: true },
     });
-    expect(options.config.descriptionText).toContain("amy");
+    expect(options.config.descriptionText).toContain("whoever has chatted the most when you save");
+    expect(options.config.descriptionText).toContain("right now <b>amy</b>");
     expect(openSessions()).toHaveLength(1);
     expect(topAwards()).toEqual([]);
   });

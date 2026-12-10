@@ -26,6 +26,8 @@ let SQL: SqlJsStatic;
 let root: string;
 let dataDir: string;
 let live: boolean;
+// Holds back Twitch's answer about the stream until it settles.
+let statusDelay: Promise<void> | undefined;
 let info: ReturnType<typeof vi.fn>;
 
 const databaseFile = () => path.join(dataDir, "points.sqlite");
@@ -85,7 +87,12 @@ function run(trigger: RunRequest["trigger"], parameters: Partial<RunRequest["par
     modules: {
       logger: { info },
       twitchApi: {
-        streams: { getStreamersCurrentStream: async () => (live ? { startDate: new Date(Date.now() - 60_000) } : null) },
+        streams: {
+          getStreamersCurrentStream: async () => {
+            await statusDelay;
+            return live ? { startDate: new Date(Date.now() - 60_000) } : null;
+          },
+        },
         users: { getUsersByNames: async () => [{ id: "id-examplefishingbot" }] },
       },
     },
@@ -129,6 +136,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW), toFake: ["Date"] });
   delete (globalThis as any)[Symbol.for("stream-scripts.leaderboard")];
   live = false;
+  statusDelay = undefined;
   info = vi.fn();
   root = fs.mkdtempSync(path.join(os.tmpdir(), "leaderboard-activity-"));
   dataDir = path.join(root, "script-data", "Leaderboard");
@@ -225,6 +233,21 @@ describe("chat messages", () => {
     // A write renames a new file over the old one.
     expect(fs.statSync(databaseFile()).ino).toBe(written);
     expect(info).not.toHaveBeenCalled();
+  });
+});
+
+describe("a draw while chat is being counted", () => {
+  // @spec LB-117
+  it("LB-117: waits for a message that has already arrived", async () => {
+    seed();
+    let answer!: () => void;
+    statusDelay = new Promise((resolve) => (answer = resolve));
+    const chatting = chat();
+    const drawing = draw();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    answer();
+    expect(await drawing).toBe(WON);
+    await chatting;
   });
 });
 

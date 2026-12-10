@@ -602,38 +602,42 @@ async function performGiveaway(
   const barredNames = new Set([...excludedNames(parameters.excludedUsers), ...(fishingBot ? [fishingBot] : [])]);
   const excludedIds = await userIdsOf(runRequest.modules, [...barredNames]);
 
-  // Nothing yields from here on, so two runs cannot draw the same month twice.
-  const message = timed(measurements, () => {
-    const now = new Date();
-    const month: Month = choice === "current" ? monthOf(now) : monthBefore(monthOf(now));
-    const records = loadRecords(sqlite, scriptDataDir);
-    measurements.records = records.length;
-    const eligible = () =>
-      eligibleViewers(
-        records,
-        month,
-        countSupport,
-        readStore(sqlite, scriptDataDir, (db) => activeViewers(db, records, month)),
-        (userId, name) =>
-          !!excludedIds?.includes(userId) ||
-          isOwnAccount(runRequest, userId, name) ||
-          isFishingBot(runRequest, name) ||
-          isExcluded(parameters.excludedUsers, [name]),
-      );
-    if (!practice && !redraw) {
-      const saved = readStore(sqlite, scriptDataDir, (db) => savedGiveaway(db, month));
-      if (saved) return winnersMessage(month, saved.winners, saved.drawnAt);
-    }
-    // Names alone could let an excluded viewer win.
-    if (!excludedIds) return notDrawnMessage(practice);
-    if (practice) return practiceMessage(month, eligible());
+  // A viewer's first message of the month may still be waiting to be saved. Nothing yields inside
+  // the draw, so two runs cannot draw the same month twice.
+  // @spec LB-117
+  const message = await afterWaitingChat(() =>
+    timed(measurements, () => {
+      const now = new Date();
+      const month: Month = choice === "current" ? monthOf(now) : monthBefore(monthOf(now));
+      const records = loadRecords(sqlite, scriptDataDir);
+      measurements.records = records.length;
+      const eligible = () =>
+        eligibleViewers(
+          records,
+          month,
+          countSupport,
+          readStore(sqlite, scriptDataDir, (db) => activeViewers(db, records, month)),
+          (userId, name) =>
+            !!excludedIds?.includes(userId) ||
+            isOwnAccount(runRequest, userId, name) ||
+            isFishingBot(runRequest, name) ||
+            isExcluded(parameters.excludedUsers, [name]),
+        );
+      if (!practice && !redraw) {
+        const saved = readStore(sqlite, scriptDataDir, (db) => savedGiveaway(db, month));
+        if (saved) return winnersMessage(month, saved.winners, saved.drawnAt);
+      }
+      // Names alone could let an excluded viewer win.
+      if (!excludedIds) return notDrawnMessage(practice);
+      if (practice) return practiceMessage(month, eligible());
 
-    const candidates = eligible();
-    if (candidates.length === 0) return nobodyMessage(month);
-    const winners = drawWinners(candidates);
-    updateStore(sqlite, scriptDataDir, (db) => saveGiveaway(db, month, countSupport, winners, now));
-    return winnersMessage(month, winners);
-  });
+      const candidates = eligible();
+      if (candidates.length === 0) return nobodyMessage(month);
+      const winners = drawWinners(candidates);
+      updateStore(sqlite, scriptDataDir, (db) => saveGiveaway(db, month, countSupport, winners, now));
+      return winnersMessage(month, winners);
+    }),
+  );
   return { success: true, effects: [botMessage(message)] };
 }
 

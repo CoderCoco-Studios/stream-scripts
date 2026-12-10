@@ -223,13 +223,17 @@ describe("Firebot setup file", () => {
     expect(named.sort()).toEqual(expected.sort());
   });
 
+  const redemptionIds = () => events.filter((e: any) => e.eventId.startsWith("channel-reward-redemption")).map((e: any) => e.id);
+
   // @spec LB-088
-  it("LB-088: asks for excluded usernames for chat points and the giveaway", () => {
+  it("LB-088: asks for excluded usernames for chat points, activity and the giveaway", () => {
     const after = imported({ [EXCLUDED]: "nightbot, streamelements" });
     const excluding = allOf(after)
       .filter((c: any) => c.effects.list[0].parameters.excludedUsers === "nightbot, streamelements")
       .map((c: any) => c.id);
-    expect(excluding.sort()).toEqual([event("chat-message").id, command("!giveaway").id, timers[0].id].sort());
+    expect(excluding.sort()).toEqual(
+      [event("chat-message").id, command("!giveaway").id, timers[0].id, ...redemptionIds()].sort(),
+    );
   });
 
   // @spec LB-089
@@ -284,7 +288,9 @@ describe("Firebot setup file", () => {
     const set = allOf(imported({ [FISHING_BOT]: "examplefishingbot" }))
       .filter((c: any) => c.effects.list[0].parameters.fishingBot === "examplefishingbot")
       .map((c: any) => c.id);
-    expect(set.sort()).toEqual([event("chat-message").id, command("!giveaway").id, timers[0].id].sort());
+    expect(set.sort()).toEqual(
+      [event("chat-message").id, command("!giveaway").id, timers[0].id, ...redemptionIds()].sort(),
+    );
     for (const c of allOf(imported())) expect(c.effects.list[0].parameters.fishingBot).toBe("");
   });
 

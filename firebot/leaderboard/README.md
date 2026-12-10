@@ -205,7 +205,8 @@ after the timer starts.
 ### Who can win the giveaway
 
 17. In **Events**, create one event for each Twitch event below, each with a **Run Custom Script**
-    effect for `leaderboard.js` and **Place** `0`. They award nothing; they note that the viewer
+    effect for `leaderboard.js`, **Place** `0`, and the same **Excluded usernames** and **Fishing
+    bot account** as your Chat Message event. They award nothing; they note that the viewer
     redeemed channel points, which makes them [eligible to win](#who-can-win). Your Chat Message
     event from step 9 notes who chatted.
 

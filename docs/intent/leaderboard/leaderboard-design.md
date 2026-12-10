@@ -518,6 +518,9 @@ rewards). The first of these in a month saves a row in `viewer_activity`; later 
 nothing. The streamer account, the bot account, the Fishing bot account and excluded usernames
 get no row, since they cannot win. Simulated and manual events record nothing.
 
+A first message of the month is saved only once Twitch says whether the stream is live. A draw
+waits for the messages that have already arrived, so none of their senders is left out of it.
+
 Records that already show a viewer chatting or redeeming count too: a `placement` or
 `first-chat` record in the month, or a stream session message last counted in it. A month played
 before activity was recorded can still be drawn, from those viewers.
@@ -598,8 +601,8 @@ check.
 | Question | Filled in with | Goes into |
 |---|---|---|
 | OBS text source name | `Leaderboard` | Every effect that updates OBS |
-| Excluded usernames | Empty | The Chat Message event, the lurk points timer and the `!giveaway` command |
-| Fishing bot account | Empty | The Chat Message event, the lurk points timer and the `!giveaway` command |
+| Excluded usernames | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
+| Fishing bot account | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
 
 Firebot replaces each question's token in every string of the components, and refuses to import
 while any question has no answer. It applies a `defaultAnswer` only when that is not empty, so

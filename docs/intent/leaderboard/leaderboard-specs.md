@@ -121,6 +121,7 @@
 - [x] **LB-114**: When a Twitch channel point redemption event of LB-078 runs the script for a viewer, the leaderboard script shall record them as active in the month it arrived, award nothing and return no effects.
 - [x] **LB-115**: If a viewer is already recorded as active in the month, then the leaderboard script shall write nothing for their activity.
 - [x] **LB-116**: The leaderboard script shall record no activity for the streamer account, the bot account, the fishing bot account, an excluded username as in LB-030, a viewer with no Twitch user ID, or a simulated or manually fired event.
+- [x] **LB-117**: When the giveaway is drawn or practised, the leaderboard script shall first save everything from the chat messages that have already arrived, including those still waiting for the stream status.
 
 ## Firebot setup file
 
@@ -134,7 +135,7 @@
 - [x] **LB-085**: Every effect in the setup file shall be a Run Custom Script effect for `leaderboard.js` whose parameters are exactly those the script defines, with End stream and Giveaway off except on the commands of LB-081 and LB-082, and Lurk points off except on the timer of LB-101.
 - [x] **LB-086**: Every effect in the setup file that names the OBS text source shall use the all-time period.
 - [x] **LB-087**: When the setup file is imported, it shall ask for the OBS text source name, filled in with `Leaderboard`, and put the answer in every event except stream started and the channel point redemption events, in the lurk points timer, in `!leaderboard`, in `!endstream` and in the preset effect lists.
-- [x] **LB-088**: When the setup file is imported, it shall ask for excluded usernames and put the answer in the chat message event, the lurk points timer and `!giveaway`.
+- [x] **LB-088**: When the setup file is imported, it shall ask for excluded usernames and put the answer in the chat message event, the channel point redemption events, the lurk points timer and `!giveaway`.
 - [x] **LB-089**: Where the excluded usernames question is left empty, the setup file shall import with no excluded usernames.
 - [x] **LB-090**: Every command, event, timer and preset effect list in the setup file shall have a unique ID that stays the same from one release to the next.
 - [x] **LB-101**: The setup file shall hold one active timer that runs the script with Lurk points on and the OBS text source, every 600 seconds, only while the stream is live, with no required chat lines.
@@ -165,4 +166,4 @@
 - [x] **LB-107**: If the named viewer cannot be found, then the leaderboard script shall record nothing and write a line to Firebot's log, with no viewer names, saying a catch was not recorded.
 - [x] **LB-108**: If the named viewer is the streamer account, the bot account, the fishing bot account or an excluded username, or the catch is worth no gold, or the event is simulated or fired manually, then the leaderboard script shall record nothing.
 - [x] **LB-109**: When a catch earns points, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
-- [x] **LB-110**: When the setup file is imported, it shall ask for the fishing bot account and put the answer in the chat message event, the lurk points timer and `!giveaway`, leaving the parameter empty everywhere when the question is left empty.
+- [x] **LB-110**: When the setup file is imported, it shall ask for the fishing bot account and put the answer in the chat message event, the channel point redemption events, the lurk points timer and `!giveaway`, leaving the parameter empty everywhere when the question is left empty.

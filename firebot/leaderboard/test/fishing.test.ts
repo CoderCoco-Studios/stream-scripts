@@ -93,6 +93,21 @@ function say(messageText: string, { from = BOT, type = "event", ...parameters }:
   );
 }
 
+// Only an active viewer can win a giveaway.
+const redeems = () =>
+  leaderboard.run(
+    request({
+      type: "event",
+      metadata: {
+        username: "sampleviewer",
+        userId: "id-sampleviewer",
+        event: { id: "channel-reward-redemption" },
+        eventSource: { id: "twitch" },
+        eventData: { userDisplayName: "SampleViewer" },
+      },
+    }),
+  );
+
 const caught = (what: string, gold = "11", weight = "10.8") =>
   `@SampleViewer you caught ${what} weighing ${weight}kg worth ${gold} gold! You now have 68 gold`;
 
@@ -238,6 +253,7 @@ describe("fishing points", () => {
   // @spec LB-105
   it("LB-105: never draws the fishing bot", async () => {
     await say(CATCH);
+    await redeems();
     // A catch naming the bot would be refused, so its points come from a redemption.
     await leaderboard.run(
       request(
@@ -254,6 +270,7 @@ describe("fishing points", () => {
   // The bot's display name need not resemble its username, and records hold display names.
   async function drawWithLocalizedBot() {
     await say(CATCH);
+    await redeems();
     await leaderboard.run(
       request(
         { type: "channel_reward", metadata: { username: BOT, userId: `id-${BOT}`, userDisplayName: "釣りボット" } },

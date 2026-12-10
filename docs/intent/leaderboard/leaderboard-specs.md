@@ -44,14 +44,14 @@
 
 ## Timing log
 
-- [x] **LB-027**: When a run ends, successfully or not, the leaderboard script shall write one line to Firebot's log, except for a chat message run that succeeds without writing the database, giving the trigger type, success or failure, the total milliseconds, the milliseconds spent in the database and the number of records, with no viewer names or IDs.
+- [x] **LB-027**: When a run ends, successfully or not, the leaderboard script shall write one line to Firebot's log, except for a chat message or channel point redemption event run that succeeds without writing the database, giving the trigger type, success or failure, the total milliseconds, the milliseconds spent in the database and the number of records, with no viewer names or IDs.
 
 ## Stream sessions
 
 - [x] **LB-028**: When the Twitch chat message event runs the script for a viewer while Twitch reports the stream live and no stream session is open, the leaderboard script shall open a stream session and count the message in it, subject to LB-029 and LB-033.
 - [x] **LB-029**: If a chat message is from the streamer account, the bot account or an excluded username, carries no Twitch user ID, or its event is simulated or fired manually, then the leaderboard script shall record nothing from it.
 - [x] **LB-030**: The leaderboard script shall treat a viewer as excluded when their username or display name matches an entry of the comma-separated Excluded usernames parameter, ignoring case, surrounding spaces and a leading `@`.
-- [x] **LB-031**: If Twitch reports the stream offline, or the stream status cannot be read, including when it is not given within 5 seconds, and LB-051 does not apply, then the leaderboard script shall record nothing from a chat message, whether or not a stream session is open.
+- [x] **LB-031**: If Twitch reports the stream offline, or the stream status cannot be read, including when it is not given within 5 seconds, and LB-051 does not apply, then the leaderboard script shall count nothing from a chat message and award nothing for it, whether or not a stream session is open, recording only the activity of LB-113.
 - [x] **LB-032**: The leaderboard script shall store stream sessions and their chatters in `points.sqlite` as each message is counted, so that an open session carries on after the stream or Firebot restarts.
 - [x] **LB-033**: If a stream session the streamer ended counted a message at or after the start of the stream now live, then the leaderboard script shall open no new session and record nothing from a chat message.
 - [x] **LB-034**: When a counted chat message arrives and the stream now live started more than 8 hours after the open session's last counted message, the leaderboard script shall close that session as expired, with no top chatter award, and open a new one.
@@ -98,8 +98,8 @@
 - [x] **LB-060**: The giveaway shall cover the current calendar month for Giveaway `current` and the one before it for `previous`, both in the machine's local time.
 - [x] **LB-061**: While Support points count for giveaway is off or missing, the giveaway shall score each viewer from only their records of that month with type `placement`, `first-chat`, `top-chatter`, `lurk`, `watch-streak` or `fishing`.
 - [x] **LB-062**: While Support points count for giveaway is on, the giveaway shall score each viewer from all their records of that month.
-- [x] **LB-063**: The giveaway shall pick no viewer whose giveaway score is zero or less, nor the streamer account, the bot account, a viewer with a username or display name in Excluded usernames on any of their records, or a viewer whose Twitch user ID Twitch gives for an excluded username or the fishing bot account.
-- [x] **LB-064**: If a draw or practice run needs the user IDs of excluded usernames or the fishing bot account and Twitch cannot be asked, fails or returns none of them, then the leaderboard script shall save nothing and post `The giveaway draw did not happen: Twitch could not look up the excluded usernames. Check their spelling and try again.` from the bot account, after the practice prefix of LB-073 on a practice run.
+- [x] **LB-063**: The giveaway shall pick no viewer whose giveaway score is zero or less, nor one not active in its month as in LB-112, nor the streamer account, the bot account, a viewer with a username or display name in Excluded usernames on any of their records, or a viewer whose Twitch user ID Twitch gives for an excluded username or the fishing bot account.
+- [x] **LB-064**: If a draw or practice run needs the user IDs of excluded usernames or the fishing bot account and Twitch cannot be asked, fails or returns none of them, then the leaderboard script shall save nothing and post `The giveaway draw did not happen: Twitch could not look up the excluded usernames or the fishing bot account. Check their spelling and try again.` from the bot account, after the practice prefix of LB-073 on a practice run.
 - [x] **LB-077**: If Twitch has not answered the lookup of excluded usernames within 3 seconds, then the leaderboard script shall treat the lookup as failed.
 - [x] **LB-065**: The giveaway shall award its top places to the first three eligible viewers in the order of LB-009, applied to giveaway scores.
 - [x] **LB-066**: When more than three viewers are eligible, the giveaway shall pick one more, with `crypto.randomInt`, from all eligible viewers outside the top three, each with equal chance.
@@ -107,16 +107,24 @@
 - [x] **LB-068**: The leaderboard script shall save giveaway results in `points.sqlite` without changing its `user_version` or its point records.
 - [x] **LB-069**: When a real giveaway run finds a result saved for its month and is not a redraw, the leaderboard script shall post the latest saved winners, with `(drawn <day> <month name> <year>)` after the words `giveaway winners`, and leave the database unchanged.
 - [x] **LB-070**: When the streamer's command has `redraw`, ignoring case, as its first argument and Giveaway is set, the leaderboard script shall draw again and save the new result, keeping the earlier ones.
-- [x] **LB-071**: If no viewer is eligible, then the giveaway shall post `No one is eligible for the <month name> <year> giveaway` and save nothing.
+- [x] **LB-071**: If no viewer is eligible, then the giveaway shall post `No one is eligible for the <month name> <year> giveaway: winners need points and a chat message or channel point redemption that month` and save nothing.
 - [x] **LB-072**: If a drawn result cannot be saved, then the leaderboard script shall report an error and post no winners.
 - [x] **LB-073**: When the script runs with Giveaway set from a manual trigger, the leaderboard script shall save no result, draw no random winner, and post `🧪 Practice only, nothing saved. <month name> <year> giveaway: ` followed by the top places as in LB-067 and, when a random draw would be held, `| Random draw: 1 of <count> other viewers`.
 - [x] **LB-074**: If the script runs with Giveaway set from a trigger that is not a hotkey, the streamer account's command, a manual trigger or a Twitch event, then the leaderboard script shall change nothing and return no effects.
 - [x] **LB-075**: If the script runs from anything other than a Twitch event with both End stream on and Giveaway set, then the leaderboard script shall report an error, change nothing and return no effects.
 - [x] **LB-076**: If the script runs from anything other than a Twitch event with a Giveaway value other than blank, `off`, `current` or `previous`, then the leaderboard script shall report an error, change nothing and return no effects.
 
+## Giveaway activity
+
+- [x] **LB-112**: The giveaway shall take a viewer as active in a month when the database holds an activity row of theirs for that month, a `placement` or `first-chat` record of theirs in it, or a stream session message of theirs last counted in it.
+- [x] **LB-113**: When the Twitch chat message event runs the script for a viewer, the leaderboard script shall record them as active in the month the message arrived, whatever the message says, whether or not the stream is live and whether or not it earns points.
+- [x] **LB-114**: When a Twitch channel point redemption event of LB-078 runs the script for a viewer, the leaderboard script shall record them as active in the month it arrived, award nothing and return no effects.
+- [x] **LB-115**: If a viewer is already recorded as active in the month, then the leaderboard script shall write nothing for their activity.
+- [x] **LB-116**: The leaderboard script shall record no activity for the streamer account, the bot account, the fishing bot account, an excluded username as in LB-030, a viewer with no Twitch user ID, or a simulated or manually fired event.
+
 ## Firebot setup file
 
-- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold exactly one active event for each of the Twitch events chat message, stream started, stream ended, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid and watch streak.
+- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold exactly one active event for each of the Twitch events chat message, stream started, stream ended, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid, watch streak, custom reward redemption, and the redemptions of Twitch's rewards for a message in sub-only mode, a highlighted message, a random emote unlock, a chosen emote unlock and a modified emote unlock.
 - [x] **LB-079**: The setup file shall hold an active command `!leaderboard` that runs the script with Place 0, the all-time period and the OBS text source.
 - [x] **LB-080**: The setup file shall hold an active command `!monthly` that runs the script with Place 0, the `month` period and no text source name.
 - [x] **LB-081**: The setup file shall hold an active command `!endstream` that runs the script with End stream on and the OBS text source.
@@ -125,7 +133,7 @@
 - [x] **LB-084**: The setup file shall hold three preset effect lists, for first, second and third, each with one effect that runs the script with Place 1, 2 or 3 respectively and the OBS text source.
 - [x] **LB-085**: Every effect in the setup file shall be a Run Custom Script effect for `leaderboard.js` whose parameters are exactly those the script defines, with End stream and Giveaway off except on the commands of LB-081 and LB-082, and Lurk points off except on the timer of LB-101.
 - [x] **LB-086**: Every effect in the setup file that names the OBS text source shall use the all-time period.
-- [x] **LB-087**: When the setup file is imported, it shall ask for the OBS text source name, filled in with `Leaderboard`, and put the answer in every event except stream started, in the lurk points timer, in `!leaderboard`, in `!endstream` and in the preset effect lists.
+- [x] **LB-087**: When the setup file is imported, it shall ask for the OBS text source name, filled in with `Leaderboard`, and put the answer in every event except stream started and the channel point redemption events, in the lurk points timer, in `!leaderboard`, in `!endstream` and in the preset effect lists.
 - [x] **LB-088**: When the setup file is imported, it shall ask for excluded usernames and put the answer in the chat message event, the lurk points timer and `!giveaway`.
 - [x] **LB-089**: Where the excluded usernames question is left empty, the setup file shall import with no excluded usernames.
 - [x] **LB-090**: Every command, event, timer and preset effect list in the setup file shall have a unique ID that stays the same from one release to the next.

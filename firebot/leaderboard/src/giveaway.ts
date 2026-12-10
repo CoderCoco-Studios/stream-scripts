@@ -36,18 +36,19 @@ const SCHEMA = `
   );
 `;
 
-// Everyone who can win, best first. `barred` is asked about each viewer under every name
-// they have been recorded with.
+// Everyone who can win, best first. `active` holds the IDs of those who chatted or redeemed in
+// the month. `barred` is asked about each viewer under every name they have been recorded with.
 // @spec LB-061, LB-062, LB-063
 export function eligibleViewers(
   records: PointRecord[],
   month: Month,
   countSupport: boolean,
+  active: Set<string>,
   barred: (userId: string, name: string) => boolean,
 ): RankedViewer[] {
   const excluded = new Set(records.filter(({ userId, user }) => barred(userId, user)).map(({ userId }) => userId));
   const counted = inMonth(records, month).filter(({ data }) => countSupport || PLAY_TYPES.has(data.type));
-  return rankAll(counted).filter(({ userId, score }) => score > 0 && !excluded.has(userId));
+  return rankAll(counted).filter(({ userId, score }) => score > 0 && active.has(userId) && !excluded.has(userId));
 }
 
 const winner = ({ userId, name, score }: RankedViewer): Winner => ({ userId, user: name, points: score });
@@ -100,13 +101,13 @@ export function winnersMessage(month: Month, { top, random }: Winners, drawnAt?:
 
 // @spec LB-071
 export function nobodyMessage(month: Month): string {
-  return `No one is eligible for the ${title(month)} giveaway`;
+  return `No one is eligible for the ${title(month)} giveaway: winners need points and a chat message or channel point redemption that month`;
 }
 
 // @spec LB-064
 export function notDrawnMessage(practice: boolean): string {
   const message =
-    "The giveaway draw did not happen: Twitch could not look up the excluded usernames. Check their spelling and try again.";
+    "The giveaway draw did not happen: Twitch could not look up the excluded usernames or the fishing bot account. Check their spelling and try again.";
   return practice ? `${PRACTICE} ${message}` : message;
 }
 

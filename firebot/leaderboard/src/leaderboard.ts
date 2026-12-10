@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
+import { activeViewers, isRecordedActive, isRedemptionEvent, markActive } from "./activity";
 import {
   askIfStreamIsOver,
   chattersNow,
@@ -415,7 +416,32 @@ async function performMessage(runRequest: RunRequest, measurements: Measurements
   return caught ? await performCatch(runRequest, caught, measurements) : unchanged(measurements);
 }
 
-// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051
+// Saves that the viewer was active in the month, which writes only the first time.
+function noteActivity(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+  userId: string,
+  at: Date,
+  measurements: Measurements,
+): ScriptResult {
+  const noted = timed(measurements, () =>
+    updateStore(sqlite, dataDir, (db) => markActive(db, userId, at) && { records: countRecords(db) }),
+  );
+  if (!noted) return unchanged(measurements);
+  measurements.records = noted.records;
+  return nothing();
+}
+
+// @spec LB-114, LB-116
+async function performRedemption(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const viewer = chatterOf(runRequest);
+  if (!viewer || isFishingBot(runRequest, runRequest.trigger.metadata.username)) return unchanged(measurements);
+  const arrivedAt = new Date();
+  const sqlite = await openTimed(measurements);
+  return noteActivity(sqlite, runRequest.scriptDataDir, viewer.userId, arrivedAt, measurements);
+}
+
+// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051, LB-113, LB-116
 async function performChat(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const chatter = chatterOf(runRequest);
   if (!chatter) return unchanged(measurements);
@@ -425,16 +451,24 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
   const dataDir = runRequest.scriptDataDir;
   const sqlite = await openTimed(measurements);
   // Asked before Twitch is, so that most messages need no network call.
-  if (!timed(measurements, () => readStore(sqlite, dataDir, (db) => isDue(db, chatter.userId, arrivedAt.getTime())))) {
-    return unchanged(measurements);
+  const { due, active } = timed(measurements, () =>
+    readStore(sqlite, dataDir, (db) => ({
+      due: isDue(db, chatter.userId, arrivedAt.getTime()),
+      active: isRecordedActive(db, chatter.userId, arrivedAt),
+    })),
+  );
+  if (!due) {
+    return active ? unchanged(measurements) : noteActivity(sqlite, dataDir, chatter.userId, arrivedAt, measurements);
   }
   // The database is read afresh here, and nothing yields between that and the write.
   const counted = await inArrivalOrder(liveStream(runRequest.modules), (stream) =>
     timed(measurements, () =>
       updateStore(sqlite, dataDir, (db) => {
+        // Saved with whatever the message counts for, so that one write does both.
+        const noted = markActive(db, chatter.userId, arrivedAt);
         const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
         const result = startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
-        return result && { ...result, records: countRecords(db) };
+        return noted || result ? { award: result?.award, records: countRecords(db) } : undefined;
       }),
     ),
   );
@@ -579,6 +613,7 @@ async function performGiveaway(
         records,
         month,
         countSupport,
+        readStore(sqlite, scriptDataDir, (db) => activeViewers(db, records, month)),
         (userId, name) =>
           !!excludedIds?.includes(userId) ||
           isOwnAccount(runRequest, userId, name) ||
@@ -674,6 +709,7 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
       if (event === "chat-message") return await performMessage(runRequest, measurements);
       if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
+      if (isRedemptionEvent(event)) return await performRedemption(runRequest, measurements);
     } else {
       const giveaway = parseGiveaway(parameters.giveaway);
       const endStream = isOn(parameters.endStream);

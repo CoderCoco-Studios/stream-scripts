@@ -15,7 +15,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (111 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (116 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
@@ -25,6 +25,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/test/lurk.test.ts
 - firebot/leaderboard/test/fishing.test.ts
 - firebot/leaderboard/test/history.test.ts
+- firebot/leaderboard/test/activity.test.ts
 - vitest.config.mjs (imports the sql.js `.wasm` file as bytes, as the build does)
 
 ### Code
@@ -38,6 +39,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/src/support.ts
 - firebot/leaderboard/src/lurk.ts
 - firebot/leaderboard/src/fishing.ts
+- firebot/leaderboard/src/activity.ts
 - firebot/leaderboard/src/wasm.d.ts
 - firebot/leaderboard/leaderboard.firebotsetup
 
@@ -57,6 +59,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 9. Setup file — creates the events, commands, lurk timer and reward effect lists in one Firebot import
 10. Lurk — awards everyone in chat, at most once every 10 minutes
 11. Fishing — reads a LurkBaits catch from a chat message and values it
+12. Activity — notes who chatted or redeemed channel points each month, which a viewer must have done to win
 
 **Depends on:** release (ships `leaderboard.js` and `leaderboard.firebotsetup`).
 
@@ -80,8 +83,9 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Streaks | LB-099, LB-100 | 2 | 0 | 0 |
 | Lurk points | LB-091 to LB-098 | 8 | 0 | 0 |
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
+| Giveaway activity | LB-112 to LB-116 | 5 | 0 | 0 |
 
-**Summary:** 111 of 111 specs implemented.
+**Summary:** 116 of 116 specs implemented.
 
 ## Key Findings
 
@@ -102,9 +106,10 @@ The Firebot script that awards points for first, second and third redemptions, f
 14. **Lurk points grow the history fastest** — one record per viewer every 10 minutes. Measured outside Firebot, the last of 30 chat messages arriving at once takes about 0.5 s at 54,000 records and 1.2 s at 120,000; the cost is saving the file once per message, and grows with it.
 15. **The chatter list has no error signal** — Firebot returns an empty list when the request fails, so a failed award is silent apart from Firebot's own log.
 16. **Fishing depends on LurkBaits' default wording** — taken from one sample message; a changed or customised message earns nothing, silently. A rarity of two words would be split into the fish name.
+17. **Activity is only as complete as the events** — a chat or redemption while Firebot is closed is not seen, and Firebot passes on a custom reward redemption only for a reward it knows about.
 
 ## Work Required
 
 ### Must Fix
 1. Import the setup file in a live Firebot (LB-078 to LB-090, LB-101)
-2. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053, LB-055, LB-059, LB-063, LB-070, LB-073, LB-091, LB-099, LB-100, LB-102, LB-106)
+2. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053, LB-055, LB-059, LB-063, LB-070, LB-073, LB-091, LB-099, LB-100, LB-102, LB-106, LB-113, LB-114)

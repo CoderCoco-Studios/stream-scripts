@@ -42,7 +42,8 @@ One Firebot custom script, `leaderboard.js`, with nine parameters:
 It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
 with Place `0`, once on each Firebot event that awards points, on the Chat Message, Stream
 Started and Stream Ended events, on a 10-minute timer with Lurk points on, on a hotkey or command
-with End stream on, and on a hotkey or command with Giveaway set.
+with End stream on, and on a hotkey or command with Giveaway set. It also runs on the channel
+point redemption events, to know who is [eligible for a giveaway](#who-can-win).
 
 | Run | Records | Updates OBS | Posts in chat |
 |---|---|---|---|
@@ -51,6 +52,7 @@ with End stream on, and on a hotkey or command with Giveaway set.
 | From a support or watch streak event | Yes, for a real event | Yes | No |
 | Lurk points, from a timer | One award per viewer in chat | Only when points are awarded | No |
 | From the chat message event | Chat activity, or a fishing catch | Only when points are awarded | No |
+| From a channel point redemption event | That the viewer was active that month | No | No |
 | From the stream started event | That the stream went live | No | No |
 | From the stream ended event | Only once the streamer confirms | On confirmation | The top chatter, on confirmation |
 | End stream | The top chatter award | Yes | The top chatter |
@@ -212,6 +214,9 @@ ignoring case, surrounding spaces and a leading `@`. Exclusion applies as messag
 name added mid-stream keeps what it has already counted. Simulated and manual chat events record
 nothing.
 
+Chat points are only earned while the stream is live. A message sent at any time also marks its
+sender [active that month](#active-viewers).
+
 ## Stream sessions
 
 A stream session is the script's own notion of one stream. It is stored in the database as it
@@ -349,6 +354,16 @@ CREATE TABLE IF NOT EXISTS giveaways (
 );
 ```
 
+Who was [active in a month](#active-viewers) is in one more table:
+
+```sql
+CREATE TABLE IF NOT EXISTS viewer_activity (
+  month   TEXT NOT NULL,            -- 'YYYY-MM', local time
+  user_id TEXT NOT NULL,
+  PRIMARY KEY (month, user_id)
+);
+```
+
 `user_version` stays 1: the `points` table is unchanged, and a version of the script without
 these tables reads the database and keeps them.
 
@@ -463,8 +478,9 @@ Paid support is left out by default because, in some places, a prize draw where 
 the odds is an illegal lottery. There is no cap on what anyone spends; it just does not buy a
 better chance at a prize.
 
-A viewer is eligible with a giveaway score above zero, unless they are the streamer account, the
-bot account, the Fishing bot account or in Excluded usernames. Records hold display names, which
+A viewer is eligible with a giveaway score above zero and [activity](#active-viewers) in that
+month, unless they are the streamer account, the bot account, the Fishing bot account or in
+Excluded usernames. Records hold display names, which
 for some viewers differ from the username, so the script also asks Twitch
 (`runRequest.modules.twitchApi.users.getUsersByNames`) for the user IDs behind the excluded
 usernames and the Fishing bot account. Both parameters are read from the effect that runs the
@@ -475,7 +491,7 @@ When the lookup fails, takes more than 3 seconds or finds none of the usernames,
 and the bot says so:
 
 ```
-The giveaway draw did not happen: Twitch could not look up the excluded usernames. Check their spelling and try again.
+The giveaway draw did not happen: Twitch could not look up the excluded usernames or the fishing bot account. Check their spelling and try again.
 ```
 
 A practice run posts the same after its practice prefix. Announcing a saved result needs no
@@ -483,6 +499,28 @@ lookup. A lookup that finds some of the usernames is enough, so one misspelled n
 a draw. Entries that cannot be Twitch usernames, such as localized display names, are matched by
 name and not looked up. The 3 second limit keeps the run inside the 10 seconds Firebot waits for
 it; a run that overran would save a draw whose announcement Firebot discards.
+
+### Active viewers
+
+A viewer is active in a month when they sent a chat message or redeemed channel points in it.
+Only active viewers can win, in the top places and in the random draw. This keeps viewer-list
+bots, which sit in chat and collect lurk points, from winning. Activity changes nothing else:
+everyone earns the same points and appears on the leaderboard as before.
+
+Any chat message counts: while the stream is live or not, a command, or a message too soon after
+the last to earn chat points. Any channel point redemption counts, whether it redeems one of the
+streamer's rewards or one of Twitch's own (highlighting a message, sending one in sub-only mode,
+unlocking or modifying an emote), and whether it is later fulfilled or refunded.
+
+The script runs on the Chat Message event and on each of Firebot's six redemption events
+(`channel-reward-redemption` and the five `channel-reward-redemption-*` events for Twitch's own
+rewards). The first of these in a month saves a row in `viewer_activity`; later ones write
+nothing. The streamer account, the bot account, the Fishing bot account and excluded usernames
+get no row, since they cannot win. Simulated and manual events record nothing.
+
+Records that already show a viewer chatting or redeeming count too: a `placement` or
+`first-chat` record in the month, or a stream session message last counted in it. A month played
+before activity was recorded can still be drawn, from those viewers.
 
 ### Winners
 
@@ -500,8 +538,12 @@ A practice run posts:
 🧪 Practice only, nothing saved. November 2026 giveaway: 1st alice (2400 pts) | 2nd bob (1100 pts) | 3rd carol (900 pts) | Random draw: 1 of 4 other viewers
 ```
 
-With no one eligible, the message is `No one is eligible for the November 2026 giveaway` (after
-the practice prefix on a practice run) and nothing is saved.
+With no one eligible, nothing is saved and the message (after the practice prefix on a practice
+run) is:
+
+```
+No one is eligible for the November 2026 giveaway: winners need points and a chat message or channel point redemption that month
+```
 
 ### Saved results
 
@@ -524,7 +566,8 @@ and `firebot:chat` sent by the bot account. Field names are taken from the Fireb
 
 Each run writes one line to Firebot's log giving what ran it, whether it succeeded, how long it
 took in total and in the database, and how many records there are, so a slowdown can be seen and
-placed. A chat message that changes nothing writes no line, so chat does not flood the log. The
+placed. A chat message or redemption event that changes nothing writes no line, so chat does not
+flood the log. The
 line carries no viewer names or IDs.
 
 ## Firebot setup file
@@ -536,7 +579,7 @@ as written, and tested against the script's parameter definitions.
 
 | Component | Contents |
 |---|---|
-| Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid, Watch Streak |
+| Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid, Watch Streak, and the six channel point redemption events |
 | Lurk points timer | Every 10 minutes while live, with Lurk points on; needs no chat activity |
 | `!leaderboard` command | All-time leaderboard in chat, and updates OBS |
 | `!monthly` command | This month's leaderboard in chat only |
@@ -615,6 +658,9 @@ release carries every script under `firebot/`, and the setup file.
 | Support points on the month leaderboard | Shown | Leaderboard follows the giveaway's rule | The leaderboard thanks everyone for everything; only prizes are restricted. The two can order viewers differently |
 | What counts for prizes by default | A list of play types | Every type but the four support types | A new type cannot affect prize odds by accident |
 | Ties for the top three | Leaderboard order | Random choice; extra prizes | The winners match what viewers see on screen |
+| Who counts as a real viewer | A chat message or a channel point redemption that month | Any points; a minimum number of messages; a list of known bots | Viewer-list bots do neither, and a person needs to do it only once |
+| Redemptions that count | All, through Firebot's redemption events | Only the rewards the script is on | A viewer who redeems anything is there, and the events need no setup per reward |
+| Activity storage | One row per viewer per month | Reading it from point records alone | Chat offline, commands and most redemptions earn no points, and one row costs one write a month |
 | Random draw odds | Equal for everyone outside the top three | Weighted by points | Everyone who took part has the same chance |
 | Redraw | The word `redraw` after the streamer's command | A Redraw parameter; deleting the row by hand | A parameter left on would re-roll on every run |
 | Practice run | Manual triggers, naming no random winner | A Practice parameter; manual triggers do nothing | Firebot's test button is where a streamer tries things, and nothing needs switching back |

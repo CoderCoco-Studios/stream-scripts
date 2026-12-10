@@ -4,7 +4,8 @@ Awards points to viewers who redeem channel point rewards for being first, secon
 stream, who are first to chat or chat the most, who stay in chat while you are live, who keep a
 watch or sub streak going, who catch fish in LurkBaits, or who support the channel with subs, gifted subs, bits and raids, and
 shows a top 5, all-time or for this month, in an OBS text source and in
-chat. At the end of a month it can draw giveaway winners: the top 3 and one random viewer.
+chat. At the end of a month it can draw giveaway winners: the top 3 and one random viewer, from
+those who chatted or redeemed channel points that month.
 Requires Firebot v5; the on-screen leaderboard also needs its OBS integration connected.
 
 | Earned by | Points | Awarded to |
@@ -69,7 +70,7 @@ The output is `dist/leaderboard.js`.
 
 | Imported | What it does |
 |---|---|
-| 12 events | Chat points, fishing points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids |
+| 18 events | Chat points, fishing points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids, and six channel point redemption events that note who can [win the giveaway](#who-can-win) |
 | 1 timer | Lurk points, every 10 minutes while you are live |
 | `!leaderboard` | All-time top 5 in chat; refreshes OBS |
 | `!monthly` | This month's top 5 in chat; leaves OBS alone |
@@ -201,10 +202,40 @@ for a timer that fires a little early, the script accepts a run 30 seconds soone
 runs, awards are never less than 9 minutes 30 seconds apart. The first award comes 10 minutes
 after the timer starts.
 
+### Who can win the giveaway
+
+17. In **Events**, create one event for each Twitch event below, each with a **Run Custom Script**
+    effect for `leaderboard.js` and **Place** `0`. They award nothing; they note that the viewer
+    redeemed channel points, which makes them [eligible to win](#who-can-win). Your Chat Message
+    event from step 9 notes who chatted.
+
+    | Firebot event (Twitch) | Event ID |
+    |---|---|
+    | Channel Reward Redemption | `channel-reward-redemption` |
+    | Channel Reward Redemption: Send a Message in Sub-Only Mode | `channel-reward-redemption-single-message-bypass-sub-mode` |
+    | Channel Reward Redemption: Highlight My Message | `channel-reward-redemption-send-highlighted-message` |
+    | Channel Reward Redemption: Unlock a Random Sub Emote | `channel-reward-redemption-random-sub-emote-unlock` |
+    | Channel Reward Redemption: Choose an Emote to Unlock | `channel-reward-redemption-chosen-sub-emote-unlock` |
+    | Channel Reward Redemption: Modify a Single Emote | `channel-reward-redemption-chosen-modified-sub-emote-unlock` |
+
 ## Running the giveaway
 
 The bot announces four winners: the top 3 by points that month, and one drawn at random from
-everyone else who has points that month, each with the same chance.
+everyone else who is eligible, each with the same chance.
+
+### Who can win
+
+To win, in the top 3 or the random draw, a viewer needs points that month and, in the same month,
+at least one of:
+
+- a chat message, including a command such as a fishing cast, live or not;
+- a channel point redemption, of one of your rewards or one of Twitch's.
+
+This stops bots that only sit in your viewer list, collecting lurk points, from winning. They
+still earn those points and show on the leaderboard.
+
+Chat and redemptions are noted from the time the script's events are set up. For earlier days, the
+script goes by what it saved then: placement redemptions, and chat that counted during a stream.
 
 - **Practise first.** Use Firebot's test button on the command or effect. The bot posts a message
   starting `Practice only, nothing saved` (it does appear in your chat) with the current top 3 and
@@ -212,7 +243,7 @@ everyone else who has points that month, each with the same chance.
 - **Draw.** Type `!giveaway` or press the hotkey. The result is saved. With **Excluded
   usernames** or a **Fishing bot account** filled in, the script first looks those accounts up on
   Twitch. If that fails, takes more than 3 seconds or finds none of them, the bot says the draw
-  did not happen; check the spelling and try again.
+  did not happen; check the spelling of both and try again.
 - **Show it again.** Run it again: the same winners are announced, with the date they were drawn.
 - **Draw again.** Type `!giveaway redraw`, for example when a winner turns out to be ineligible
   (add them to **Excluded usernames** first). The random winner is picked afresh. A hotkey cannot
@@ -284,6 +315,9 @@ Awards are in the `points` table:
 | `type` | Kind of event: `placement`, `first-chat`, `top-chatter`, `lurk`, `fishing`, `watch-streak`, `sub`, `sub-streak`, `gift`, `bits` or `raid` |
 | `data` | Details of the event, as JSON; its `type` matches the `type` column |
 
+Table `viewer_activity` holds, for each month, the user ID of everyone who chatted or redeemed
+channel points.
+
 Table `giveaways` holds every draw: the month, when it was drawn, whether support points counted
 and the winners. The newest row for a month is its result.
 
@@ -308,7 +342,7 @@ Firebot's data folder (`%APPDATA%\Firebot\v5\logs\` on Windows). Search it for `
 Leaderboard: trigger=event success=true total=42ms database=39ms records=120
 ```
 
-Chat messages that change nothing are not logged.
+Chat messages and redemption events that change nothing are not logged.
 
 `total` is the whole run, `database` the part spent opening, reading and writing the database,
 and `records` the number of awards stored (`unknown` if the run failed before reading them). The

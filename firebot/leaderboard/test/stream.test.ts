@@ -49,6 +49,8 @@ const topAwards = () => awards().filter((award) => award.data.type === "top-chat
 const sessions = () => select("SELECT id, ended_at, outcome FROM stream_sessions ORDER BY rowid");
 const openSessions = () => sessions().filter(([, ended]) => ended === null);
 const chatters = () => select("SELECT user, position, messages FROM stream_chatters ORDER BY rowid");
+// The sender is still noted as active that month, so the database may exist.
+const expectNothingCounted = () => expect([sessions(), chatters(), awards()]).toEqual([[], [], []]);
 
 type Parameters = Partial<RunRequest["parameters"]>;
 
@@ -226,7 +228,7 @@ describe("stream sessions", () => {
   it("LB-031: does not start a session while offline", async () => {
     liveSince = null;
     expect(await chat("amy")).toEqual({ success: true, effects: [] });
-    expect(fs.existsSync(dataDir)).toBe(false);
+    expectNothingCounted();
   });
 
   // @spec LB-031
@@ -261,7 +263,7 @@ describe("stream sessions", () => {
   ])("LB-031: records nothing when the status check %s", async (_, check) => {
     getStream.mockImplementation(check);
     expect(await chat("amy")).toEqual({ success: true, effects: [] });
-    expect(fs.existsSync(dataDir)).toBe(false);
+    expectNothingCounted();
   });
 
   // @spec LB-031
@@ -272,7 +274,7 @@ describe("stream sessions", () => {
     });
     run.modules = {};
     expect(await leaderboard.run(run)).toEqual({ success: true, effects: [] });
-    expect(fs.existsSync(dataDir)).toBe(false);
+    expectNothingCounted();
   });
 
   // @spec LB-031
@@ -288,7 +290,7 @@ describe("stream sessions", () => {
     expect(result).toEqual({ success: true, effects: [] });
     late({ startDate: new Date(START) });
     await vi.advanceTimersByTimeAsync(0);
-    expect(fs.existsSync(dataDir)).toBe(false);
+    expectNothingCounted();
     await chat("bob"); // asks again
     expect(getStream).toHaveBeenCalledTimes(2);
     expect(chatters()).toEqual([["bob", 1, 1]]);

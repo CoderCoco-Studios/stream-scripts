@@ -57,6 +57,11 @@ const SESSION_SCHEMA = `
     last_counted_at TEXT NOT NULL,
     PRIMARY KEY (session_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS viewer_activity (
+    month   TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    PRIMARY KEY (month, user_id)
+  );
 `;
 
 // Loaded once and kept between runs, as chat runs the script often.

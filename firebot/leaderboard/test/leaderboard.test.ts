@@ -967,7 +967,7 @@ describe("leaderboard", () => {
     });
 
     // @spec LB-025
-    it.each(["follow", "gift-sub-upgraded", "prime-sub-upgraded", "raid-sent-off", "channel-reward-redemption"])(
+    it.each(["follow", "gift-sub-upgraded", "prime-sub-upgraded", "raid-sent-off"])(
       "LB-025: records nothing for the %s event",
       async (id) => {
         await expectNothingRecorded(await fire(id, { bits: 500, viewerCount: 5, subCount: 5 }, { place: 1 }));

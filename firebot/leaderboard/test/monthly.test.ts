@@ -65,6 +65,7 @@ function seed(list: Seed[]) {
     CREATE TABLE points (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL,
       points INTEGER NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL);
     PRAGMA user_version = 1;
+    CREATE TABLE viewer_activity (month TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (month, user_id));
   `);
   for (const { user, points, type = "first-chat", at = DEC, userId = `id-${user}` } of list) {
     seeded += 1;
@@ -78,6 +79,10 @@ function seed(list: Seed[]) {
       type,
       JSON.stringify(data),
     ]);
+    // Everyone seeded is active, so these tests are about points and exclusions.
+    const when = new Date(at);
+    const month = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}`;
+    db.run("INSERT OR IGNORE INTO viewer_activity VALUES (?, ?)", [month, userId]);
   }
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(databaseFile(), db.export());
@@ -353,7 +358,7 @@ describe("giveaway", () => {
   });
 
   const NOT_DRAWN =
-    "The giveaway draw did not happen: Twitch could not look up the excluded usernames. Check their spelling and try again.";
+    "The giveaway draw did not happen: Twitch could not look up the excluded usernames or the fishing bot account. Check their spelling and try again.";
 
   // @spec LB-064
   it.each([
@@ -471,13 +476,13 @@ describe("giveaway", () => {
   it("LB-071: saves nothing when nobody is eligible", async () => {
     seed([{ user: "amy", points: 500, type: "sub" }]);
     const bytes = fs.readFileSync(databaseFile());
-    expect(message(await draw())).toBe("No one is eligible for the December 2026 giveaway");
+    expect(message(await draw())).toBe("No one is eligible for the December 2026 giveaway: winners need points and a chat message or channel point redemption that month");
     expect(fs.readFileSync(databaseFile()).equals(bytes)).toBe(true);
   });
 
   // @spec LB-071
   it("LB-071: creates no database when there is no history", async () => {
-    expect(message(await draw())).toBe("No one is eligible for the December 2026 giveaway");
+    expect(message(await draw())).toBe("No one is eligible for the December 2026 giveaway: winners need points and a chat message or channel point redemption that month");
     expect(fs.existsSync(databaseFile())).toBe(false);
   });
 
@@ -511,7 +516,7 @@ describe("giveaway", () => {
       "🧪 Practice only, nothing saved. December 2026 giveaway: 1st amy (700 pts)",
     );
     expect(message(await run({ giveaway: "previous" }, "manual"))).toBe(
-      "🧪 Practice only, nothing saved. No one is eligible for the November 2026 giveaway",
+      "🧪 Practice only, nothing saved. No one is eligible for the November 2026 giveaway: winners need points and a chat message or channel point redemption that month",
     );
   });
 

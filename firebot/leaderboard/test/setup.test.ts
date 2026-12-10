@@ -29,6 +29,12 @@ const EVENTS = [
   "bits-powerup-gigantified-emote",
   "raid",
   "watch-streak",
+  "channel-reward-redemption",
+  "channel-reward-redemption-single-message-bypass-sub-mode",
+  "channel-reward-redemption-send-highlighted-message",
+  "channel-reward-redemption-random-sub-emote-unlock",
+  "channel-reward-redemption-chosen-sub-emote-unlock",
+  "channel-reward-redemption-chosen-modified-sub-emote-unlock",
 ];
 
 // What importing again matches on. Changing one leaves the old component beside the new one.
@@ -45,6 +51,12 @@ const IDS = {
   "bits-powerup-gigantified-emote": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e10",
   raid: "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e11",
   "watch-streak": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e12",
+  "channel-reward-redemption": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e13",
+  "channel-reward-redemption-single-message-bypass-sub-mode": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e14",
+  "channel-reward-redemption-send-highlighted-message": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e15",
+  "channel-reward-redemption-random-sub-emote-unlock": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e16",
+  "channel-reward-redemption-chosen-sub-emote-unlock": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e17",
+  "channel-reward-redemption-chosen-modified-sub-emote-unlock": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e18",
   lurk: "a7c1e5f9-2b4d-4c6e-8a0b-7d9f1c3e5a01",
   "!leaderboard": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f01",
   "!monthly": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f02",
@@ -202,7 +214,7 @@ describe("Firebot setup file", () => {
       .filter((c: any) => c.effects.list[0].parameters.sourceName === "My Board")
       .map((c: any) => c.id);
     const expected = [
-      ...events.filter((e: any) => e.eventId !== "stream-online"),
+      ...events.filter((e: any) => e.eventId !== "stream-online" && !e.eventId.startsWith("channel-reward-redemption")),
       command("!leaderboard"),
       command("!endstream"),
       ...presetEffectLists,

@@ -37,6 +37,11 @@ export function monthKey({ year, index }: Month): string {
   return `${year}-${String(index + 1).padStart(2, "0")}`;
 }
 
+// The month's first moment and the next month's, as records store times.
+export function monthSpan({ year, index }: Month): [string, string] {
+  return [new Date(year, index, 1).toISOString(), new Date(year, index + 1, 1).toISOString()];
+}
+
 export function inMonth(records: PointRecord[], month: Month): PointRecord[] {
   const key = monthKey(month);
   return records.filter(({ at }) => monthKey(monthOf(new Date(at))) === key);

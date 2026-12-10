@@ -169,14 +169,18 @@ export function insertRecord(db: Database, { id, userId, user, at, points, data 
   ]);
 }
 
-// @spec LB-006
+// What is written was checked before it was changed, so the next run need not check it again.
+// @spec LB-006, LB-111
 function writeDatabase(dataDir: string, db: Database): void {
   fs.mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, DATABASE_NAME);
   // Renaming over the original means a write that fails midway cannot truncate the history.
   const temporary = `${file}.tmp`;
-  fs.writeFileSync(temporary, db.export());
+  const { buffer, byteOffset, byteLength } = db.export();
+  const content = Buffer.from(buffer, byteOffset, byteLength);
+  fs.writeFileSync(temporary, content);
   fs.renameSync(temporary, file);
+  shared().checked = { file, content };
 }
 
 // The database is written before the JSON file is renamed, so a failure never loses history.
@@ -207,9 +211,7 @@ export function loadRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[]
 // The records are saved together or not at all.
 // @spec LB-006, LB-100
 export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: PointRecord[]): void {
-  // Imports a JSON history and refuses a bad database before anything is changed.
-  loadRecords(sqlite, dataDir);
-  const content = readIfPresent(path.join(dataDir, DATABASE_NAME));
+  const content = checkedContent(sqlite, dataDir);
   withDatabase(sqlite, content, (db) => {
     if (!content) db.exec(SCHEMA);
     for (const record of records) insertRecord(db, record);
@@ -217,9 +219,22 @@ export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: Poi
   });
 }
 
+export function countRecords(db: Database): number {
+  return db.exec("SELECT count(*) FROM points")[0].values[0][0] as number;
+}
+
+export function hasRedemption(db: Database, redemptionId: string): boolean {
+  const found = db.exec(
+    "SELECT 1 FROM points WHERE type = 'placement' AND json_extract(data, '$.redemptionId') = ? LIMIT 1",
+    [redemptionId],
+  );
+  return found.length > 0;
+}
+
 // The database file's bytes, once it is known to be good. Every record is checked only when the
-// bytes differ from the last ones that passed, so a chat message that changes nothing stays cheap.
-// @spec LB-007
+// bytes differ from the last ones that passed or that the script wrote, as checking a long
+// history takes too much of the time Firebot gives a run.
+// @spec LB-007, LB-111
 function checkedContent(sqlite: SqlJsStatic, dataDir: string): Buffer | undefined {
   const file = path.join(dataDir, DATABASE_NAME);
   const content = readIfPresent(file);
@@ -229,7 +244,8 @@ function checkedContent(sqlite: SqlJsStatic, dataDir: string): Buffer | undefine
   // Imports a JSON history and refuses a bad database before anything is changed.
   loadRecords(sqlite, dataDir);
   const loaded = readIfPresent(file);
-  if (loaded) shared().checked = { file, content: loaded };
+  // A copy, because sql.js may change the bytes a database is opened with.
+  if (loaded) shared().checked = { file, content: Buffer.from(loaded) };
   return loaded;
 }
 

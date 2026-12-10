@@ -299,13 +299,16 @@ describe("giveaway", () => {
   });
 
   // @spec LB-061
-  it("LB-061: counts lurk points and watch streaks as play, and sub streaks as support", async () => {
+  it("LB-061: counts lurk points, watch streaks and fishing as play, and sub streaks as support", async () => {
     seed([
       { user: "lurker", points: 50, type: "lurk" },
       { user: "watcher", points: 300, type: "watch-streak" },
       { user: "streaker", points: 1000, type: "sub-streak" },
+      { user: "angler", points: 110, type: "fishing" },
     ]);
-    expect(message(await draw())).toBe("🎉 December 2026 giveaway winners! 1st watcher (300 pts) | 2nd lurker (50 pts)");
+    expect(message(await draw())).toBe(
+      "🎉 December 2026 giveaway winners! 1st watcher (300 pts) | 2nd angler (110 pts) | 3rd lurker (50 pts)",
+    );
   });
 
   // @spec LB-062

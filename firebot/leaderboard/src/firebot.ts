@@ -1,5 +1,6 @@
-// What the script asks of the running Firebot: whether the stream is live, who is in chat, and
-// whether the streamer says it is over. Also what it keeps in memory between runs.
+// What the script asks of the running Firebot: whether the stream is live, who is in chat, who a
+// name belongs to, and whether the streamer says the stream is over. Also what it keeps in memory
+// between runs.
 import type { SqlJsStatic } from "sql.js";
 
 export interface FirebotModules {
@@ -7,7 +8,7 @@ export interface FirebotModules {
   logger?: { info?: (message: string) => void };
   twitchApi?: {
     streams?: { getStreamersCurrentStream?: () => Promise<{ startDate?: Date } | null> };
-    users?: { getUsersByNames?: (usernames: string[]) => Promise<{ id: string }[]> };
+    users?: { getUsersByNames?: (usernames: string[]) => Promise<TwitchUser[]> };
     chat?: { getAllChatters?: () => Promise<ListedChatter[]> };
   };
   frontendCommunicator?: {
@@ -15,6 +16,20 @@ export interface FirebotModules {
     send?: (name: string, data: unknown) => void;
   };
   effectRunner?: { processEffects?: (context: unknown) => unknown };
+  viewerDatabase?: { getAllUsernamesWithIds?: () => Promise<KnownViewer[]> };
+}
+
+export interface TwitchUser {
+  id: string;
+  name: string; // the username
+  displayName: string;
+}
+
+// A viewer in Firebot's viewer database.
+export interface KnownViewer {
+  id: string;
+  username: string;
+  displayName: string;
 }
 
 // A viewer as Twitch lists them in chat.
@@ -143,6 +158,41 @@ export async function userIdsOf(
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Undefined when the lookup fails or does not answer in time.
+async function within<T>(milliseconds: number, lookup: () => Promise<T>): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(resolve, milliseconds, undefined);
+  });
+  try {
+    return await Promise.race([lookup(), timeout]);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The viewer a display name belongs to. Twitch looks up usernames only, so a display name in
+// another script is found in Firebot's viewer database, which also stands in when Twitch does not
+// answer.
+// @spec LB-106
+export async function viewerNamed(
+  modules: FirebotModules | undefined,
+  displayName: string,
+): Promise<KnownViewer | undefined> {
+  const name = displayName.toLowerCase();
+  if (/^[a-z0-9_]+$/.test(name)) {
+    const user = (await within(LOOKUP_LIMIT_MS, () => modules!.twitchApi!.users!.getUsersByNames!([name])))?.[0];
+    if (user) return { id: user.id, username: user.name, displayName: user.displayName };
+  }
+  const known = await within(LOOKUP_LIMIT_MS, () => modules!.viewerDatabase!.getAllUsernamesWithIds!());
+  return (
+    known?.find((viewer) => viewer.username?.toLowerCase() === name) ??
+    known?.find((viewer) => viewer.displayName?.toLowerCase() === name)
+  );
 }
 
 // Runs `work` once `pending` has settled and all work queued before it is done, so that a message

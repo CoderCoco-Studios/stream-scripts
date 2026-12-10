@@ -24,7 +24,7 @@ export interface SavedGiveaway {
 const TOP_PLACES = ["1st", "2nd", "3rd"];
 const PRACTICE = "🧪 Practice only, nothing saved.";
 // Points earned by playing. A type not listed here cannot affect anyone's chance of a prize.
-const PLAY_TYPES = new Set(["placement", "first-chat", "top-chatter", "lurk", "watch-streak"]);
+const PLAY_TYPES = new Set(["placement", "first-chat", "top-chatter", "lurk", "watch-streak", "fishing"]);
 
 // Added beside `points` without a new user_version, like the session tables.
 const SCHEMA = `

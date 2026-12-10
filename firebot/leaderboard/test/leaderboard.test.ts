@@ -706,6 +706,7 @@ describe("leaderboard", () => {
       expect(Object.keys(parameters).sort()).toEqual([
         "endStream",
         "excludedUsers",
+        "fishingBot",
         "giveaway",
         "giveawaySupport",
         "lurk",

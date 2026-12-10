@@ -95,7 +95,7 @@
 
 - [x] **LB-059**: When the script runs with Giveaway `current` or `previous` and End stream off from a hotkey, or from a command sent by the streamer account, and no result is saved for that month, the leaderboard script shall draw the winners, save the result and post it in chat from the bot account, recording no points and returning no OBS effect.
 - [x] **LB-060**: The giveaway shall cover the current calendar month for Giveaway `current` and the one before it for `previous`, both in the machine's local time.
-- [x] **LB-061**: While Support points count for giveaway is off or missing, the giveaway shall score each viewer from only their records of that month with type `placement`, `first-chat`, `top-chatter`, `lurk` or `watch-streak`.
+- [x] **LB-061**: While Support points count for giveaway is off or missing, the giveaway shall score each viewer from only their records of that month with type `placement`, `first-chat`, `top-chatter`, `lurk`, `watch-streak` or `fishing`.
 - [x] **LB-062**: While Support points count for giveaway is on, the giveaway shall score each viewer from all their records of that month.
 - [x] **LB-063**: The giveaway shall pick no viewer whose giveaway score is zero or less, nor the streamer account, the bot account, a viewer with a username or display name in Excluded usernames on any of their records, or a viewer whose Twitch user ID Twitch gives for an excluded username.
 - [x] **LB-064**: If a draw or practice run needs the user IDs of excluded usernames and Twitch cannot be asked, fails or returns none of them, then the leaderboard script shall save nothing and post `The giveaway draw did not happen: Twitch could not look up the excluded usernames. Check their spelling and try again.` from the bot account, after the practice prefix of LB-073 on a practice run.
@@ -145,3 +145,15 @@
 - [x] **LB-096**: If the script runs with Lurk points on from a trigger that is not a timer, a scheduled effect list or a Twitch event, then the leaderboard script shall change nothing and return no effects.
 - [x] **LB-097**: If the script runs from anything other than a Twitch event with Lurk points on together with End stream on or Giveaway set, then the leaderboard script shall report an error, change nothing and return no effects.
 - [x] **LB-098**: When lurk points are awarded, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
+
+## Fishing points
+
+- [x] **LB-102**: When the Twitch chat message event runs the script with a message from the fishing bot account that starts `@<name> you caught a <rarity> <fish> weighing <weight>kg worth <gold> gold`, with `a` or `an`, a one-word rarity and a fish name of one or more words, the leaderboard script shall award the named viewer 10 points per gold of the catch up to 1000, with `data` of type `fishing` holding the rarity, fish name, weight and gold, whether or not the stream is live.
+- [x] **LB-103**: The leaderboard script shall read thousands separators in the weight and gold of a catch.
+- [x] **LB-104**: The leaderboard script shall take a chat message as the fishing bot's only when the sender's username matches the Fishing bot account parameter, ignoring case, surrounding spaces and a leading `@`; a missing parameter shall mean `codercocobot`, and an empty one no account.
+- [x] **LB-105**: The fishing bot account shall earn no chat points and no lurk points, and shall not win the giveaway, whether or not it is in Excluded usernames.
+- [x] **LB-106**: When the named viewer's name can be a Twitch username, the leaderboard script shall find their user ID and display name from Twitch; otherwise, or when Twitch does not find them within 3 seconds, from the Firebot viewer database within a further 3 seconds.
+- [x] **LB-107**: If the named viewer cannot be found, then the leaderboard script shall record nothing and write a line to Firebot's log, with no viewer names, saying a catch was not recorded.
+- [x] **LB-108**: If the named viewer is the streamer account, the bot account, the fishing bot account or an excluded username, or the catch is worth no gold, or the event is simulated or fired manually, then the leaderboard script shall record nothing.
+- [x] **LB-109**: When a catch earns points, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
+- [x] **LB-110**: Every effect in the setup file shall set the Fishing bot account to `codercocobot`.

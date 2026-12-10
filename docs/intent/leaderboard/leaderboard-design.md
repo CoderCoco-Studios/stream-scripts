@@ -9,8 +9,8 @@ prefix: LB
 
 Viewers earn points by redeeming channel point rewards for being first, second or third to a
 stream, by being among the first to chat or chatting the most during a stream, by staying in chat
-while the stream is live, by coming back stream after stream, and by supporting the channel with
-subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
+while the stream is live, by coming back stream after stream, by catching fish in the LurkBaits
+chat game, and by supporting the channel with subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
 screen and in chat, all-time or for the current month, and a history detailed enough to show other
 things later or to move into a database.
 
@@ -25,7 +25,7 @@ The history is the source of truth. Totals and rankings are calculated from it e
 
 ## The script
 
-One Firebot custom script, `leaderboard.js`, with eight parameters:
+One Firebot custom script, `leaderboard.js`, with nine parameters:
 
 | Parameter | Meaning |
 |---|---|
@@ -37,6 +37,7 @@ One Firebot custom script, `leaderboard.js`, with eight parameters:
 | Giveaway | `off` (default), `current` or `previous`: on a hotkey or command, draws that month's winners |
 | Support points count for giveaway | Off by default. On, subs, sub streaks, gifts, bits and raids count towards prizes |
 | Lurk points | On a timer, awards points to everyone in chat while the stream is live |
+| Fishing bot account | The account whose catch announcements earn points. `codercocobot` unless changed; empty turns fishing points off |
 
 It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
 with Place `0`, once on each Firebot event that awards points, on the Chat Message, Stream
@@ -49,7 +50,7 @@ with End stream on, and on a hotkey or command with Giveaway set.
 | Place 0 | No | Yes | Yes |
 | From a support or watch streak event | Yes, for a real event | Yes | No |
 | Lurk points, from a timer | One award per viewer in chat | Only when points are awarded | No |
-| From the chat message event | Chat activity | Only when points are awarded | No |
+| From the chat message event | Chat activity, or a fishing catch | Only when points are awarded | No |
 | From the stream started event | That the stream went live | No | No |
 | From the stream ended event | Only once the streamer confirms | On confirmation | The top chatter, on confirmation |
 | End stream | The top chatter award | Yes | The top chatter |
@@ -129,8 +130,8 @@ they type. A Firebot timer runs the script with Lurk points on; the script asks 
 chat (`runRequest.modules.twitchApi.chat.getAllChatters()`) and gives each of them one record with
 `data` of type `lurk`. The award goes to whoever is there at that moment.
 
-The streamer account, the bot account and the Excluded usernames of the timer's effect earn
-nothing, matched as for [chat points](#chat-points).
+The streamer account, the bot account, the Fishing bot account and the Excluded usernames of the
+timer's effect earn nothing, matched as for [chat points](#chat-points).
 
 Only a timer or a scheduled effect list awards lurk points. A command, hotkey, reward or test
 button with Lurk points on changes nothing, so no viewer can trigger an award. Lurk points on the
@@ -147,6 +148,48 @@ list must arrive within 5 seconds; they are asked for together, which keeps the 
 Firebot's 10 seconds. Firebot returns an empty chatter list when its request fails. A run that
 finds nobody to award writes nothing, so the next run can try again.
 
+## Fishing points
+
+[LurkBaits](https://lurkbaits.com) is a fishing game viewers play from chat. A bot account
+announces each catch:
+
+```
+@SampleViewer you caught a common Salmon weighing 10.8kg worth 11 gold! You now have 68 gold
+```
+
+On the Chat Message event, a message from the Fishing bot account in this form gives the named
+viewer 10 points per gold the catch is worth, at most 1000 per catch, with `data`:
+
+```json
+{ "type": "fishing", "rarity": "common", "fish": "Salmon", "weight": 10.8, "gold": 11 }
+```
+
+`weight` is in kilograms. The gold total that follows is not used.
+
+The wording read is LurkBaits' default, so its custom chat results message has to stay off. The
+article is `a` or `an`, the rarity is one word, the fish name may be several, and numbers may have
+thousands separators. The announcement has to start the message. Any other message from the bot
+records nothing.
+
+Only the sender's username is compared with the Fishing bot account, ignoring case, so a viewer
+typing the same text earns nothing. The bot account may be any account, including Firebot's bot
+or one in Excluded usernames. It earns no chat or lurk points and cannot win a giveaway. A
+parameter that is missing means `codercocobot`; an empty one means no account is read.
+
+Catches count whether or not the stream is live: the game decides when viewers can fish. The
+streamer account, Firebot's bot account and the Excluded usernames of the Chat Message effect earn
+nothing from a catch. As elsewhere, only a real event records anything.
+
+### Finding the viewer
+
+The announcement names the viewer by display name, and records are kept by Twitch user ID. A name
+that can be a username is looked up on Twitch
+(`runRequest.modules.twitchApi.users.getUsersByNames`). A display name in another script, such as
+Japanese, differs from the username, so it is looked up in Firebot's viewer database
+(`runRequest.modules.viewerDatabase.getAllUsernamesWithIds`), which also serves when Twitch does
+not answer. Each lookup has 3 seconds, which keeps the run inside Firebot's 10. When neither finds
+the viewer, nothing is recorded and Firebot's log says a catch was missed.
+
 ## Chat points
 
 | Earned by | Points | `data` |
@@ -160,8 +203,8 @@ At most one message per viewer per minute counts: a message counts when it arriv
 seconds after that viewer's last counted one. Between viewers with equal counts, the one who
 reached the count first wins. One viewer wins, however few messages were counted.
 
-The streamer account, the bot account (both from `runRequest.firebot.accounts`) and the Excluded
-usernames earn nothing from chat. Excluded names are matched against username and display name,
+The streamer account, the bot account (both from `runRequest.firebot.accounts`), the Fishing bot
+account and the Excluded usernames earn nothing from chat. Excluded names are matched against username and display name,
 ignoring case, surrounding spaces and a leading `@`. Exclusion applies as messages arrive, so a
 name added mid-stream keeps what it has already counted. Simulated and manual chat events record
 nothing.
@@ -400,7 +443,7 @@ Giveaway and End stream on the same run is an error, as is a Giveaway value othe
 
 A viewer's giveaway score is the sum of their points from that month that count. With Support
 points count for giveaway off, only points earned by playing count: types `placement`,
-`first-chat`, `top-chatter`, `lurk` and `watch-streak`. Any other type, `sub`, `sub-streak`,
+`first-chat`, `top-chatter`, `lurk`, `watch-streak` and `fishing`. Any other type, `sub`, `sub-streak`,
 `gift`, `bits`, `raid` or one added later, stays out until it is listed as play. With the parameter on, every record counts.
 
 Paid support is left out by default because, in some places, a prize draw where paying improves
@@ -408,7 +451,7 @@ the odds is an illegal lottery. There is no cap on what anyone spends; it just d
 better chance at a prize.
 
 A viewer is eligible with a giveaway score above zero, unless they are the streamer account, the
-bot account or in Excluded usernames. Records hold display names, which for some viewers differ
+bot account, the Fishing bot account or in Excluded usernames. Records hold display names, which for some viewers differ
 from the username, so the script also asks Twitch
 (`runRequest.modules.twitchApi.users.getUsersByNames`) for the user IDs behind the excluded
 usernames. The parameter is read from the effect that runs the giveaway.
@@ -571,6 +614,10 @@ release carries every script under `firebot/`, and the setup file.
 | Lurk records | One per viewer per award | One per viewer per stream, updated | Every award is a record, so month views and corrections need nothing special |
 | After the streamer ends a stream that is still live | Lurk points continue | Stop with the session | Lurk points follow the broadcast, not chat activity |
 | A resub streak of 1 | Earns 100 | Bonus only from 2 | It is a shared streak, and the rate is per month |
+| Reading catches | The bot's chat message | A LurkBaits integration | The announcement is already in chat and needs no account or key |
+| Which gold counts | The catch's worth | The viewer's total | Points are for what was just caught |
+| Viewer lookup | Twitch, then Firebot's viewer database | Matching names in the point history | Finds a viewer on their first catch |
+| Fishing outside a live stream | Counts | Live only | The bot only announces catches the game allowed |
 | Watch streak points | Play | Support | Watching costs nothing |
 | `!monthly` and OBS | Chat only | Updating the same text source | One source shows one period |
 | OBS period in the setup | All-time, not asked | An import question | One less question; the streamer can change it on the effects |

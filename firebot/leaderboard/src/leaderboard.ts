@@ -8,9 +8,11 @@ import {
   liveStream,
   showError,
   userIdsOf,
+  viewerNamed,
   type Account,
   type FirebotModules,
 } from "./firebot";
+import { parseCatch, type Catch } from "./fishing";
 import {
   drawWinners,
   eligibleViewers,
@@ -48,6 +50,7 @@ export interface LeaderboardParams {
   giveaway?: string;
   giveawaySupport?: boolean | string;
   lurk?: boolean | string;
+  fishingBot?: string;
 }
 
 export interface RunRequest {
@@ -94,12 +97,13 @@ export interface ParameterDefinition {
 
 const POINTS: Record<number, number> = { 1: 500, 2: 300, 3: 100 };
 const NO_POINTS = "No points yet";
+const FISHING_BOT = "codercocobot";
 
 export function getScriptManifest() {
   return {
     name: "Leaderboard",
     description:
-      "Awards points for first, second and third redemptions, chatting, lurking, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
+      "Awards points for first, second and third redemptions, chatting, lurking, fishing, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
     author: "me",
     version: "1.0",
   };
@@ -162,6 +166,13 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       title: "Lurk points",
       description:
         "On a timer: give everyone in chat 50 points while you are live, at most once every 10 minutes. Ignored on events",
+    },
+    fishingBot: {
+      type: "string",
+      default: FISHING_BOT,
+      title: "Fishing bot account",
+      description:
+        "The account that announces LurkBaits catches in chat. Each catch earns the viewer 10 points per gold, at most 1000. Leave empty to turn fishing points off. Used on the Chat Message event, the lurk points timer and the giveaway",
     },
   };
 }
@@ -306,6 +317,13 @@ function isExcluded(list: unknown, names: (string | undefined)[]): boolean {
   return excludedNames(list).some((entry) => names.some((name) => sameName(name, entry)));
 }
 
+// The account that announces catches earns nothing and wins nothing. An effect saved without the
+// parameter means the usual one.
+// @spec LB-104, LB-105
+function isFishingBot({ parameters }: RunRequest, username: string): boolean {
+  return sameName(username, excludedNames(parameters.fishingBot ?? FISHING_BOT)[0]);
+}
+
 function isOwnAccount({ firebot }: RunRequest, userId: string | undefined, name: string): boolean {
   const { streamer, bot } = firebot?.accounts ?? {};
   return isAccount(streamer, userId, name) || isAccount(bot, userId, name);
@@ -331,14 +349,54 @@ function chatterOf(runRequest: RunRequest): Chatter | undefined {
   return { userId, name: displayName || username };
 }
 
+// A chat message run that changes nothing, which is not worth a log line.
+function unchanged(measurements: Measurements): ScriptResult {
+  measurements.quiet = true;
+  return nothing();
+}
+
+// Awards the viewer a catch announcement names.
+// @spec LB-102, LB-107, LB-108, LB-109
+async function performCatch(
+  runRequest: RunRequest,
+  { name, award }: Catch,
+  measurements: Measurements,
+): Promise<ScriptResult> {
+  const { parameters, scriptDataDir, modules } = runRequest;
+  const arrivedAt = new Date();
+  const viewer = await viewerNamed(modules, name);
+  if (!viewer) {
+    log(runRequest, "fishing catch not recorded: neither Twitch nor Firebot's viewer database found the viewer");
+    return unchanged(measurements);
+  }
+  const { id: userId, username, displayName } = viewer;
+  if (isOwnAccount(runRequest, userId, username) || isFishingBot(runRequest, username)) return unchanged(measurements);
+  if (isExcluded(parameters.excludedUsers, [username, displayName])) return unchanged(measurements);
+
+  const sqlite = await openTimed(measurements);
+  const records = timed(measurements, () => {
+    appendRecords(sqlite, scriptDataDir, [
+      { id: randomUUID(), userId, user: displayName || username, at: arrivedAt.toISOString(), ...award },
+    ]);
+    return loadRecords(sqlite, scriptDataDir);
+  });
+  measurements.records = records.length;
+  return { success: true, effects: obsEffects(runRequest, records) };
+}
+
+// The fishing bot's messages are read for catches. Anyone else's count as chat.
+// @spec LB-104, LB-105, LB-108
+async function performMessage(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const { type, metadata } = runRequest.trigger;
+  if (!isFishingBot(runRequest, metadata.username)) return await performChat(runRequest, measurements);
+  const caught = type === "event" ? parseCatch(metadata.eventData?.messageText) : undefined;
+  return caught ? await performCatch(runRequest, caught, measurements) : unchanged(measurements);
+}
+
 // @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051
 async function performChat(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
-  const unchanged = () => {
-    measurements.quiet = true;
-    return nothing();
-  };
   const chatter = chatterOf(runRequest);
-  if (!chatter) return unchanged();
+  if (!chatter) return unchanged(measurements);
   // Taken before any wait: the message is timed from when it arrived, not from when it is counted.
   const arrivedAt = new Date();
 
@@ -346,7 +404,7 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
   const sqlite = await openTimed(measurements);
   // Asked before Twitch is, so that most messages need no network call.
   if (!timed(measurements, () => readStore(sqlite, dataDir, (db) => isDue(db, chatter.userId, arrivedAt.getTime())))) {
-    return unchanged();
+    return unchanged(measurements);
   }
   // The database is read afresh here, and nothing yields between that and the write.
   const counted = await inArrivalOrder(liveStream(runRequest.modules), (stream) =>
@@ -357,7 +415,7 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
       }),
     ),
   );
-  if (!counted) return unchanged();
+  if (!counted) return unchanged(measurements);
   const records = timed(measurements, () => loadRecords(sqlite, dataDir));
   measurements.records = records.length;
   return { success: true, effects: counted.award ? obsEffects(runRequest, records) : [] };
@@ -502,6 +560,7 @@ async function performGiveaway(
         (userId, name) =>
           !!excludedIds?.includes(userId) ||
           isOwnAccount(runRequest, userId, name) ||
+          isFishingBot(runRequest, name) ||
           isExcluded(parameters.excludedUsers, [name]),
       );
     if (!practice && !redraw) {
@@ -539,7 +598,7 @@ async function performLurk(runRequest: RunRequest, measurements: Measurements): 
 
   const present = new Map<string, Chatter>();
   for (const { userId, userName, userDisplayName } of chatters) {
-    if (!userId || isOwnAccount(runRequest, userId, userName)) continue;
+    if (!userId || isOwnAccount(runRequest, userId, userName) || isFishingBot(runRequest, userName)) continue;
     if (isExcluded(parameters.excludedUsers, [userName, userDisplayName])) continue;
     present.set(userId, { userId, name: userDisplayName || userName });
   }
@@ -589,7 +648,7 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
   try {
     if (isTwitchEvent(trigger)) {
       const event = trigger.metadata.event?.id;
-      if (event === "chat-message") return await performChat(runRequest, measurements);
+      if (event === "chat-message") return await performMessage(runRequest, measurements);
       if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
     } else {

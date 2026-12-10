@@ -2,7 +2,7 @@
   "name": "Leaderboard",
   "description": "Points, leaderboard and monthly giveaway. Install `leaderboard.js` first, and turn on custom scripts in Settings > Scripts.\n\n**Before importing:** delete any leaderboard events, commands and timers you made by hand, or points count twice.\n\n**After importing**, set up each of your three channel point rewards (a setup cannot create them):\n\n1. Open Preset Effect Lists and open the list for that place.\n2. Copy all effects.\n3. Open the reward, paste the effects and save.\n\nPaste the effect into the reward. A Run Effect List effect records nothing.\n\nImporting again replaces these items and discards your edits to them.",
   "author": "stream-scripts",
-  "version": 2,
+  "version": 3,
   "requireCurrency": false,
   "importQuestions": [
     {
@@ -61,7 +61,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -102,7 +103,8 @@
                 "period": "month",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -153,7 +155,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -204,7 +207,8 @@
                 "period": "all-time",
                 "giveaway": "previous",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -237,7 +241,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -266,7 +271,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -295,7 +301,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -324,7 +331,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -353,7 +361,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -382,7 +391,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -411,7 +421,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -440,7 +451,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -469,7 +481,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -498,7 +511,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -527,7 +541,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -556,7 +571,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -588,7 +604,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -615,7 +632,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -642,7 +660,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": false
+                "lurk": false,
+                "fishingBot": "codercocobot"
               }
             }
           ]
@@ -673,7 +692,8 @@
                 "period": "all-time",
                 "giveaway": "off",
                 "giveawaySupport": false,
-                "lurk": true
+                "lurk": true,
+                "fishingBot": "codercocobot"
               }
             }
           ]

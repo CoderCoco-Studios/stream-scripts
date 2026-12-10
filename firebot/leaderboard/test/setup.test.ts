@@ -256,6 +256,11 @@ describe("Firebot setup file", () => {
     expect(changed(timers[0])).toEqual({ lurk: true, sourceName: OBS, excludedUsers: EXCLUDED });
   });
 
+  // @spec LB-110
+  it("LB-110: every effect reads catches from codercocobot", () => {
+    for (const { parameters } of effects) expect(parameters.fishingBot).toBe("codercocobot");
+  });
+
   // @spec GEN-001
   it("GEN-001: holds nothing about a person or machine", () => {
     expect(scanText(text)).toEqual([]);

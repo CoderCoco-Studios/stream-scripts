@@ -2,7 +2,7 @@
 
 Awards points to viewers who redeem channel point rewards for being first, second or third to a
 stream, who are first to chat or chat the most, who stay in chat while you are live, who keep a
-watch or sub streak going, or who support the channel with subs, gifted subs, bits and raids, and
+watch or sub streak going, who catch fish in LurkBaits, or who support the channel with subs, gifted subs, bits and raids, and
 shows a top 5, all-time or for this month, in an OBS text source and in
 chat. At the end of a month it can draw giveaway winners: the top 3 and one random viewer.
 Requires Firebot v5; the on-screen leaderboard also needs its OBS integration connected.
@@ -15,6 +15,7 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 | First, second, third viewer to chat in a stream | 500, 300, 100 | Chatter |
 | Chatting the most in a stream (one message per minute counts) | 1000, when you end the stream | Chatter |
 | Being in chat while you are live | 50 every 10 minutes | Everyone in chat |
+| LurkBaits catch | 10 per gold the catch is worth, at most 1000 | Viewer who caught it |
 | Watch streak shared by Twitch | 100 per stream in a row, at most 1000 | Viewer |
 | Sub or resub | 500 | Subscriber |
 | Resub that shares a sub streak | 100 per month in a row, at most 1000, on top of the 500 | Subscriber |
@@ -67,7 +68,7 @@ The output is `dist/leaderboard.js`.
 
 | Imported | What it does |
 |---|---|
-| 12 events | Chat points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids |
+| 12 events | Chat points, fishing points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids |
 | 1 timer | Lurk points, every 10 minutes while you are live |
 | `!leaderboard` | All-time top 5 in chat; refreshes OBS |
 | `!monthly` | This month's top 5 in chat; leaves OBS alone |
@@ -85,6 +86,25 @@ items are updated in place, **overwriting any changes you made to them**, such a
 triggers, extra effects or items you disabled. Rewards are not touched. Keep the imported events
 on the main Events list: one moved into an event set stays there, and the import adds a second
 copy that awards points again.
+
+## Fishing points (LurkBaits)
+
+Catches announced in chat by your bot earn points.
+
+1. In LurkBaits, keep **Custom chat results message** **unchecked**. The script reads the default
+   wording:
+
+   ```
+   @SampleViewer you caught a common Salmon weighing 10.8kg worth 11 gold! You now have 68 gold
+   ```
+
+2. Import the setup file (above). It reads catches from the account `codercocobot`.
+3. If another account posts your catches, change **Fishing bot account** on the **Leaderboard:
+   Chat Message** event, the **Leaderboard: Lurk points** timer and the `!giveaway` command. Do it
+   again after importing again.
+
+That account earns no points of its own, and it can be your Firebot bot account or in
+**Excluded usernames**. Clear **Fishing bot account** to turn fishing points off.
 
 ## Manual setup
 
@@ -167,6 +187,9 @@ the old month until something updates it.
     points** on, the **Text source name**, and the same **Excluded usernames** as your Chat Message
     event.
 
+Set **Fishing bot account** on this timer, on your Chat Message event and on your giveaway
+command to the account that announces catches.
+
 Keep **Lurk points** off everywhere else. The script awards them only from a timer or a scheduled
 effect list, and at most once every 10 minutes however often it runs. The first award comes 10
 minutes after the timer starts.
@@ -193,8 +216,8 @@ stream first, so that its top chatter's 1000 points are counted.
 
 ### What counts towards prizes
 
-By default only points earned by playing count: placement redemptions, chat points, lurk points
-and watch streaks. Points from subs, sub streaks, gifted subs, bits and raids still show on the
+By default only points earned by playing count: placement redemptions, chat points, lurk points,
+fishing points and watch streaks. Points from subs, sub streaks, gifted subs, bits and raids still show on the
 leaderboard but do not count, so the monthly leaderboard and the giveaway can order viewers
 differently. **Support points count for giveaway**
 turns them on.
@@ -251,7 +274,7 @@ Awards are in the `points` table:
 | `user` | Display name at the time |
 | `at` | Time of the award, ISO 8601, UTC |
 | `points` | Points awarded |
-| `type` | Kind of event: `placement`, `first-chat`, `top-chatter`, `lurk`, `watch-streak`, `sub`, `sub-streak`, `gift`, `bits` or `raid` |
+| `type` | Kind of event: `placement`, `first-chat`, `top-chatter`, `lurk`, `fishing`, `watch-streak`, `sub`, `sub-streak`, `gift`, `bits` or `raid` |
 | `data` | Details of the event, as JSON; its `type` matches the `type` column |
 
 Table `giveaways` holds every draw: the month, when it was drawn, whether support points counted
@@ -296,6 +319,8 @@ line holds no viewer names or IDs.
 - A resub counts only when the viewer shares it in chat, and its streak bonus only when they
   choose to show their streak.
 - A watch streak counts when Twitch announces it in chat.
+- Fishing catches count whether or not you are live. If a catch is missed because the viewer could
+  not be looked up, Firebot's log says `fishing catch not recorded`.
 - Lurk points go to everyone Twitch lists in chat, so add other bots to **Excluded usernames**.
 - Anonymous gifts award nothing.
 - Refunding a redemption in Twitch does not remove its points.

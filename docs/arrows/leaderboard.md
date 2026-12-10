@@ -1,6 +1,6 @@
 # Arrow: leaderboard
 
-The Firebot script that awards points for first, second and third redemptions and for subs, gifts, bits and raids, and shows a leaderboard.
+The Firebot script that awards points for first, second and third redemptions, for chatting during a stream, and for subs, gifts, bits and raids, and shows a leaderboard.
 
 ## Status
 
@@ -15,14 +15,17 @@ The Firebot script that awards points for first, second and third redemptions an
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (27 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (54 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
+- firebot/leaderboard/test/stream.test.ts
 - vitest.config.mjs (imports the sql.js `.wasm` file as bytes, as the build does)
 
 ### Code
 - firebot/leaderboard/src/leaderboard.ts
+- firebot/leaderboard/src/firebot.ts
+- firebot/leaderboard/src/session.ts
 - firebot/leaderboard/src/ranking.ts
 - firebot/leaderboard/src/store.ts
 - firebot/leaderboard/src/support.ts
@@ -33,10 +36,12 @@ The Firebot script that awards points for first, second and third redemptions an
 **Purpose:** Keep a history of point awards and show the all-time top 5 on screen and in chat.
 
 **Key Components:**
-1. Script — records a redemption once or a real Twitch event, returns the OBS and chat effects, and logs one timing line per run
+1. Script — records a redemption once or a real Twitch event, routes chat, stream started, stream ended and End stream runs, returns the OBS and chat effects, and logs a timing line
 2. Ranking — totals points per Twitch user ID and orders the top 5
-3. Store — loads all records from `points.sqlite` and appends one, using sql.js embedded in the bundle; imports a `points.json` history when there is no database
+3. Store — loads all records from `points.sqlite`, appends one, and reads or changes the database as one step, using sql.js embedded in the bundle and loaded once; checks every record only when the file has changed; imports a `points.json` history when there is no database
 4. Support — maps a Twitch event to its points and record data
+5. Session — counts chat in a stream session, awards first chatters and the top chatter, expires a session never ended
+6. Firebot — asks whether the stream is live and asks the streamer whether it is over; keeps what must outlive a script reload on `globalThis`
 
 **Depends on:** release (ships `leaderboard.js` in the zip).
 
@@ -50,8 +55,12 @@ The Firebot script that awards points for first, second and third redemptions an
 | Display | LB-011 to LB-016 | 6 | 0 | 0 |
 | Support points | LB-019 to LB-026 | 8 | 0 | 0 |
 | Timing log | LB-027 | 1 | 0 | 0 |
+| Stream sessions | LB-028 to LB-036 | 9 | 0 | 0 |
+| Chat points | LB-037 to LB-040 | 4 | 0 | 0 |
+| Ending a stream | LB-041 to LB-050 | 10 | 0 | 0 |
+| Stream start and dialog failures | LB-051 to LB-054 | 4 | 0 | 0 |
 
-**Summary:** 27 of 27 specs implemented.
+**Summary:** 54 of 54 specs implemented.
 
 ## Key Findings
 
@@ -61,8 +70,11 @@ The Firebot script that awards points for first, second and third redemptions an
 4. **Each write replaces the whole database file** — sql.js works on an in-memory copy, so an edit saved by another program during a run can be overwritten.
 5. **A replayed event counts again** — Firebot passes no event ID.
 6. **Gifts depend on a Firebot setting** — with individual gift events after a community gift not ignored, each sub counts twice.
+7. **The dialog can be lost** — if Firebot's window never answers, no other dialog opens until Firebot restarts; End stream is the fallback.
+8. **Dialog answers are shared** — Firebot sends an input dialog's answer to every caller waiting on one, including its own features. The dialog is also unseen while Firebot is minimized to the tray.
+9. **The script runs on every chat message** — Firebot reloads the file each time; the cost has not been measured in a live Firebot.
 
 ## Work Required
 
 ### Must Fix
-1. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027)
+1. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053)

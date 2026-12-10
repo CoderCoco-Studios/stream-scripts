@@ -1,8 +1,8 @@
 # Firebot leaderboard
 
 Awards points to viewers who redeem channel point rewards for being first, second or third to a
-stream, or who support the channel with subs, gifted subs, bits and raids, and shows an all-time
-top 5 in an OBS text source and in chat. Requires Firebot v5; the on-screen leaderboard also
+stream, who are first to chat or chat the most, or who support the channel with subs, gifted
+subs, bits and raids, and shows an all-time top 5 in an OBS text source and in chat. Requires Firebot v5; the on-screen leaderboard also
 needs its OBS integration connected.
 
 | Earned by | Points | Awarded to |
@@ -10,6 +10,8 @@ needs its OBS integration connected.
 | First place redemption | 500 | Redeemer |
 | Second place redemption | 300 | Redeemer |
 | Third place redemption | 100 | Redeemer |
+| First, second, third viewer to chat in a stream | 500, 300, 100 | Chatter |
+| Chatting the most in a stream (one message per minute counts) | 1000, when you end the stream | Chatter |
 | Sub or resub | 500 | Subscriber |
 | Gifted sub | 250 per sub | Gifter |
 | Bits (cheers and bits power-ups) | 50 per full 100 bits in one use | Cheerer |
@@ -58,13 +60,64 @@ The output is `dist/leaderboard.js`.
 8. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
    With it off, each sub in a community gift is counted twice.
 
+### Chat points
+
+9. In **Events**, create an event for **Chat Message** (Twitch). Give it a **Run Custom Script**
+   effect with `leaderboard.js`, the **Text source name**, and in **Excluded usernames** any other
+   bots, separated by commas (e.g. `nightbot, streamelements`). The streamer and bot accounts
+   logged in to Firebot are always excluded.
+10. Create an event for **Stream Ended** (Twitch) with the same effect and **Text source name**.
+    This is what asks you whether the stream is over.
+11. Create an event for **Stream Started** (Twitch) with the same effect. Twitch can take a few
+    minutes to report you live; this lets the first chatters count during that time (up to 5
+    minutes after the event).
+12. Set up the fallback for when you miss or lose that popup. Either or both:
+    - In **Hotkeys**, add a hotkey with the same effect and **End stream** on.
+    - Create a command such as `!endstream` with the same effect and **End stream** on, and
+      restrict it to the streamer. The script ignores it from anyone but the streamer account.
+
+Use a separate effect for the fallback: **End stream** must stay off on the `!leaderboard` command
+and the rewards.
+
+## How a stream ends
+
+When Twitch reports your stream ended, Firebot shows **Leaderboard: is the stream over?** with
+`yes` already filled in.
+
+- **Stream is over:** click **End stream**. The viewer who chatted most gets 1000 points, the
+  leaderboard updates and the bot announces the winner.
+- **Stream just dropped:** click **Cancel**. Counting carries on when you are live again, and
+  you are asked again the next time the stream ends.
+
+Counts are saved as they happen, so restarting Firebot or OBS mid-stream loses nothing. If you
+restart Firebot while the popup is open, or never see it, use the hotkey or command. Both end the
+stream immediately, without asking.
+
+If you never answer, and your next stream starts more than 8 hours after the last chat message,
+the old stream is closed **without** the 1000 point award and the new one starts fresh. A stream
+that starts sooner counts as a continuation of the old one.
+
+Chat counts only while Twitch reports you live, or in the 5 minutes after **Stream Started**.
+After you end a stream, further chat on that same broadcast earns nothing. Ending the previous
+stream late, after you are live again, does not affect the new one.
+
+If the popup does not behave:
+
+- It is inside Firebot's window, so you will not see it while Firebot is **minimized to the
+  tray**. Open Firebot to answer it.
+- If another Firebot input popup (such as adding time to a countdown widget) is open at the same
+  time, it can take this popup's answer, or the other way round. The stream then stays open; use
+  the hotkey or command. Firebot's log says `stream not ended` when an answer was not `yes`.
+- If you answer `yes` and the points cannot be saved, Firebot shows an error saying the stream
+  was not ended. Fix the cause, then use the hotkey or command.
+
 ## Points history
 
 Every award is kept in `points.sqlite`, a SQLite database in the Firebot profile's
 `script-data/leaderboard/` folder, named after the script's manifest name. Installing an update
 leaves it alone. SQLite is built into `leaderboard.js`, so there is nothing else to install.
 
-The database has one table, `points`:
+Awards are in the `points` table:
 
 | Column | Holds |
 |---|---|
@@ -73,8 +126,12 @@ The database has one table, `points`:
 | `user` | Display name at the time |
 | `at` | Time of the award, ISO 8601, UTC |
 | `points` | Points awarded |
-| `type` | Kind of event: `placement`, `sub`, `gift`, `bits` or `raid` |
+| `type` | Kind of event: `placement`, `first-chat`, `top-chatter`, `sub`, `gift`, `bits` or `raid` |
 | `data` | Details of the event, as JSON; its `type` matches the `type` column |
+
+Tables `stream_sessions` and `stream_chatters` hold each stream and how many messages counted for
+each viewer, and `stream_online` the time of the last Stream Started event. A session with `outcome` `expired` was never ended, so its top chatter
+was not awarded.
 
 To correct or remove an award, edit the database with a SQLite tool such as DB Browser for
 SQLite, between redemptions. If the script cannot read the database, it reports an error and
@@ -93,12 +150,16 @@ Firebot's data folder (`%APPDATA%\Firebot\v5\logs\` on Windows). Search it for `
 Leaderboard: trigger=event success=true total=42ms database=39ms records=120
 ```
 
+Chat messages that change nothing are not logged.
+
 `total` is the whole run, `database` the part spent opening, reading and writing the database,
 and `records` the number of awards stored (`unknown` if the run failed before reading them). The
 line holds no viewer names or IDs.
 
 ## Notes
 
+- Simulating the Chat Message or Stream Ended event does nothing, so it cannot be used to test
+  the popup.
 - Only real channel reward redemptions and real Twitch events are recorded. Test runs, simulated
   events and manual triggers in Firebot just refresh the display.
 - Re-running a redemption from Firebot's activity feed does not award it twice. Replaying any
@@ -106,5 +167,7 @@ line holds no viewer names or IDs.
 - A resub counts only when the viewer shares it in chat.
 - Anonymous gifts award nothing.
 - Refunding a redemption in Twitch does not remove its points.
+- The popup, chat events and stream status check have only been tested against fakes built from
+  the Firebot source.
 - Effect types and fields were checked against the Firebot 5.67.0 source. The script has not
   been run in a live Firebot.

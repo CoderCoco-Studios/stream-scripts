@@ -703,7 +703,7 @@ describe("leaderboard", () => {
     // @spec LB-016
     it("LB-016: gives every parameter a title", async () => {
       const parameters = leaderboard.getDefaultParameters();
-      expect(Object.keys(parameters).sort()).toEqual(["place", "sourceName"]);
+      expect(Object.keys(parameters).sort()).toEqual(["endStream", "excludedUsers", "place", "sourceName"]);
       for (const definition of Object.values(parameters)) {
         expect(definition.title).toBeTruthy();
       }

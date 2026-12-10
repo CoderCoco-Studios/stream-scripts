@@ -7,6 +7,7 @@ import * as path from "node:path";
 import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
 // Embedded in the bundle, because only the script file itself is installed.
 import wasm from "sql.js/dist/sql-wasm.wasm";
+import { shared } from "./firebot";
 
 export interface PointRecord {
   id: string;
@@ -35,8 +36,42 @@ const SCHEMA = `
   PRAGMA user_version = ${VERSION};
 `;
 
+// Added beside `points` without a new user_version, so any version of the script reads the file.
+const SESSION_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS stream_sessions (
+    id               TEXT PRIMARY KEY,
+    started_at       TEXT NOT NULL,
+    last_activity_at TEXT NOT NULL,
+    ended_at         TEXT,
+    outcome          TEXT
+  );
+  CREATE TABLE IF NOT EXISTS stream_online (
+    live_since TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS stream_chatters (
+    session_id      TEXT NOT NULL,
+    user_id         TEXT NOT NULL,
+    user            TEXT NOT NULL,
+    position        INTEGER NOT NULL,
+    messages        INTEGER NOT NULL,
+    last_counted_at TEXT NOT NULL,
+    PRIMARY KEY (session_id, user_id)
+  );
+`;
+
+// Loaded once and kept between runs, as chat runs the script often.
 export function openSqlite(): Promise<SqlJsStatic> {
-  return initSqlJs({ wasmBinary: wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength) as ArrayBuffer });
+  const state = shared();
+  if (!state.sqlite) {
+    const loading = initSqlJs({
+      wasmBinary: wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength) as ArrayBuffer,
+    });
+    state.sqlite = loading;
+    loading.catch(() => {
+      if (state.sqlite === loading) state.sqlite = undefined;
+    });
+  }
+  return state.sqlite;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -122,7 +157,7 @@ function parseJsonHistory(content: string, file: string): PointRecord[] {
   return parsed.records as PointRecord[];
 }
 
-function insert(db: Database, { id, userId, user, at, points, data }: PointRecord): void {
+export function insertRecord(db: Database, { id, userId, user, at, points, data }: PointRecord): void {
   db.run("INSERT INTO points (id, user_id, user, at, points, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     id,
     userId,
@@ -155,7 +190,7 @@ function importJsonHistory(sqlite: SqlJsStatic, dataDir: string): PointRecord[] 
   withDatabase(sqlite, undefined, (db) => {
     db.exec(SCHEMA);
     // Throws on a repeated id, before anything is written.
-    for (const record of records) insert(db, record);
+    for (const record of records) insertRecord(db, record);
     writeDatabase(dataDir, db);
   });
   fs.renameSync(file, `${file}.imported`);
@@ -176,7 +211,48 @@ export function appendRecord(sqlite: SqlJsStatic, dataDir: string, record: Point
   const content = readIfPresent(path.join(dataDir, DATABASE_NAME));
   withDatabase(sqlite, content, (db) => {
     if (!content) db.exec(SCHEMA);
-    insert(db, record);
+    insertRecord(db, record);
     writeDatabase(dataDir, db);
+  });
+}
+
+// The database file's bytes, once it is known to be good. Every record is checked only when the
+// bytes differ from the last ones that passed, so a chat message that changes nothing stays cheap.
+// @spec LB-007
+function checkedContent(sqlite: SqlJsStatic, dataDir: string): Buffer | undefined {
+  const file = path.join(dataDir, DATABASE_NAME);
+  const content = readIfPresent(file);
+  const { checked } = shared();
+  if (content && checked?.file === file && checked.content.equals(content)) return content;
+
+  // Imports a JSON history and refuses a bad database before anything is changed.
+  loadRecords(sqlite, dataDir);
+  const loaded = readIfPresent(file);
+  if (loaded) shared().checked = { file, content: loaded };
+  return loaded;
+}
+
+// The database with the session tables present, whether or not the file has them yet.
+function withSessions<T>(sqlite: SqlJsStatic, dataDir: string, use: (db: Database) => T): T {
+  const content = checkedContent(sqlite, dataDir);
+  return withDatabase(sqlite, content, (db) => {
+    if (!content) db.exec(SCHEMA);
+    db.exec(SESSION_SCHEMA);
+    return use(db);
+  });
+}
+
+// Writes nothing.
+export function readStore<T>(sqlite: SqlJsStatic, dataDir: string, read: (db: Database) => T): T {
+  return withSessions(sqlite, dataDir, read);
+}
+
+// Writes the file only when `change` returns something; undefined means nothing changed.
+// @spec LB-032, LB-035, LB-036
+export function updateStore<T>(sqlite: SqlJsStatic, dataDir: string, change: (db: Database) => T | undefined): T | undefined {
+  return withSessions(sqlite, dataDir, (db) => {
+    const result = change(db);
+    if (result !== undefined) writeDatabase(dataDir, db);
+    return result;
   });
 }

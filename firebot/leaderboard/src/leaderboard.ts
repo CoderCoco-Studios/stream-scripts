@@ -319,7 +319,7 @@ function chatterOf(runRequest: RunRequest): Chatter | undefined {
   return { userId, name: displayName || username };
 }
 
-// @spec LB-028, LB-031, LB-036, LB-038, LB-051
+// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051
 async function performChat(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const unchanged = () => {
     measurements.quiet = true;
@@ -327,20 +327,21 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
   };
   const chatter = chatterOf(runRequest);
   if (!chatter) return unchanged();
+  // Taken before any wait: the message is timed from when it arrived, not from when it is counted.
+  const arrivedAt = new Date();
 
   const dataDir = runRequest.scriptDataDir;
   const sqlite = await openTimed(measurements);
   // Asked before Twitch is, so that most messages need no network call.
-  if (!timed(measurements, () => readStore(sqlite, dataDir, (db) => isDue(db, chatter.userId, Date.now())))) {
+  if (!timed(measurements, () => readStore(sqlite, dataDir, (db) => isDue(db, chatter.userId, arrivedAt.getTime())))) {
     return unchanged();
   }
   // The database is read afresh here, and nothing yields between that and the write.
   const counted = await inArrivalOrder(liveStream(runRequest.modules), (stream) =>
     timed(measurements, () =>
       updateStore(sqlite, dataDir, (db) => {
-        const now = new Date();
-        const startedAt = stream?.startedAt ?? justStartedAt(db, now.getTime());
-        return startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, now);
+        const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
+        return startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
       }),
     ),
   );
@@ -359,8 +360,8 @@ function log({ modules }: RunRequest, message: string): void {
 }
 
 // Ends the open session, or the given one, and returns what to show. Undefined when there is
-// nothing to end.
-// @spec LB-040, LB-050
+// nothing to end. Called through afterWaitingChat.
+// @spec LB-050
 function finishStream(
   sqlite: SqlJsStatic,
   runRequest: RunRequest,
@@ -376,13 +377,20 @@ function finishStream(
   };
 }
 
+// Runs `work` once every chat message that has already arrived is counted; later ones wait for it.
+// The wait is bounded by the status check's timeout.
+// @spec LB-040
+function afterWaitingChat<T>(work: () => T): Promise<T> {
+  return inArrivalOrder(Promise.resolve(), work);
+}
+
 // The run has already returned by the time the streamer answers, so the effects are handed to
 // Firebot directly.
 // @spec LB-042, LB-053
 async function endAfterDialog(sqlite: SqlJsStatic, runRequest: RunRequest, sessionId: string): Promise<void> {
   let finished: ReturnType<typeof finishStream>;
   try {
-    finished = finishStream(sqlite, runRequest, sessionId);
+    finished = await afterWaitingChat(() => finishStream(sqlite, runRequest, sessionId));
   } catch (error) {
     const problem = `the stream was not ended: ${(error as Error).message}`;
     log(runRequest, problem);
@@ -437,7 +445,7 @@ async function performEndStream(runRequest: RunRequest, measurements: Measuremen
   if (!isFromStreamer(runRequest)) return nothing();
 
   const sqlite = await openTimed(measurements);
-  const finished = timed(measurements, () => finishStream(sqlite, runRequest));
+  const finished = await afterWaitingChat(() => timed(measurements, () => finishStream(sqlite, runRequest)));
   if (!finished) return { success: true, effects: [botMessage("No stream to end")] };
   measurements.records = finished.records;
   return { success: true, effects: finished.effects };

@@ -6,9 +6,9 @@ on-screen leaderboard also needs its OBS integration connected.
 
 | Place | Points |
 |---|---|
-| 1 | 5 |
-| 2 | 3 |
-| 3 | 1 |
+| 1 | 500 |
+| 2 | 300 |
+| 3 | 100 |
 
 ## Build
 

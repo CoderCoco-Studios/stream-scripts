@@ -8,8 +8,9 @@ prefix: LB
 ## Context and Design Philosophy
 
 Viewers earn points by redeeming channel point rewards for being first, second or third to a
-stream, by being among the first to chat or chatting the most during a stream, and by supporting
-the channel with subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
+stream, by being among the first to chat or chatting the most during a stream, by staying in chat
+while the stream is live, by coming back stream after stream, and by supporting the channel with
+subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
 screen and in chat, all-time or for the current month, and a history detailed enough to show other
 things later or to move into a database.
 
@@ -24,28 +25,30 @@ The history is the source of truth. Totals and rankings are calculated from it e
 
 ## The script
 
-One Firebot custom script, `leaderboard.js`, with seven parameters:
+One Firebot custom script, `leaderboard.js`, with eight parameters:
 
 | Parameter | Meaning |
 |---|---|
 | Place | `1`, `2` or `3` records that placement. `0` only shows the leaderboard |
 | Text source name | OBS text source to update. Empty leaves OBS alone |
-| Excluded usernames | Comma-separated accounts that earn no chat points and cannot win a giveaway |
+| Excluded usernames | Comma-separated accounts that earn no chat or lurk points and cannot win a giveaway |
 | End stream | On a hotkey or command, ends the stream session and awards the top chatter |
 | Leaderboard period | `all-time` (default) or `month`: which leaderboard OBS and chat show |
 | Giveaway | `off` (default), `current` or `previous`: on a hotkey or command, draws that month's winners |
-| Support points count for giveaway | Off by default. On, subs, gifts, bits and raids count towards prizes |
+| Support points count for giveaway | Off by default. On, subs, sub streaks, gifts, bits and raids count towards prizes |
+| Lurk points | On a timer, awards points to everyone in chat while the stream is live |
 
 It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
-with Place `0`, once on each Firebot event that awards support points, on the Chat Message,
-Stream Started and Stream Ended events, on a hotkey or command with End stream on, and on a hotkey
-or command with Giveaway set.
+with Place `0`, once on each Firebot event that awards points, on the Chat Message, Stream
+Started and Stream Ended events, on a 10-minute timer with Lurk points on, on a hotkey or command
+with End stream on, and on a hotkey or command with Giveaway set.
 
 | Run | Records | Updates OBS | Posts in chat |
 |---|---|---|---|
 | Place 1 to 3 | Yes, for a real viewer redemption | Yes | No |
 | Place 0 | No | Yes | Yes |
-| From a support event | Yes, for a real event | Yes | No |
+| From a support or watch streak event | Yes, for a real event | Yes | No |
+| Lurk points, from a timer | One award per viewer in chat | Only when points are awarded | No |
 | From the chat message event | Chat activity | Only when points are awarded | No |
 | From the stream started event | That the stream went live | No | No |
 | From the stream ended event | Only once the streamer confirms | On confirmation | The top chatter, on confirmation |
@@ -91,12 +94,19 @@ The script reads which Twitch event ran it and ignores the Place parameter.
 | Firebot event | Points | Awarded to | `data` |
 |---|---|---|---|
 | Sub (new or resub) | 500 | Subscriber | `sub`: plan, whether a resub |
+| Sub, a resub with a shared streak | A further 100 per month of the streak, at most 1000 | Subscriber | `sub-streak`: months |
 | Gift sub | 250 | Gifter | `gift`: count of 1 |
 | Community subs gifted | 250 per sub | Gifter | `gift`: count |
 | Cheer, and the three bits power-ups | 50 per full 100 bits | Cheerer | `bits`: amount |
 | Raid | 20 per viewer, at most 2000 | Raider | `raid`: viewer count |
 
-An anonymous gift, an award worth no points, and any other event record nothing.
+A resub with a shared streak makes two records, saved together: the sub and the streak bonus.
+Firebot's `streak` on the Sub event is the number of consecutive months when the viewer shares it,
+and empty when they do not. It reports `1` for a first sub, which is not a streak, so the bonus
+needs `isResub` as well.
+
+An anonymous gift, an award worth no points, and any event not listed here or under
+[Watch streaks](#watch-streaks) record nothing.
 
 Simulated and manually fired events record nothing. Replaying an event from Firebot's activity
 feed looks identical to a new one and counts again, because Firebot passes no event ID.
@@ -104,6 +114,38 @@ feed looks identical to a new one and counts again, because Firebot passes no ev
 Firebot reports a resub only when the viewer shares it in chat. It reports a community gift once
 as a whole, provided its setting to ignore the individual gift events that follow stays on (the
 default); with it off, each sub is counted twice.
+
+## Watch streaks
+
+Firebot's Watch Streak event (`watch-streak`) fires when Twitch announces that a viewer has
+watched a number of streams in a row. It awards 100 points per stream in the streak, at most 1000,
+to that viewer, with `data` of type `watch-streak` holding the count. It follows the same rules as
+a support event: only a real event records anything.
+
+## Lurk points
+
+A viewer present in chat earns 50 points for every 10 minutes of a live stream, whether or not
+they type. A Firebot timer runs the script with Lurk points on; the script asks Twitch who is in
+chat (`runRequest.modules.twitchApi.chat.getAllChatters()`) and gives each of them one record with
+`data` of type `lurk`. The award goes to whoever is there at that moment.
+
+The streamer account, the bot account and the Excluded usernames of the timer's effect earn
+nothing, matched as for [chat points](#chat-points).
+
+Only a timer or a scheduled effect list awards lurk points. A command, hotkey, reward or test
+button with Lurk points on changes nothing, so no viewer can trigger an award. Lurk points on the
+same effect as End stream or Giveaway is an error. Twitch events ignore the parameter.
+
+At most one award is made in 10 minutes, however often the script is run. The time of the last
+award is read from the saved `lurk` records, so a Firebot restart does not reset it. A run is due
+once 9 minutes 30 seconds have passed: a timer set to exactly 10 minutes can fire a few
+milliseconds early by the script's clock, and would otherwise skip every other award. All records
+of one award are saved together.
+
+Nothing is awarded unless Twitch reports the stream live. Both the stream status and the chatter
+list must arrive within 5 seconds; they are asked for together, which keeps the run inside
+Firebot's 10 seconds. Firebot returns an empty chatter list when its request fails. A run that
+finds nobody to award writes nothing, so the next run can try again.
 
 ## Chat points
 
@@ -358,8 +400,8 @@ Giveaway and End stream on the same run is an error, as is a Giveaway value othe
 
 A viewer's giveaway score is the sum of their points from that month that count. With Support
 points count for giveaway off, only points earned by playing count: types `placement`,
-`first-chat` and `top-chatter`. Any other type, `sub`, `gift`, `bits`, `raid` or one added
-later, stays out until it is listed as play. With the parameter on, every record counts.
+`first-chat`, `top-chatter`, `lurk` and `watch-streak`. Any other type, `sub`, `sub-streak`,
+`gift`, `bits`, `raid` or one added later, stays out until it is listed as play. With the parameter on, every record counts.
 
 Paid support is left out by default because, in some places, a prize draw where paying improves
 the odds is an illegal lottery. There is no cap on what anyone spends; it just does not buy a
@@ -437,7 +479,8 @@ as written, and tested against the script's parameter definitions.
 
 | Component | Contents |
 |---|---|
-| Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid |
+| Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid, Watch Streak |
+| Lurk points timer | Every 10 minutes while live, with Lurk points on; needs no chat activity |
 | `!leaderboard` command | All-time leaderboard in chat, and updates OBS |
 | `!monthly` command | This month's leaderboard in chat only |
 | `!endstream` command | End stream; streamer only |
@@ -455,7 +498,7 @@ check.
 | Question | Filled in with | Goes into |
 |---|---|---|
 | OBS text source name | `Leaderboard` | Every effect that updates OBS |
-| Excluded usernames | Empty | The Chat Message event and the `!giveaway` command |
+| Excluded usernames | Empty | The Chat Message event, the lurk points timer and the `!giveaway` command |
 
 Firebot replaces each question's token in every string of the components, and refuses to import
 while any question has no answer. It applies a `defaultAnswer` only when that is not empty, so
@@ -470,7 +513,7 @@ redemption, and no placement is recorded.
 
 ### Importing again
 
-Firebot matches commands, events and preset effect lists by ID. Every component keeps its ID
+Firebot matches commands, events, timers and preset effect lists by ID. Every component keeps its ID
 across releases, so importing a newer file replaces the components in place, discarding any
 edits made to them. Triggers made by hand have other IDs and stay beside the imported ones, so a
 hand-made event for the same Twitch event awards its points twice.
@@ -521,6 +564,14 @@ release carries every script under `firebot/`, and the setup file.
 | How the setup file is made | Checked-in JSON, verified by tests | Generated at build time | What ships is what is reviewed, and the IDs are visibly fixed |
 | Rewards | Preset effect lists to copy from | A Run Effect List effect in each reward; accepting preset list runs as redemptions | A preset list run loses the redemption trigger, and the script keeps one clear rule for what a redemption is |
 | Hotkeys | Left out | Imported with no key | Importing again would wipe the chosen key |
+| Who triggers a lurk award | A Firebot timer, imported by the setup file | An interval inside the script | Firebot reloads the script on every run and only runs it from a trigger, and a timer is visible and can be switched off |
+| How a lurk run is recognised | A Lurk points parameter, accepted from timers | Any timer run | A timer that posts the leaderboard in chat keeps doing that |
+| Time of the last lurk award | Read from the `lurk` records | A table of its own; memory | The records already say it, and survive a restart |
+| Lurk award spacing | At least 9 minutes 30 seconds | Fixed clock windows; exactly 10 minutes | Clock windows let two awards land seconds apart, and an exact limit rejects a timer that fires slightly early |
+| Lurk records | One per viewer per award | One per viewer per stream, updated | Every award is a record, so month views and corrections need nothing special |
+| After the streamer ends a stream that is still live | Lurk points continue | Stop with the session | Lurk points follow the broadcast, not chat activity |
+| A resub streak of 1 | Earns 100 | Bonus only from 2 | It is a shared streak, and the rate is per month |
+| Watch streak points | Play | Support | Watching costs nothing |
 | `!monthly` and OBS | Chat only | Updating the same text source | One source shows one period |
 | OBS period in the setup | All-time, not asked | An import question | One less question; the streamer can change it on the effects |
 
@@ -535,5 +586,8 @@ release carries every script under `firebot/`, and the setup file.
    stream fallback closes the session.
 5. The giveaway does not check for an open stream session, so a draw made before the stream is
    ended leaves out that stream's top chatter award.
-6. Excluding someone after a draw takes effect only on a redraw, which also picks the random
+6. Lurk points add a record per viewer every 10 minutes, and each run that updates the
+   leaderboard reads every record. How large the history can grow before that matters has not been
+   measured.
+7. Excluding someone after a draw takes effect only on a redraw, which also picks the random
    winner again.

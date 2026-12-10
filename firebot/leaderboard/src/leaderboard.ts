@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import {
   askIfStreamIsOver,
+  chattersNow,
   forgetLiveStream,
   inArrivalOrder,
   liveStream,
@@ -20,6 +21,7 @@ import {
   savedGiveaway,
   winnersMessage,
 } from "./giveaway";
+import { awardLurk, isLurkDue } from "./lurk";
 import { inMonth, monthBefore, monthName, monthOf, type Month } from "./month";
 import { rank, type Standing } from "./ranking";
 import {
@@ -33,8 +35,8 @@ import {
   markStreamStarted,
   type Chatter,
 } from "./session";
-import { appendRecord, loadRecords, openSqlite, readStore, updateStore, type PointRecord } from "./store";
-import { supportAward } from "./support";
+import { appendRecords, loadRecords, openSqlite, readStore, updateStore, type PointRecord } from "./store";
+import { eventAwards } from "./support";
 import type { SqlJsStatic } from "sql.js";
 
 export interface LeaderboardParams {
@@ -45,13 +47,14 @@ export interface LeaderboardParams {
   period?: string;
   giveaway?: string;
   giveawaySupport?: boolean | string;
+  lurk?: boolean | string;
 }
 
 export interface RunRequest {
   parameters: LeaderboardParams;
   scriptDataDir: string;
   trigger: {
-    type: "channel_reward" | "command" | "event" | "hotkey" | "manual";
+    type: "channel_reward" | "command" | "event" | "hotkey" | "manual" | "scheduled_task" | "timer";
     metadata: {
       username: string;
       userId?: string;
@@ -96,7 +99,7 @@ export function getScriptManifest() {
   return {
     name: "Leaderboard",
     description:
-      "Awards points for first, second and third redemptions, chatting, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
+      "Awards points for first, second and third redemptions, chatting, lurking, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
     author: "me",
     version: "1.0",
   };
@@ -122,7 +125,7 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       default: "",
       title: "Excluded usernames",
       description:
-        "Accounts that earn no chat points and cannot win the giveaway, separated by commas. The streamer and bot accounts are always excluded. Used on the Chat Message event and the giveaway",
+        "Accounts that earn no chat or lurk points and cannot win the giveaway, separated by commas. The streamer and bot accounts are always excluded. Used on the Chat Message event, the lurk points timer and the giveaway",
     },
     endStream: {
       type: "boolean",
@@ -151,7 +154,14 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       default: false,
       title: "Support points count for giveaway",
       description:
-        "Off: only points earned by playing count towards prizes. On: subs, gifts, bits and raids count too. Check your local giveaway laws before turning this on",
+        "Off: only points earned by playing count towards prizes. On: subs, sub streaks, gifts, bits and raids count too. Check your local giveaway laws before turning this on",
+    },
+    lurk: {
+      type: "boolean",
+      default: false,
+      title: "Lurk points",
+      description:
+        "On a timer: give everyone in chat 50 points while you are live, at most once every 10 minutes. Ignored on events",
     },
   };
 }
@@ -172,14 +182,16 @@ function recordPlacement(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunReq
     return;
   }
 
-  appendRecord(sqlite, scriptDataDir, {
-    id: randomUUID(),
-    userId,
-    user: userDisplayName || username,
-    at: new Date().toISOString(),
-    points: POINTS[place],
-    data: { type: "placement", place, ...(redemptionId ? { redemptionId } : {}) },
-  });
+  appendRecords(sqlite, scriptDataDir, [
+    {
+      id: randomUUID(),
+      userId,
+      user: userDisplayName || username,
+      at: new Date().toISOString(),
+      points: POINTS[place],
+      data: { type: "placement", place, ...(redemptionId ? { redemptionId } : {}) },
+    },
+  ]);
 }
 
 // A simulated or manually fired event keeps the Twitch source but has the trigger type "manual".
@@ -188,19 +200,19 @@ function isTwitchEvent({ type, metadata }: RunRequest["trigger"]): boolean {
 }
 
 // @spec LB-025, LB-026
-function recordSupport(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest): void {
+function recordEvent(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest): void {
   const { userId, username, event, eventData = {} } = trigger.metadata;
   if (trigger.type !== "event" || !userId) return;
-  const award = supportAward(event?.id, eventData);
-  if (!award) return;
+  const awards = eventAwards(event?.id, eventData);
+  if (awards.length === 0) return;
 
-  appendRecord(sqlite, scriptDataDir, {
-    id: randomUUID(),
-    userId,
-    user: (eventData.userDisplayName as string | undefined) || username,
-    at: new Date().toISOString(),
-    ...award,
-  });
+  const user = (eventData.userDisplayName as string | undefined) || username;
+  const at = new Date().toISOString();
+  appendRecords(
+    sqlite,
+    scriptDataDir,
+    awards.map((award) => ({ id: randomUUID(), userId, user, at, ...award })),
+  );
 }
 
 interface Board {
@@ -471,7 +483,7 @@ async function performGiveaway(
   const practice = trigger.type === "manual";
   if (!practice && !isFromStreamer(runRequest)) return nothing();
   const redraw = trigger.type === "command" && trigger.metadata.userCommand?.args?.[0]?.toLowerCase() === "redraw";
-  const countSupport = parameters.giveawaySupport === true || parameters.giveawaySupport === "true";
+  const countSupport = isOn(parameters.giveawaySupport);
 
   const sqlite = await openTimed(measurements);
   const excludedIds = await userIdsOf(runRequest.modules, excludedNames(parameters.excludedUsers));
@@ -509,7 +521,42 @@ async function performGiveaway(
   return { success: true, effects: [botMessage(message)] };
 }
 
-// A redemption, a support event or a request to show the leaderboard.
+// Awards everyone in chat. Only a timer may: nobody watching can set one off.
+// @spec LB-091, LB-092, LB-094, LB-096, LB-098
+async function performLurk(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const { trigger, parameters, scriptDataDir, modules } = runRequest;
+  if (trigger.type !== "timer" && trigger.type !== "scheduled_task") return nothing();
+  const arrivedAt = new Date();
+
+  const sqlite = await openTimed(measurements);
+  // Asked before Twitch is, so that an early run needs no network call.
+  if (!timed(measurements, () => readStore(sqlite, scriptDataDir, (db) => isLurkDue(db, arrivedAt.getTime())))) {
+    return nothing();
+  }
+  // Together, so that two slow answers still fit in the 10 seconds Firebot waits.
+  const [stream, chatters] = await Promise.all([liveStream(modules), chattersNow(modules)]);
+  if (!stream) return nothing();
+
+  const present = new Map<string, Chatter>();
+  for (const { userId, userName, userDisplayName } of chatters) {
+    if (!userId || isOwnAccount(runRequest, userId, userName)) continue;
+    if (isExcluded(parameters.excludedUsers, [userName, userDisplayName])) continue;
+    present.set(userId, { userId, name: userDisplayName || userName });
+  }
+  // The database is read afresh here, and nothing yields between that and the write.
+  const awarded = timed(measurements, () =>
+    updateStore(sqlite, scriptDataDir, (db) => awardLurk(db, [...present.values()], arrivedAt)),
+  );
+  if (!awarded) return nothing();
+  const records = timed(measurements, () => loadRecords(sqlite, scriptDataDir));
+  measurements.records = records.length;
+  return { success: true, effects: obsEffects(runRequest, records) };
+}
+
+// A parameter Firebot may have saved as text.
+const isOn = (value: unknown) => value === true || value === "true";
+
+// A redemption, an event that awards points or a request to show the leaderboard.
 // @spec LB-005, LB-006, LB-007, LB-011, LB-012, LB-013, LB-014, LB-017, LB-018, LB-019
 async function performLeaderboard(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const fromEvent = isTwitchEvent(runRequest.trigger);
@@ -523,7 +570,7 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
   const sqlite = await openTimed(measurements);
   const records: PointRecord[] = timed(measurements, () => {
     if (fromEvent) {
-      recordSupport(sqlite, runRequest);
+      recordEvent(sqlite, runRequest);
     } else if (place) {
       recordPlacement(sqlite, runRequest, place);
     }
@@ -536,7 +583,7 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
   return { success: true, effects };
 }
 
-// @spec LB-019, LB-075, LB-076
+// @spec LB-019, LB-075, LB-076, LB-097
 async function perform(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters } = runRequest;
   try {
@@ -547,13 +594,18 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
     } else {
       const giveaway = parseGiveaway(parameters.giveaway);
-      const endStream = parameters.endStream === true || parameters.endStream === "true";
+      const endStream = isOn(parameters.endStream);
+      const lurk = isOn(parameters.lurk);
       if (!giveaway) throw new Error("Giveaway must be off, current or previous.");
+      if (lurk && (endStream || giveaway !== "off")) {
+        throw new Error("Use Lurk points on an effect of its own, without End stream or Giveaway.");
+      }
       if (giveaway !== "off") {
         if (endStream) throw new Error("Use End stream and Giveaway on separate effects.");
         return await performGiveaway(runRequest, giveaway, measurements);
       }
       if (endStream) return await performEndStream(runRequest, measurements);
+      if (lurk) return await performLurk(runRequest, measurements);
     }
     return await performLeaderboard(runRequest, measurements);
   } catch (error) {

@@ -1,8 +1,9 @@
 # Firebot leaderboard
 
 Awards points to viewers who redeem channel point rewards for being first, second or third to a
-stream, who are first to chat or chat the most, or who support the channel with subs, gifted
-subs, bits and raids, and shows a top 5, all-time or for this month, in an OBS text source and in
+stream, who are first to chat or chat the most, who stay in chat while you are live, who keep a
+watch or sub streak going, or who support the channel with subs, gifted subs, bits and raids, and
+shows a top 5, all-time or for this month, in an OBS text source and in
 chat. At the end of a month it can draw giveaway winners: the top 3 and one random viewer.
 Requires Firebot v5; the on-screen leaderboard also needs its OBS integration connected.
 
@@ -13,7 +14,10 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 | Third place redemption | 100 | Redeemer |
 | First, second, third viewer to chat in a stream | 500, 300, 100 | Chatter |
 | Chatting the most in a stream (one message per minute counts) | 1000, when you end the stream | Chatter |
+| Being in chat while you are live | 50 every 10 minutes | Everyone in chat |
+| Watch streak shared by Twitch | 100 per stream in a row, at most 1000 | Viewer |
 | Sub or resub | 500 | Subscriber |
+| Resub that shares a sub streak | 100 per month in a row, at most 1000, on top of the 500 | Subscriber |
 | Gifted sub | 250 per sub | Gifter |
 | Bits (cheers and bits power-ups) | 50 per full 100 bits in one use | Cheerer |
 | Raid | 20 per viewer, at most 2000 | Raider |
@@ -32,7 +36,7 @@ The output is `dist/leaderboard.js`.
 
 ## Import the setup (recommended)
 
-`leaderboard.firebotsetup` creates the events and commands for you.
+`leaderboard.firebotsetup` creates the events, commands and lurk points timer for you.
 
 1. Install the scripts with the [one-line installer](../../README.md#install-or-update-windows).
    It puts `leaderboard.js` and `leaderboard.firebotsetup` in your Firebot profile's `scripts`
@@ -41,13 +45,14 @@ The output is `dist/leaderboard.js`.
    on its own; `leaderboard.js` still has to be in the `scripts` folder.
 2. Turn on custom scripts in Settings > Scripts.
 3. In OBS, create a text source for the leaderboard (e.g. `Leaderboard`).
-4. **If you made any of these events or commands by hand, delete them first.** The import does
-   not replace them, so a hand-made event beside the imported one awards **double points**.
+4. **If you made any of these events, commands or timers by hand, delete them first.** The
+   import does not replace them, so a hand-made event beside the imported one awards **double
+   points**.
 5. In Firebot, open **File > Firebot Setups > Import Firebot Setup...** and choose the file.
    Answer the two questions:
    - the exact name of the OBS text source (filled in as `Leaderboard`);
-   - usernames to exclude from chat points and the giveaway, such as other bots, separated by
-     commas. It can stay empty.
+   - usernames to exclude from chat points, lurk points and the giveaway, such as other bots,
+     separated by commas. It can stay empty.
 6. Create three channel point rewards, for first, second and third, and limit each to one
    redemption per stream in its Twitch settings. Setups cannot create rewards, so add the effect
    to each one (skip a reward that already has it):
@@ -62,7 +67,8 @@ The output is `dist/leaderboard.js`.
 
 | Imported | What it does |
 |---|---|
-| 11 events | Chat points, stream start and end, subs, gifts, cheers, power-ups and raids |
+| 12 events | Chat points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids |
+| 1 timer | Lurk points, every 10 minutes while you are live |
 | `!leaderboard` | All-time top 5 in chat; refreshes OBS |
 | `!monthly` | This month's top 5 in chat; leaves OBS alone |
 | `!endstream` (streamer only) | Ends the stream if you miss the popup |
@@ -70,7 +76,7 @@ The output is `dist/leaderboard.js`.
 | 3 preset effect lists | The effects to paste into your rewards |
 
 Hotkeys are not included, so that importing again never replaces a key you chose. To add one, see
-steps 12 and 15 below.
+steps 12 and 15 under [Manual setup](#manual-setup).
 
 ### Importing again
 
@@ -109,6 +115,7 @@ Only needed if you do not import the setup file.
    | Power-up: On-Screen Celebration | `bits-powerup-celebration` |
    | Power-up: Gigantify an Emote | `bits-powerup-gigantified-emote` |
    | Incoming Raid | `raid` |
+   | Watch Streak | `watch-streak` |
 
 8. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
    With it off, each sub in a community gift is counted twice.
@@ -153,6 +160,17 @@ the old month until something updates it.
     The script ignores the command from anyone but the streamer account.
 15. Optionally add a hotkey with the same effect.
 
+### Lurk points
+
+16. In **Timers**, create a timer with an interval of `600` seconds, **Only when live** on and no
+    required chat lines. Give it a **Run Custom Script** effect with `leaderboard.js`, **Lurk
+    points** on, the **Text source name**, and the same **Excluded usernames** as your Chat Message
+    event.
+
+Keep **Lurk points** off everywhere else. The script awards them only from a timer or a scheduled
+effect list, and at most once every 10 minutes however often it runs. The first award comes 10
+minutes after the timer starts.
+
 ## Running the giveaway
 
 The bot announces four winners: the top 3 by points that month, and one drawn at random from
@@ -175,9 +193,10 @@ stream first, so that its top chatter's 1000 points are counted.
 
 ### What counts towards prizes
 
-By default only points earned by playing count: placement redemptions and chat points. Points from
-subs, gifted subs, bits and raids still show on the leaderboard but do not count, so the monthly
-leaderboard and the giveaway can order viewers differently. **Support points count for giveaway**
+By default only points earned by playing count: placement redemptions, chat points, lurk points
+and watch streaks. Points from subs, sub streaks, gifted subs, bits and raids still show on the
+leaderboard but do not count, so the monthly leaderboard and the giveaway can order viewers
+differently. **Support points count for giveaway**
 turns them on.
 
 **Giveaway rules vary by location.** In some places, a prize draw where paying improves the chance
@@ -232,7 +251,7 @@ Awards are in the `points` table:
 | `user` | Display name at the time |
 | `at` | Time of the award, ISO 8601, UTC |
 | `points` | Points awarded |
-| `type` | Kind of event: `placement`, `first-chat`, `top-chatter`, `sub`, `gift`, `bits` or `raid` |
+| `type` | Kind of event: `placement`, `first-chat`, `top-chatter`, `lurk`, `watch-streak`, `sub`, `sub-streak`, `gift`, `bits` or `raid` |
 | `data` | Details of the event, as JSON; its `type` matches the `type` column |
 
 Table `giveaways` holds every draw: the month, when it was drawn, whether support points counted
@@ -274,7 +293,10 @@ line holds no viewer names or IDs.
 - Re-running a redemption from Firebot's activity feed does not award it twice. Replaying any
   other event from the activity feed **does** award its points again.
 - Firebot's test button on a giveaway effect only practises; it never saves a draw.
-- A resub counts only when the viewer shares it in chat.
+- A resub counts only when the viewer shares it in chat, and its streak bonus only when they
+  choose to show their streak.
+- A watch streak counts when Twitch announces it in chat.
+- Lurk points go to everyone Twitch lists in chat, so add other bots to **Excluded usernames**.
 - Anonymous gifts award nothing.
 - Refunding a redemption in Twitch does not remove its points.
 - The popup, chat events and stream status check have only been tested against fakes built from

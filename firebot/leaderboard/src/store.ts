@@ -204,14 +204,15 @@ export function loadRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[]
   return content ? readDatabase(sqlite, content, file) : importJsonHistory(sqlite, dataDir);
 }
 
-// @spec LB-006
-export function appendRecord(sqlite: SqlJsStatic, dataDir: string, record: PointRecord): void {
+// The records are saved together or not at all.
+// @spec LB-006, LB-100
+export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: PointRecord[]): void {
   // Imports a JSON history and refuses a bad database before anything is changed.
   loadRecords(sqlite, dataDir);
   const content = readIfPresent(path.join(dataDir, DATABASE_NAME));
   withDatabase(sqlite, content, (db) => {
     if (!content) db.exec(SCHEMA);
-    insertRecord(db, record);
+    for (const record of records) insertRecord(db, record);
     writeDatabase(dataDir, db);
   });
 }

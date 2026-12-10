@@ -1,5 +1,5 @@
-// What the script asks of the running Firebot: whether the stream is live, and whether the
-// streamer says it is over. Also what it keeps in memory between runs.
+// What the script asks of the running Firebot: whether the stream is live, who is in chat, and
+// whether the streamer says it is over. Also what it keeps in memory between runs.
 import type { SqlJsStatic } from "sql.js";
 
 export interface FirebotModules {
@@ -8,12 +8,20 @@ export interface FirebotModules {
   twitchApi?: {
     streams?: { getStreamersCurrentStream?: () => Promise<{ startDate?: Date } | null> };
     users?: { getUsersByNames?: (usernames: string[]) => Promise<{ id: string }[]> };
+    chat?: { getAllChatters?: () => Promise<ListedChatter[]> };
   };
   frontendCommunicator?: {
     fireEventAsync?: (name: string, data: unknown) => Promise<unknown>;
     send?: (name: string, data: unknown) => void;
   };
   effectRunner?: { processEffects?: (context: unknown) => unknown };
+}
+
+// A viewer as Twitch lists them in chat.
+export interface ListedChatter {
+  userId: string;
+  userName: string;
+  userDisplayName: string;
 }
 
 export interface Account {
@@ -91,6 +99,23 @@ export function liveStream(modules: FirebotModules | undefined): Promise<LiveStr
 
 export function forgetLiveStream(): void {
   shared().live = undefined;
+}
+
+// Everyone in chat now. Empty when Twitch cannot be asked or does not answer in time; Firebot
+// also answers with an empty list when its request fails.
+// @spec LB-095
+export async function chattersNow(modules: FirebotModules | undefined): Promise<ListedChatter[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ListedChatter[]>((resolve) => {
+    timer = setTimeout(resolve, LOOKUP_TIMEOUT_MS, []);
+  });
+  try {
+    return await Promise.race([modules!.twitchApi!.chat!.getAllChatters!(), timeout]);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // The Twitch user IDs behind some usernames. Undefined when Twitch cannot be asked, does not

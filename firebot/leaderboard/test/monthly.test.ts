@@ -298,6 +298,16 @@ describe("giveaway", () => {
     expect(randomInt).not.toHaveBeenCalled();
   });
 
+  // @spec LB-061
+  it("LB-061: counts lurk points and watch streaks as play, and sub streaks as support", async () => {
+    seed([
+      { user: "lurker", points: 50, type: "lurk" },
+      { user: "watcher", points: 300, type: "watch-streak" },
+      { user: "streaker", points: 1000, type: "sub-streak" },
+    ]);
+    expect(message(await draw())).toBe("🎉 December 2026 giveaway winners! 1st watcher (300 pts) | 2nd lurker (50 pts)");
+  });
+
   // @spec LB-062
   it.each([true, "true"])("LB-062: counts every record with support set to %j", async (giveawaySupport) => {
     seed(mixed);

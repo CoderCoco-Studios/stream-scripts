@@ -27,6 +27,7 @@ const EVENTS = [
   "bits-powerup-celebration",
   "bits-powerup-gigantified-emote",
   "raid",
+  "watch-streak",
 ];
 
 // What importing again matches on. Changing one leaves the old component beside the new one.
@@ -42,6 +43,8 @@ const IDS = {
   "bits-powerup-celebration": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e09",
   "bits-powerup-gigantified-emote": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e10",
   raid: "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e11",
+  "watch-streak": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e12",
+  lurk: "a7c1e5f9-2b4d-4c6e-8a0b-7d9f1c3e5a01",
   "!leaderboard": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f01",
   "!monthly": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f02",
   "!endstream": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f03",
@@ -52,11 +55,12 @@ const IDS = {
 };
 
 const setup = load();
-const { events, commands, presetEffectLists } = setup.components;
+const { events, commands, presetEffectLists, timers } = setup.components;
 const event = (id: string) => events.find((e: any) => e.eventId === id);
 const command = (trigger: string) => commands.find((c: any) => c.trigger === trigger);
 const preset = (place: string) => presetEffectLists.find((p: any) => p.name.toLowerCase().includes(place));
-const components = [...events, ...commands, ...presetEffectLists];
+const components = [...events, ...commands, ...presetEffectLists, ...timers];
+const allOf = (c: any) => [...c.events, ...c.commands, ...c.presetEffectLists, ...c.timers];
 const effects = components.flatMap((component: any) => component.effects.list);
 
 // The one effect of a component, with the parameters that differ from the script's defaults.
@@ -175,6 +179,7 @@ describe("Firebot setup file", () => {
       components.filter((c: any) => c.effects.list[0].parameters[parameter] !== DEFAULTS[parameter]);
     expect(on("endStream")).toEqual([command("!endstream")]);
     expect(on("giveaway")).toEqual([command("!giveaway")]);
+    expect(on("lurk")).toEqual(timers);
   });
 
   // @spec LB-086
@@ -188,7 +193,7 @@ describe("Firebot setup file", () => {
   it("LB-087: asks for the text source name and puts it wherever OBS is updated", () => {
     expect(setup.importQuestions.find((q: any) => q.replaceToken === OBS).defaultAnswer).toBe("Leaderboard");
     const after = imported({ [OBS]: "My Board" });
-    const named = [...after.events, ...after.commands, ...after.presetEffectLists]
+    const named = allOf(after)
       .filter((c: any) => c.effects.list[0].parameters.sourceName === "My Board")
       .map((c: any) => c.id);
     const expected = [
@@ -196,6 +201,7 @@ describe("Firebot setup file", () => {
       command("!leaderboard"),
       command("!endstream"),
       ...presetEffectLists,
+      ...timers,
     ].map((c: any) => c.id);
     expect(named.sort()).toEqual(expected.sort());
   });
@@ -203,16 +209,16 @@ describe("Firebot setup file", () => {
   // @spec LB-088
   it("LB-088: asks for excluded usernames for chat points and the giveaway", () => {
     const after = imported({ [EXCLUDED]: "nightbot, streamelements" });
-    const excluding = [...after.events, ...after.commands, ...after.presetEffectLists]
+    const excluding = allOf(after)
       .filter((c: any) => c.effects.list[0].parameters.excludedUsers === "nightbot, streamelements")
       .map((c: any) => c.id);
-    expect(excluding.sort()).toEqual([event("chat-message").id, command("!giveaway").id].sort());
+    expect(excluding.sort()).toEqual([event("chat-message").id, command("!giveaway").id, timers[0].id].sort());
   });
 
   // @spec LB-089
   it("LB-089: imports with the excluded usernames question left empty", () => {
     const after = imported();
-    const all = [...after.events, ...after.commands, ...after.presetEffectLists];
+    const all = allOf(after);
     for (const c of all) expect(c.effects.list[0].parameters.excludedUsers).toBe("");
     expect(JSON.stringify(after)).not.toContain("%%");
   });
@@ -223,6 +229,7 @@ describe("Firebot setup file", () => {
       ...events.map((e: any) => [e.eventId, e.id]),
       ...commands.map((c: any) => [c.trigger, c.id]),
       ...["first", "second", "third"].map((name) => [name, preset(name).id]),
+      ["lurk", timers[0].id],
     ]);
     expect(actual).toEqual(IDS);
     const every = [
@@ -232,6 +239,21 @@ describe("Firebot setup file", () => {
       ...commands.flatMap((c: any) => c.restrictionData.restrictions.map((r: any) => r.id)),
     ];
     expect(new Set(every).size).toBe(every.length);
+  });
+
+  // Field names are Firebot 5.67.0's Timer type; the interval is in seconds.
+  // @spec LB-101
+  it("LB-101: has a timer that awards lurk points every 10 minutes while live", () => {
+    expect(timers).toHaveLength(1);
+    expect(timers[0]).toMatchObject({
+      name: expect.any(String),
+      active: true,
+      interval: 600,
+      requiredChatLines: 0,
+      onlyWhenLive: true,
+      sortTags: [],
+    });
+    expect(changed(timers[0])).toEqual({ lurk: true, sourceName: OBS, excludedUsers: EXCLUDED });
   });
 
   // @spec GEN-001

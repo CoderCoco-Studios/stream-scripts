@@ -708,6 +708,7 @@ describe("leaderboard", () => {
         "excludedUsers",
         "giveaway",
         "giveawaySupport",
+        "lurk",
         "period",
         "place",
         "sourceName",
@@ -777,6 +778,7 @@ describe("leaderboard", () => {
     ["community-subs-gifted", { subCount: 5, isAnonymous: false }],
     ...BITS_EVENTS.map((id): [string, Record<string, unknown>] => [id, { bits: 100, isAnonymous: false }]),
     ["raid", { viewerCount: 10 }],
+    ["watch-streak", { streakCount: 3 }],
   ];
 
   describe("support points", () => {
@@ -880,6 +882,51 @@ describe("leaderboard", () => {
       expect(records()).toEqual([awarded(points, { type: "raid", viewers: viewerCount })]);
     });
 
+    // @spec LB-099
+    it.each([
+      [1, 100],
+      [3, 300],
+      [10, 1000],
+      [11, 1000],
+      [250, 1000],
+    ])("LB-099: a watch streak of %i is worth %i points", async (streakCount, points) => {
+      await fire("watch-streak", { streakCount });
+      expect(records()).toEqual([awarded(points, { type: "watch-streak", streak: streakCount })]);
+    });
+
+    // @spec LB-100
+    it.each([
+      [1, 100],
+      [4, 400],
+      [10, 1000],
+      [36, 1000],
+    ])("LB-100: a resub with a %i month streak earns %i more", async (streak, points) => {
+      await fire("sub", { subPlan: "1000", isResub: true, streak });
+      expect(records()).toEqual([
+        awarded(500, { type: "sub", plan: "1000", resub: true }),
+        awarded(points, { type: "sub-streak", months: streak }),
+      ]);
+    });
+
+    // @spec LB-100
+    it.each<[string, Record<string, unknown>]>([
+      // Firebot reports a streak of 1 for a first sub.
+      ["a first sub", { isResub: false, streak: 1 }],
+      // Twitch leaves the streak empty when the viewer does not share it.
+      ["a resub with no shared streak", { isResub: true, streak: null }],
+      ["a resub without the field", { isResub: true }],
+      ["a resub with a streak of 0", { isResub: true, streak: 0 }],
+    ])("LB-100: gives no streak bonus for %s", async (_, data) => {
+      await fire("sub", { subPlan: "1000", ...data });
+      expect(records()).toEqual([awarded(500, { type: "sub", plan: "1000", resub: data.isResub })]);
+    });
+
+    // @spec LB-100, LB-026
+    it("LB-100: records neither for a simulated resub", async () => {
+      await fire("sub", { subPlan: "1000", isResub: true, streak: 5 }, { type: "manual" });
+      expect(records()).toEqual([]);
+    });
+
     // Runs the event and expects success, an OBS update and no record.
     async function expectNothingRecorded(result: ScriptResult) {
       expect(result.success).toBe(true);
@@ -912,6 +959,8 @@ describe("leaderboard", () => {
       ["raid", { viewerCount: 0 }],
       ["raid", { viewerCount: -3 }],
       ["raid", {}],
+      ["watch-streak", { streakCount: 0 }],
+      ["watch-streak", {}],
     ])("LB-025: records nothing for %s earning no points (%j)", async (id, data) => {
       await expectNothingRecorded(await fire(id, data));
     });

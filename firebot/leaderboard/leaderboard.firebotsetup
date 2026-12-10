@@ -1,8 +1,8 @@
 {
   "name": "Leaderboard",
-  "description": "Points, leaderboard and monthly giveaway. Install `leaderboard.js` first, and turn on custom scripts in Settings > Scripts.\n\n**Before importing:** delete any leaderboard events and commands you made by hand, or points count twice.\n\n**After importing**, set up each of your three channel point rewards (a setup cannot create them):\n\n1. Open Preset Effect Lists and open the list for that place.\n2. Copy all effects.\n3. Open the reward, paste the effects and save.\n\nPaste the effect into the reward. A Run Effect List effect records nothing.\n\nImporting again replaces these items and discards your edits to them.",
+  "description": "Points, leaderboard and monthly giveaway. Install `leaderboard.js` first, and turn on custom scripts in Settings > Scripts.\n\n**Before importing:** delete any leaderboard events, commands and timers you made by hand, or points count twice.\n\n**After importing**, set up each of your three channel point rewards (a setup cannot create them):\n\n1. Open Preset Effect Lists and open the list for that place.\n2. Copy all effects.\n3. Open the reward, paste the effects and save.\n\nPaste the effect into the reward. A Run Effect List effect records nothing.\n\nImporting again replaces these items and discards your edits to them.",
   "author": "stream-scripts",
-  "version": 1,
+  "version": 2,
   "requireCurrency": false,
   "importQuestions": [
     {
@@ -16,7 +16,7 @@
     },
     {
       "id": "leaderboard-excluded-users",
-      "question": "Which usernames should earn no chat points and never win the giveaway?",
+      "question": "Which usernames should earn no chat or lurk points and never win the giveaway?",
       "helpText": "Other bots, for example, separated by commas. May be left empty. The streamer and bot accounts are always excluded.",
       "replaceToken": "%%LEADERBOARD_EXCLUDED_USERS%%",
       "answerType": "text",
@@ -60,7 +60,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -100,7 +101,8 @@
                 "endStream": false,
                 "period": "month",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -150,7 +152,8 @@
                 "endStream": true,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -200,7 +203,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "previous",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -232,7 +236,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -260,7 +265,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -288,7 +294,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -316,7 +323,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -344,7 +352,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -372,7 +381,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -400,7 +410,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -428,7 +439,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -456,7 +468,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -484,7 +497,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -512,7 +526,37 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
+              }
+            }
+          ]
+        },
+        "sortTags": []
+      },
+      {
+        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e12",
+        "name": "Leaderboard: Watch Streak",
+        "active": true,
+        "sourceId": "twitch",
+        "eventId": "watch-streak",
+        "effects": {
+          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b19",
+          "list": [
+            {
+              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c19",
+              "type": "firebot:customscript",
+              "active": true,
+              "scriptName": "leaderboard.js",
+              "parameters": {
+                "place": 0,
+                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                "excludedUsers": "",
+                "endStream": false,
+                "period": "all-time",
+                "giveaway": "off",
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -543,7 +587,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -569,7 +614,8 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
@@ -595,14 +641,46 @@
                 "endStream": false,
                 "period": "all-time",
                 "giveaway": "off",
-                "giveawaySupport": false
+                "giveawaySupport": false,
+                "lurk": false
               }
             }
           ]
         }
       }
     ],
-    "timers": [],
+    "timers": [
+      {
+        "id": "a7c1e5f9-2b4d-4c6e-8a0b-7d9f1c3e5a01",
+        "name": "Leaderboard: Lurk points",
+        "active": true,
+        "interval": 600,
+        "requiredChatLines": 0,
+        "onlyWhenLive": true,
+        "effects": {
+          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b20",
+          "list": [
+            {
+              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c20",
+              "type": "firebot:customscript",
+              "active": true,
+              "scriptName": "leaderboard.js",
+              "parameters": {
+                "place": 0,
+                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                "endStream": false,
+                "period": "all-time",
+                "giveaway": "off",
+                "giveawaySupport": false,
+                "lurk": true
+              }
+            }
+          ]
+        },
+        "sortTags": []
+      }
+    ],
     "scheduledTasks": [],
     "variableMacros": [],
     "viewerRoles": [],

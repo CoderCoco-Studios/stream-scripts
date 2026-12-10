@@ -148,9 +148,10 @@ seconds.
 
 Twitch can go on reporting "offline" for a while after a stream starts, which is when the
 first-chatter awards are earned. The Twitch Stream Started event therefore records the time the
-stream went live, and for 5 minutes after it an "offline" or unreadable status counts as live,
-with that time as the stream's start. The Stream Ended event discards it. Without a Stream
-Started event, only Twitch's answer counts.
+stream went live, and for a message arriving in the 5 minutes after it an "offline" or unreadable
+status counts as live, with that time as the stream's start. A message that arrived before the
+event gets no such allowance. The Stream Ended event discards the time. Without a Stream Started
+event, only Twitch's answer counts.
 
 Two rules keep one stream's session apart from the next:
 

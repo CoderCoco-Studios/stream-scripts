@@ -64,22 +64,25 @@ const placements = (place: number) =>
   `sum(CASE WHEN type = 'placement' THEN json_extract(data, '$.place') = ${place} ELSE 0 END)`;
 
 // The leaderboard as shown, added up by the database so that no record has to be read out of it.
-// `between` limits it to records from the first time up to, not including, the second. With one
-// max() in the query, SQLite takes `user` from the row that has it: the viewer's latest name.
+// `between` limits it to records from the first instant up to, not including, the second. Times
+// are compared as instants, since text in different ISO 8601 forms does not sort by time. With
+// one max() in the query, SQLite takes `user` from the row that has it: the viewer's latest name.
 // @spec LB-008, LB-009, LB-010, LB-055
-export function standings(db: Database, between?: [string, string]): Standing[] {
+export function standings(db: Database, between?: [number, number]): Standing[] {
+  // Registered each time, as saving the database forgets it.
+  db.create_function("instant", (at: string) => Date.parse(at));
   const rows =
     db.exec(
-      `SELECT user_id, user, max(at), sum(points), ${placements(1)}, ${placements(2)}, ${placements(3)}
-       FROM points ${between ? "WHERE at >= ? AND at < ?" : ""} GROUP BY user_id`,
+      `SELECT user_id, user, max(instant(at)), sum(points), ${placements(1)}, ${placements(2)}, ${placements(3)}
+       FROM points ${between ? "WHERE instant(at) >= ? AND instant(at) < ?" : ""} GROUP BY user_id`,
       between,
     )[0]?.values ?? [];
-  const viewers = rows.map(([userId, user, at, score, first, second, third]) => ({
+  const viewers = rows.map(([userId, user, latest, score, first, second, third]) => ({
     userId: userId as string,
     name: user as string,
     score: score as number,
     places: [first, second, third] as Viewer["places"],
-    latest: Date.parse(at as string),
+    latest: latest as number,
   }));
   return bestFirst(viewers)
     .slice(0, SHOWN)

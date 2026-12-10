@@ -138,7 +138,13 @@ seconds counts as unreadable and a later answer is ignored, because Firebot drop
 script that runs longer than 10 seconds.
 
 Messages are counted in the order they arrive: one waits for those before it, even when its own
-status is known first.
+status is known first. A message is timed from its arrival, however long it waits, so the
+once-a-minute rule and the stored times do not depend on how fast Twitch answers.
+
+Ending a stream takes its turn in the same order: every message that arrived before the end is
+counted first, and those arriving after it wait until the session is closed. The wait is at most
+the 5 seconds a status check is given, which leaves the End stream run inside Firebot's 10
+seconds.
 
 Twitch can go on reporting "offline" for a while after a stream starts, which is when the
 first-chatter awards are earned. The Twitch Stream Started event therefore records the time the

@@ -634,6 +634,25 @@ describe("chat points", () => {
     ]);
   });
 
+  // @spec LB-039
+  it("LB-039: times a message from its arrival, however long it waits to be counted", async () => {
+    let first!: (stream: unknown) => void;
+    getStream.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
+    const amy = chat("amy");
+    await vi.advanceTimersByTimeAsync(0);
+    await online(); // forgets the pending check, so the next message asks again
+    const bob = chat("bob");
+    await vi.advanceTimersByTimeAsync(4000);
+    first({ startDate: new Date(START) });
+    await Promise.all([amy, bob]);
+    after(MINUTE - 4000);
+    await chat("bob"); // 60 seconds after bob's first message arrived
+    expect(chatters()).toEqual([
+      ["amy", 1, 1],
+      ["bob", 2, 2],
+    ]);
+  });
+
   // @spec LB-029, LB-037
   it("LB-037: skips excluded accounts when handing out places", async () => {
     await chat("thebot", { userId: "901" });
@@ -781,6 +800,51 @@ describe("ending a stream", () => {
     await offline();
     await answer("yes");
     expect(topAwards()).toHaveLength(1);
+  });
+
+  // Carol leads on a tie, and bob's second message is still waiting behind amy's status check.
+  async function queueChat() {
+    await chat("carol");
+    after(1000);
+    await chat("bob");
+    after(MINUTE);
+    let release!: (stream: unknown) => void;
+    getStream.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    await online(); // forgets the live answer, so amy's message asks again
+    const amy = chat("amy");
+    await vi.advanceTimersByTimeAsync(0);
+    await online();
+    const bob = chat("bob");
+    await vi.advanceTimersByTimeAsync(0);
+    return { counted: Promise.all([amy, bob]), release: () => release({ startDate: new Date(START) }) };
+  }
+
+  // @spec LB-040, LB-047
+  it("LB-040: counts chat already waiting before ending, and none that arrives after", async () => {
+    const queued = await queueChat();
+    const ending = endStream();
+    await vi.advanceTimersByTimeAsync(0);
+    const late = chat("dan");
+    await vi.advanceTimersByTimeAsync(0);
+    queued.release();
+    await Promise.all([queued.counted, late]);
+    expect((await ending).effects.at(-1)).toMatchObject({ message: announcement("bob") });
+    expect(topAwards()).toMatchObject([{ user: "bob", data: { messages: 2 } }]);
+    expect(openSessions()).toEqual([]);
+    expect(chatters().map(([user]) => user)).toEqual(["carol", "bob", "amy"]);
+  });
+
+  // @spec LB-040, LB-042
+  it("LB-040: counts chat already waiting before the dialog ends the stream", async () => {
+    await offline(); // no session yet, so no dialog
+    const queued = await queueChat();
+    await offline();
+    await answer("yes");
+    queued.release();
+    await queued.counted;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(topAwards()).toMatchObject([{ user: "bob", data: { messages: 2 } }]);
+    expect(ranEffects().at(-1)).toMatchObject({ message: announcement("bob") });
   });
 
   // @spec LB-043

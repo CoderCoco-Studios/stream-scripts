@@ -23,12 +23,17 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Typecheck and build countdown
-        working-directory: firebot/countdown
+      - name: Typecheck and build every script
+        shell: bash
         run: |
-          npm ci
-          npm run typecheck
-          npm run build
+          for dir in firebot/*/; do
+            (
+              cd "$dir"
+              npm ci
+              npm run typecheck
+              npm run build
+            )
+          done
       - run: npm test
 
   # @spec GEN-003

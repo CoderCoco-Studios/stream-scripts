@@ -45,7 +45,7 @@ Keeps anything from a person's machine or accounts out of the repository.
 ## Key Findings
 
 1. **Bare usernames and profile names are not detected** — `check-generic.mjs:8-16`.
-2. **Pushes to `main` check files only** — `ci.yml:44`.
+2. **Pushes to `main` check files only** — `ci.yml:52`.
 3. **Lockfiles and pull request titles and bodies are not scanned** — `check-generic.mjs:46`.
 
 ## Work Required

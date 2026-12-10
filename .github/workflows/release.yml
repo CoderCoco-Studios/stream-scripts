@@ -125,17 +125,21 @@ jobs:
         with:
           name: summary
           path: ${{ runner.temp }}/summary
-      - name: Build
-        working-directory: firebot/countdown
+      - name: Build every script
         run: |
-          npm ci
-          npm run typecheck
-          npm run build
+          for dir in firebot/*/; do
+            (
+              cd "$dir"
+              npm ci
+              npm run typecheck
+              npm run build
+            )
+          done
       # @spec REL-002
       - name: Package
         run: |
           mkdir package
-          cp firebot/countdown/dist/*.js installer/install.ps1 package/
+          cp firebot/*/dist/*.js installer/install.ps1 package/
           echo "$TAG" > package/VERSION
           (cd package && zip -r ../stream-scripts.zip .)
       - name: Assemble the release notes

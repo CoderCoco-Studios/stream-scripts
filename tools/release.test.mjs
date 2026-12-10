@@ -67,11 +67,20 @@ describe("release notes", () => {
 });
 
 describe("release workflow", () => {
+  // Every script folder is checked and built by one loop, so none has to be named.
+  const buildsEveryScript = (workflow) => {
+    expect(workflow).toMatch(/for dir in firebot\/\*\/; do\s+\(\s+cd "\$dir"\s+npm ci\s+npm run typecheck\s+npm run build\s+\)\s+done/);
+    expect(workflow).not.toContain("firebot/countdown");
+  };
+
   // @spec REL-001
-  it("REL-001: CI tests on Linux and Windows", () => {
+  it("REL-001: CI builds every script and tests on Linux and Windows", () => {
     expect(ci).toContain("os: [ubuntu-latest, windows-latest]");
     expect(ci).toContain("pull_request:");
     expect(ci).toContain("npm test");
+    // Windows runners default to PowerShell.
+    expect(ci).toContain("shell: bash");
+    buildsEveryScript(ci);
   });
 
   // @spec REL-012
@@ -82,8 +91,9 @@ describe("release workflow", () => {
   });
 
   // @spec REL-002
-  it("REL-002: packages the scripts, installer and version", () => {
-    expect(release).toContain("cp firebot/countdown/dist/*.js installer/install.ps1 package/");
+  it("REL-002: packages every script, the installer and version", () => {
+    buildsEveryScript(job("publish"));
+    expect(release).toContain("cp firebot/*/dist/*.js installer/install.ps1 package/");
     expect(release).toContain('echo "$TAG" > package/VERSION');
   });
 

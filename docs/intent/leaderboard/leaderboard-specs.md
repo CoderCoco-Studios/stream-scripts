@@ -79,7 +79,7 @@
 
 ## Stream start and dialog failures
 
-- [x] **LB-051**: While less than 5 minutes have passed since the latest Twitch stream started event, with no stream ended event after it, the leaderboard script shall treat an offline or unreadable stream status as live, with the stream starting at the time of that event.
+- [x] **LB-051**: When a chat message arrives at or less than 5 minutes after the latest Twitch stream started event, with no stream ended event since, the leaderboard script shall treat an offline or unreadable stream status as live, with the stream starting at the time of that event.
 - [x] **LB-052**: When the Twitch stream started event runs the script, the leaderboard script shall store the time in `points.sqlite` and return no effects, and if the event is simulated or fired manually it shall change nothing.
 - [x] **LB-053**: If the dialog is answered `yes` and ending the session cannot be saved, then the leaderboard script shall show a Firebot error popup saying the stream was not ended and to use End stream.
 - [x] **LB-054**: When the dialog is cancelled or answered with anything other than `yes`, the leaderboard script shall write a line to Firebot's log saying the stream was not ended.

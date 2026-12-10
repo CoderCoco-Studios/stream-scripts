@@ -514,6 +514,18 @@ describe("stream started event", () => {
     expect(chatters()).toEqual([]);
   });
 
+  // @spec LB-051, LB-031
+  it("LB-051: does not apply the event to a message that arrived before it", async () => {
+    let release!: (stream: unknown) => void;
+    getStream.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    const amy = chat("amy");
+    await vi.advanceTimersByTimeAsync(1000);
+    await online();
+    release(null);
+    await amy;
+    expect(chatters()).toEqual([]);
+  });
+
   // @spec LB-051
   it("LB-051: keeps one session when Twitch catches up", async () => {
     await online();

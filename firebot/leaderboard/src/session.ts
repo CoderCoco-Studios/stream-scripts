@@ -68,12 +68,14 @@ export function forgetStreamStarted(db: Database): true | undefined {
   return db.getRowsModified() > 0 ? true : undefined;
 }
 
-// When the stream went live, if Firebot said so in the last few minutes. Twitch can go on
-// reporting "offline" for that long.
+// When the stream went live, if Firebot said so in the few minutes before `at`. Twitch can go on
+// reporting "offline" for that long. A start later than `at` does not count: a session would then
+// hold activity older than its stream, and ending it would not stop that stream opening another.
 // @spec LB-051
-export function justStartedAt(db: Database, now: number): number | undefined {
+export function justStartedAt(db: Database, at: number): number | undefined {
   const since = Date.parse(String(row(db, "SELECT live_since FROM stream_online")?.[0]));
-  return now - since < TRUST_STREAM_STARTED_MS ? since : undefined;
+  const age = at - since;
+  return age >= 0 && age < TRUST_STREAM_STARTED_MS ? since : undefined;
 }
 
 function close(db: Database, sessionId: string, outcome: "ended" | "expired", now: Date): void {

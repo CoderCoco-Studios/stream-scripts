@@ -61,7 +61,7 @@ function Get-Answer($question, $saved) {
 function Install-Setup($file, $target, $saved) {
     $destination = Join-Path $target $file.Name
     $setup = [System.IO.File]::ReadAllText($file.FullName, $utf8) | ConvertFrom-Json
-    $questions = @($setup.importQuestions)
+    $questions = @($setup.importQuestions | Where-Object { $_ })
     if ($questions.Count -eq 0) {
         Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
         return

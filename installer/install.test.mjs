@@ -23,13 +23,14 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  // `contents` maps a shipped file name to its text; other files contain the version.
+  // `contents` maps a shipped file name to its text; other files contain the version, and a
+  // setup file is JSON, as Firebot's are.
   function release(version, names, contents = {}) {
     const dir = join(root, `release-${version}`);
     mkdirSync(dir);
     copyFileSync(join(here, "install.ps1"), join(dir, "install.ps1"));
     writeFileSync(join(dir, "VERSION"), version);
-    names.forEach((name) => writeFileSync(join(dir, name), contents[name] ?? version));
+    names.forEach((name) => writeFileSync(join(dir, name), contents[name] ?? (name.endsWith(".firebotsetup") ? JSON.stringify({ version }) : version)));
     const zip = join(root, `${version}.zip`);
     const tar = join(process.env.SystemRoot, "System32", "tar.exe");
     execFileSync(tar, ["-a", "-cf", zip, "-C", dir, "install.ps1", "VERSION", ...names]);

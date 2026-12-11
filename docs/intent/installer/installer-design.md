@@ -15,12 +15,42 @@ the Firebot scripts folder.
 `install.cmd` downloads the release zip (or copies `STREAM_SCRIPTS_ZIP`), unpacks it to a fresh
 temporary folder and runs `install.ps1`. The PowerShell script finds the logged-in profile in
 `global-settings.json` (or uses `FIREBOT_SCRIPTS_DIR`), copies the shipped scripts and Firebot
-setup files, removes files a previous manifest lists that are no longer shipped, and writes
-`stream-scripts.manifest.json`. It prints the path of each setup file, which the user imports in
-Firebot by hand.
+setup files, removes files a previous manifest lists that are no longer shipped, fills the setup
+files' answers, writes `stream-scripts.manifest.json`, and starts Firebot on each setup file.
 
 The zip layout (`*.js`, `*.firebotsetup`, `install.ps1`, `VERSION`) is the contract with the
 release component.
+
+### Setup answers
+
+A shipped setup file keeps its import questions, so it can still be imported on its own and
+Firebot asks them. The installer answers them instead: for each question it replaces the
+question's `replaceToken` in the copy it writes to the scripts folder and drops the questions, so
+Firebot's import dialog has nothing to fill in. The zip is never modified. A question's answer is
+the first of:
+
+1. the environment variable `STREAM_SCRIPTS_` plus the question's id in upper case with `-`
+   changed to `_` (id `leaderboard-text-source` reads `STREAM_SCRIPTS_LEADERBOARD_TEXT_SOURCE`);
+2. the value saved under that id in `stream-scripts.settings.json` in the scripts folder by an
+   earlier install;
+3. the question's own default answer, else empty.
+
+After a successful install the answers used are saved to that settings file, so an update keeps
+them. The settings file records the user's choices, not the release's contents: it is never listed
+in the manifest and never removed. A setup file without questions is copied as it is.
+
+### Launching Firebot
+
+Firebot opens its import dialog for a `.firebotsetup` passed on its command line, or to a second
+launch while it is already running. The dialog has no questions to answer, so the user's only
+step is its **Import Setup** button. The installer starts Firebot (path from `FIREBOT_EXE`, else
+the standard per-user install location) once per setup file, after the files are in place. When
+Firebot cannot be found or started, or `STREAM_SCRIPTS_NO_LAUNCH` is set, the installer prints the
+setup file's path instead and still succeeds.
+
+Removing what an import created is Firebot's own **File > Firebot Setups > Remove Firebot Setup**
+with the same installed file, which is why the installer leaves the setup file in the scripts
+folder.
 
 ## Decisions & Alternatives
 
@@ -30,7 +60,9 @@ release component.
 | Removing old files | Only names in the previous manifest | Clearing the folder | [inferred] The folder holds other people's scripts |
 | Shipped filenames | Always overwritten | Refusing on collision | [inferred] The shipped names belong to the installer |
 | Where setup files go | The scripts folder | Downloads; a folder of their own | Firebot's script settings open that folder in one click, and its script list shows only `.js` files |
-| Importing setup files | Left to the user | Writing Firebot's configuration files | Import asks questions, and Firebot overwrites its files while running |
+| Importing setup files | Start Firebot on the file; the user clicks Import | Writing Firebot's configuration files; a startup script calling Firebot's private import handler | Firebot has no unattended import. Its files are overwritten while it runs and their schema is internal; the private handler is untested and can break on any update |
+| Setup questions | The installer answers the file's questions from env vars, saved settings, then the question's default, and installs a copy without them | Questions asked in the dialog; a second, question-free file shipped beside the first | One command with nothing to type, answers survive updates, and the file stays importable by hand with its questions |
+| Where answers persist | `stream-scripts.settings.json` beside the scripts | Environment only; Firebot's configuration | Survives updates without touching Firebot's files |
 
 ## Open Questions & Future Decisions
 

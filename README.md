@@ -10,7 +10,9 @@ The guides live on the documentation site: <https://codercoco-studios.github.io/
 The pages are in `site/`. To preview them, run `npm install`, then `npm run dev`, in `site/`.
 The site publishes on every push to `main`.
 
-One-time step: in the repository's Settings > Pages, set Source to GitHub Actions.
+One-time step: in the repository's Settings > Pages, set Source to GitHub Actions. If a push to
+`main` came first, its `site` run failed; run it again, or start the workflow by hand on `main`
+(`gh workflow run site.yml`).
 
 ## Cut a release
 

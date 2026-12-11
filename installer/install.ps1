@@ -59,9 +59,12 @@ function Get-Answer($question, $saved) {
     elseif ($question.answer) { $suggestion = [string]$question.answer }
     if ($env:STREAM_SCRIPTS_NO_PROMPT) { return $suggestion }
 
+    # Written with Write-Host: Read-Host's own prompt is not shown when input is redirected.
+    Write-Host $question.question
     if ($question.helpText) { Write-Host $question.helpText }
+    Write-Host "Suggested: [$suggestion]  (Enter keeps it, - clears it)"
     $reply = $null
-    try { $reply = Read-Host "$($question.question) [$suggestion] (Enter keeps it, - clears it)" }
+    try { $reply = Read-Host 'Answer' }
     catch { return $suggestion }
     if ($null -eq $reply -or $reply -eq '') { return $suggestion }
     if ($reply -eq '-') { return '' }

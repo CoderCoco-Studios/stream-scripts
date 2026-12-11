@@ -1,33 +1,18 @@
 # stream-scripts
-Scripts for my streams (Firebot, OBS)
 
+Scripts for my streams (Firebot, OBS).
 
-## Install or update (Windows)
+The guides live on the documentation site: <https://codercoco-studios.github.io/stream-scripts/>. To install or update the scripts, see the
+[install guide](https://codercoco-studios.github.io/stream-scripts/install).
 
-Run this in PowerShell. The same command installs and updates:
+## Documentation site
 
-```powershell
-curl.exe -fsSL -o "$env:TEMP\install.cmd" https://github.com/CoderCoco-Studios/stream-scripts/releases/latest/download/install.cmd; if ($?) { & "$env:TEMP\install.cmd" }
-```
+The pages are in `site/`. To preview them, run `npm install`, then `npm run dev`, in `site/`.
+The site publishes on every push to `main`.
 
-The scripts go into the `scripts` folder of the logged-in Firebot profile. The installer
-overwrites files named like the ones it ships (`countdown-start.js`, `countdown-tick.js`,
-`leaderboard.js`, `leaderboard.firebotsetup`) and removes ones it shipped earlier; other files are left alone. The download
-needs the repository to be public.
-
-The installer also puts `leaderboard.firebotsetup` there, answers its questions, and opens Firebot on it.
-Click **Import Setup** in Firebot to create the leaderboard's events and commands; see the
-[leaderboard setup](firebot/leaderboard/README.md#import-the-setup-recommended). To set the answers, set
-these environment variables before running the installer; it remembers them for updates:
-
-| Variable | Answer |
-|---|---|
-| `STREAM_SCRIPTS_LEADERBOARD_TEXT_SOURCE` | OBS text source name (default `Leaderboard`) |
-| `STREAM_SCRIPTS_LEADERBOARD_EXCLUDED_USERS` | Usernames that earn no points, comma separated |
-| `STREAM_SCRIPTS_LEADERBOARD_FISHING_BOT` | Account that announces LurkBaits catches |
-
-Set `STREAM_SCRIPTS_NO_LAUNCH=1` to skip opening Firebot. To undo an import, use
-**File > Firebot Setups > Remove Firebot Setup** and choose the installed `leaderboard.firebotsetup`.
+One-time step: in the repository's Settings > Pages, set Source to GitHub Actions. If a push to
+`main` came first, its `site` run failed; run it again, or start the workflow by hand on `main`
+(`gh workflow run site.yml`).
 
 ## Cut a release
 

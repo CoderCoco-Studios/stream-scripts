@@ -1,0 +1,57 @@
+name: site
+
+# @spec SITE-019
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# @spec SITE-018
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # @spec SITE-013, SITE-016, SITE-017
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # For configure-pages, which asks GitHub Pages for the site's base path.
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/configure-pages@v6
+        id: pages
+      - run: npm ci
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+        env:
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/.vitepress/dist
+
+  # @spec SITE-013, SITE-014, SITE-015
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

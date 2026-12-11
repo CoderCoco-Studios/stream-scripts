@@ -1,0 +1,17 @@
+// @spec SITE-002, SITE-003
+export default [
+  { text: "Install", link: "/install" },
+  {
+    text: "Leaderboard",
+    items: [
+      { text: "Setup", link: "/leaderboard/" },
+      { text: "Points", link: "/leaderboard/points" },
+      { text: "Fishing points", link: "/leaderboard/fishing" },
+      { text: "Giveaway", link: "/leaderboard/giveaway" },
+      { text: "Ending a stream", link: "/leaderboard/ending-a-stream" },
+      { text: "Manual setup", link: "/leaderboard/manual-setup" },
+      { text: "Data and troubleshooting", link: "/leaderboard/data" },
+    ],
+  },
+  { text: "Countdown", link: "/countdown" },
+];

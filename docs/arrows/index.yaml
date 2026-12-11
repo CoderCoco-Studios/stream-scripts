@@ -1,9 +1,9 @@
 schema_version: 2
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 
 taxonomy:
   scripts: [countdown, leaderboard]
-  delivery: [release, installer]
+  delivery: [release, installer, site]
   repository: [generic]
 
 arrows:
@@ -61,6 +61,17 @@ arrows:
     blockedBy: []
     detail: generic.md
     next: null
+    drift: null
+  site:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-11
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: []
+    detail: site.md
+    next: "Turn on GitHub Pages and check the first publish"
     drift: null
 
 unmapped:

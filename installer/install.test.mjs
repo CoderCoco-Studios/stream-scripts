@@ -23,21 +23,25 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  function release(version, names) {
+  // `contents` maps a shipped file name to its text; other files contain the version, and a
+  // setup file is JSON, as Firebot's are.
+  function release(version, names, contents = {}) {
     const dir = join(root, `release-${version}`);
     mkdirSync(dir);
     copyFileSync(join(here, "install.ps1"), join(dir, "install.ps1"));
     writeFileSync(join(dir, "VERSION"), version);
-    names.forEach((name) => writeFileSync(join(dir, name), version));
+    names.forEach((name) => writeFileSync(join(dir, name), contents[name] ?? (name.endsWith(".firebotsetup") ? JSON.stringify({ version }) : version)));
     const zip = join(root, `${version}.zip`);
     const tar = join(process.env.SystemRoot, "System32", "tar.exe");
     execFileSync(tar, ["-a", "-cf", zip, "-C", dir, "install.ps1", "VERSION", ...names]);
     return zip;
   }
 
-  function install(zip) {
-    const env = { ...process.env, APPDATA: appData, STREAM_SCRIPTS_ZIP: zip };
+  // Never launches the real Firebot unless a test passes its own FIREBOT_EXE.
+  function install(zip, extraEnv = {}) {
+    const env = { ...process.env, APPDATA: appData, STREAM_SCRIPTS_ZIP: zip, STREAM_SCRIPTS_NO_LAUNCH: "1", ...extraEnv };
     delete env.FIREBOT_SCRIPTS_DIR;
+    for (const [name, value] of Object.entries(extraEnv)) if (value === undefined) delete env[name];
     return spawnSync("cmd.exe", ["/d", "/c", join(here, "install.cmd")], { env, encoding: "utf8" });
   }
 
@@ -88,6 +92,110 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(result.stdout).toContain("Installed stream-scripts v1");
     const manifest = readFileSync(join(scripts, "stream-scripts.manifest.json"), "utf8").replace(/^﻿/, "");
     expect(JSON.parse(manifest)).toEqual({ version: "v1", files: ["a.js"] });
+  });
+
+  const QUESTION = (id, replaceToken, extra = {}) => ({ id, question: id, replaceToken, answerType: "text", ...extra });
+  const setupFile = (questions = [QUESTION("my-name", "%%MY_NAME%%", { defaultAnswer: "Default" })]) =>
+    JSON.stringify({ name: "s", importQuestions: questions, components: { events: [{ name: "hi %%MY_NAME%% and %%MY_NAME%%" }] } });
+  const installedSetup = () => JSON.parse(readFileSync(join(scripts, "a.firebotsetup"), "utf8").replace(/^\uFEFF/, ""));
+  const settings = () => JSON.parse(readFileSync(join(scripts, "stream-scripts.settings.json"), "utf8").replace(/^\uFEFF/, ""));
+
+  // @spec INST-007
+  it("INST-007: answers a setup's questions in the installed copy only", () => {
+    const zip = release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": setupFile() });
+    expect(install(zip).status).toBe(0);
+    const installed = installedSetup();
+    expect(installed.importQuestions).toEqual([]);
+    expect(installed.components.events[0].name).toBe("hi Default and Default");
+    expect(readFileSync(join(root, "release-v1", "a.firebotsetup"), "utf8")).toBe(setupFile());
+  });
+
+  // @spec INST-007
+  it("INST-007: escapes an answer so the setup stays valid JSON", () => {
+    const zip = release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": setupFile() });
+    const answer = 'say "hi" \\ back';
+    expect(install(zip, { STREAM_SCRIPTS_MY_NAME: answer }).status).toBe(0);
+    expect(installedSetup().components.events[0].name).toBe(`hi ${answer} and ${answer}`);
+  });
+
+  // @spec INST-007
+  it("INST-007: copies a setup that has no questions unchanged", () => {
+    const plain = JSON.stringify({ name: "s", components: {} });
+    expect(install(release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": plain })).status).toBe(0);
+    expect(JSON.parse(readFileSync(join(scripts, "a.firebotsetup"), "utf8").replace(/^\uFEFF/, ""))).toEqual(JSON.parse(plain));
+  });
+
+  // @spec INST-008
+  it("INST-008: answers from the environment, else saved settings, else the question's default, else empty", () => {
+    const noDefault = setupFile([QUESTION("my-name", "%%MY_NAME%%")]);
+    expect(install(release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": noDefault })).status).toBe(0);
+    expect(installedSetup().components.events[0].name).toBe("hi  and ");
+
+    const withDefault = release("v2", ["a.js", "a.firebotsetup"], { "a.firebotsetup": setupFile() });
+    rmSync(join(scripts, "stream-scripts.settings.json"));
+    expect(install(withDefault).status).toBe(0);
+    expect(installedSetup().components.events[0].name).toBe("hi Default and Default");
+
+    expect(install(withDefault, { STREAM_SCRIPTS_MY_NAME: "Env" }).status).toBe(0);
+    expect(installedSetup().components.events[0].name).toBe("hi Env and Env");
+
+    expect(install(withDefault).status).toBe(0);
+    expect(installedSetup().components.events[0].name).toBe("hi Env and Env");
+    expect(install(withDefault, { STREAM_SCRIPTS_MY_NAME: "Newer" }).status).toBe(0);
+    expect(installedSetup().components.events[0].name).toBe("hi Newer and Newer");
+  });
+
+  // @spec INST-009
+  it("INST-009: saves the answers, keeps them out of the manifest and keeps them when the release changes", () => {
+    const zip = release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": setupFile() });
+    expect(install(zip, { STREAM_SCRIPTS_MY_NAME: "Kept" }).status).toBe(0);
+    expect(settings()).toEqual({ "my-name": "Kept" });
+    const manifest = readFileSync(join(scripts, "stream-scripts.manifest.json"), "utf8").replace(/^\uFEFF/, "");
+    expect(JSON.parse(manifest).files).not.toContain("stream-scripts.settings.json");
+    expect(install(release("v2", ["a.js"])).status).toBe(0);
+    expect(settings()).toEqual({ "my-name": "Kept" });
+  });
+
+  describe("launching Firebot", () => {
+    let fake, log;
+    beforeEach(() => {
+      log = join(root, "launched.txt");
+      fake = join(root, "fake-firebot.cmd");
+      writeFileSync(fake, `@echo off\r\necho %~1>> "${log}"\r\n`);
+    });
+    const waitForLog = () => {
+      for (let i = 0; i < 100 && !existsSync(log); i++) spawnSync("ping.exe", ["-n", "1", "127.0.0.1"]);
+      return existsSync(log) ? readFileSync(log, "utf8").trim() : "";
+    };
+
+    // @spec INST-010
+    it("INST-010: starts Firebot with the installed setup file", () => {
+      const zip = release("v1", ["a.js", "a.firebotsetup"]);
+      const result = install(zip, { STREAM_SCRIPTS_NO_LAUNCH: undefined, FIREBOT_EXE: fake });
+      expect(result.status, result.stderr).toBe(0);
+      expect(waitForLog()).toBe(join(scripts, "a.firebotsetup"));
+      // Printed even when launched: Firebot can miss the path while it is still starting.
+      expect(result.stdout).toContain(`import (File > Firebot Setups): ${join(scripts, "a.firebotsetup")}`);
+    });
+
+    // @spec INST-010
+    it("INST-010: does not start Firebot when STREAM_SCRIPTS_NO_LAUNCH is set", () => {
+      const zip = release("v1", ["a.js", "a.firebotsetup"]);
+      expect(install(zip, { FIREBOT_EXE: fake }).status).toBe(0);
+      expect(existsSync(log)).toBe(false);
+    });
+
+    // @spec INST-011
+    it("INST-011: still succeeds and prints the setup path when Firebot is not found", () => {
+      const zip = release("v1", ["a.js", "a.firebotsetup"]);
+      const result = install(zip, {
+        STREAM_SCRIPTS_NO_LAUNCH: undefined,
+        FIREBOT_EXE: join(root, "missing.exe"),
+        LOCALAPPDATA: join(root, "no-local"),
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain(join(scripts, "a.firebotsetup"));
+    });
   });
 
   // @spec INST-005

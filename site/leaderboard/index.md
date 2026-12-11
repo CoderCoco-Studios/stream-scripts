@@ -14,7 +14,8 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 
 1. Install the scripts with the [one-line installer](/install).
    It puts `leaderboard.js` and `leaderboard.firebotsetup` in your Firebot profile's `scripts`
-   folder and prints the setup file's path. You can also
+   folder, answers the setup's questions and opens Firebot on it (see the
+   [install guide](/install#setup-answers) for the answers). You can also
    [download the setup file](https://github.com/CoderCoco-Studios/stream-scripts/releases/latest/download/leaderboard.firebotsetup)
    on its own; `leaderboard.js` still has to be in the `scripts` folder.
 2. Turn on custom scripts in Settings > Scripts.
@@ -22,12 +23,13 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 4. **If you made any of these events, commands or timers by hand, delete them first.** The
    import does not replace them, so a hand-made event beside the imported one awards **double
    points**.
-5. In Firebot, open **File > Firebot Setups > Import Firebot Setup...** and choose the file.
-   Answer the three questions:
-   - the exact name of the OBS text source (filled in as `Leaderboard`);
-   - usernames to exclude from chat points, lurk points and the giveaway, such as other bots,
-     separated by commas. It can stay empty;
-   - the account that announces [LurkBaits catches](/leaderboard/fishing). It can stay empty.
+5. In Firebot, click **Import Setup** in the window the installer opened. If it did not open, use
+   **File > Firebot Setups > Import Firebot Setup...** and choose the installed file. The
+   installer has already answered the setup's three questions: the OBS text source name,
+   the usernames to exclude from chat points, lurk points and the giveaway, and the account that
+   announces [LurkBaits catches](/leaderboard/fishing). If you import the downloaded file
+   yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, and the other
+   two can stay empty.
 6. Create three channel point rewards, for first, second and third, and limit each to one
    redemption per stream in its Twitch settings. Setups cannot create rewards, so add the effect
    to each one (skip a reward that already has it):

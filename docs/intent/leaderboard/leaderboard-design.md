@@ -578,7 +578,7 @@ line carries no viewer names or IDs.
 Using the script takes a dozen or more triggers, each with the same effect and slightly different
 parameters. `firebot/leaderboard/leaderboard.firebotsetup` is a Firebot setup file that creates
 them in one import (File > Firebot Setups > Import Firebot Setup). It is plain JSON, checked in
-as written, and tested against the script's parameter definitions.
+as written, and tested against the script's parameter definitions. It keeps its import questions so it can be imported on its own; the installer answers them and opens Firebot on it (see the installer design).
 
 | Component | Contents |
 |---|---|

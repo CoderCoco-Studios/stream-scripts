@@ -14,6 +14,10 @@ updates them in the logged-in Firebot profile.
 A script that needs many Firebot triggers comes with a Firebot setup file, which creates them in
 one import.
 
+A documentation site, built from pages in the repository and published to GitHub Pages on every
+change to `main`, holds the install and setup guides. Each guide lives there once; a README
+gives a summary and links to it.
+
 A script that has to remember things between streams keeps them in a data file in the Firebot
 profile, separate from the installed scripts, so installing an update leaves it alone.
 
@@ -44,6 +48,8 @@ flowchart LR
     release --> installer[installer]
     installer --> firebot[Firebot profile]
     generic[generic check] -.guards.-> release
+    generic -.guards.-> site[documentation site]
+    site -.guides.-> firebot
 ```
 
 | Component | Design | Specs |
@@ -53,6 +59,7 @@ flowchart LR
 | installer | [design](intent/installer/installer-design.md) | [`INST-*`](intent/installer/installer-specs.md) |
 | release | [design](intent/release/release-design.md) | [`REL-*`](intent/release/release-specs.md) |
 | generic | [design](intent/generic/generic-design.md) | [`GEN-*`](intent/generic/generic-specs.md) |
+| site | [design](intent/site/site-design.md) | [`SITE-*`](intent/site/site-specs.md) |
 
 ## Key Design Decisions
 

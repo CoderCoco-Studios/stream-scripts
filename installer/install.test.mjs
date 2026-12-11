@@ -195,6 +195,11 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     const tagged = () =>
       JSON.stringify({ name: "s", components: { commands: [{ sortTags: [TAG.id] }] }, streamScriptsSortTags: { commands: [TAG] } });
     const tagsPath = () => join(scripts, "..", "sort-tags.json");
+    // The profile folder exists before an install; the test setup only makes the Firebot folder.
+    const seedTags = (text) => {
+      mkdirSync(join(scripts, ".."), { recursive: true });
+      writeFileSync(tagsPath(), text);
+    };
     const tagsFile = () => JSON.parse(readFileSync(tagsPath(), "utf8").replace(/^\uFEFF/, ""));
     const run = (extraEnv = {}) =>
       install(release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": tagged() }), { STREAM_SCRIPTS_FIREBOT_RUNNING: "0", ...extraEnv });
@@ -211,7 +216,7 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
 
     // @spec INST-014
     it("INST-014: keeps other tags and lists, and adds a tag once", () => {
-      writeFileSync(tagsPath(), JSON.stringify({ commands: [{ id: "x", name: "Other" }], events: [{ id: "e", name: "E" }] }));
+      seedTags(JSON.stringify({ commands: [{ id: "x", name: "Other" }], events: [{ id: "e", name: "E" }] }));
       expect(run().status).toBe(0);
       expect(run().status).toBe(0);
       expect(tagsFile()).toEqual({ commands: [{ id: "x", name: "Other" }, TAG], events: [{ id: "e", name: "E" }] });
@@ -219,7 +224,7 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
 
     // @spec INST-014
     it("INST-014: does not add a tag whose id is already there under another name", () => {
-      writeFileSync(tagsPath(), JSON.stringify({ commands: [{ id: TAG.id, name: "Renamed" }] }));
+      seedTags(JSON.stringify({ commands: [{ id: TAG.id, name: "Renamed" }] }));
       expect(run().status).toBe(0);
       expect(tagsFile()).toEqual({ commands: [{ id: TAG.id, name: "Renamed" }] });
     });
@@ -234,7 +239,7 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
 
     // @spec INST-015
     it("INST-015: never overwrites a tag file it cannot read", () => {
-      writeFileSync(tagsPath(), "{ not json");
+      seedTags("{ not json");
       const result = run();
       expect(result.status, result.stderr).toBe(0);
       expect(readFileSync(tagsPath(), "utf8")).toBe("{ not json");

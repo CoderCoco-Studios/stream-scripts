@@ -31,14 +31,17 @@ the first of:
 
 1. the environment variable `STREAM_SCRIPTS_` plus the question's id in upper case with `-`
    changed to `_` (id `leaderboard-text-source` reads `STREAM_SCRIPTS_LEADERBOARD_TEXT_SOURCE`);
-2. the value saved under that id in `stream-scripts.settings.json` in the scripts folder by an
-   earlier install;
-3. the question's own default answer, else empty.
+2. the user's reply to a prompt in the installer's console. The prompt shows the question, its
+   help text and a suggestion: the value saved under that id in `stream-scripts.settings.json` in
+   the scripts folder by an earlier install, else the question's own default answer, else empty.
+   Enter accepts the suggestion and `-` answers with an empty value. When there is no console to
+   read, or `STREAM_SCRIPTS_NO_PROMPT` is set, the suggestion is the answer.
 
-After a successful install the answers used are saved to that settings file, so an update keeps
-them. The settings file records the user's choices, not the release's contents: it is never listed
-in the manifest and never removed. An empty environment variable counts as unset on Windows, so
-clearing a saved answer means editing its value to `""` in the settings file. A setup file without questions is copied as it is.
+An environment variable skips its prompt, so an unattended run sets them all.
+
+After a successful install the answers used are saved to that settings file, so an update offers
+them again. The settings file records the user's choices, not the release's contents: it is never
+listed in the manifest and never removed. A setup file without questions is copied as it is.
 
 ### Launching Firebot
 
@@ -64,6 +67,7 @@ folder.
 | Where setup files go | The scripts folder | Downloads; a folder of their own | Firebot's script settings open that folder in one click, and its script list shows only `.js` files |
 | Importing setup files | Start Firebot on the file; the user clicks Import | Writing Firebot's configuration files; a startup script calling Firebot's private import handler | Firebot has no unattended import. Its files are overwritten while it runs and their schema is internal; the private handler is untested and can break on any update |
 | Setup questions | The installer answers the file's questions from env vars, saved settings, then the question's default, and installs a copy without them | Questions asked in the dialog; a second, question-free file shipped beside the first | One command with nothing to type, answers survive updates, and the file stays importable by hand with its questions |
+| Asking | In the installer's console, suggesting the saved or default value | In Firebot's import dialog, which saves nothing | The installer already owns the answers; asking there lets an update offer the last ones, and the import stays a single click |
 | Where answers persist | `stream-scripts.settings.json` beside the scripts | Environment only; Firebot's configuration | Survives updates without touching Firebot's files |
 
 ## Open Questions & Future Decisions

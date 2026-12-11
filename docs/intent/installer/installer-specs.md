@@ -7,7 +7,9 @@
 - [x] **INST-005**: If Firebot or the release cannot be found, then the installer shall exit with an error message.
 - [x] **INST-006**: When installation succeeds, the installer shall print the path of each Firebot setup file it installed, whether or not it launched Firebot.
 - [x] **INST-007**: When copying a Firebot setup file that has import questions, the installer shall replace each question's token in the installed copy with its answer, escaped for a JSON string, remove the questions from that copy, and leave the release's own file unchanged.
-- [x] **INST-008**: The installer shall take each answer from the environment variable `STREAM_SCRIPTS_` plus the question id in upper case with `-` changed to `_`, else from the saved settings under that id, else from the question's default answer, else empty.
+- [x] **INST-008**: The installer shall take each answer from the environment variable `STREAM_SCRIPTS_` plus the question id in upper case with `-` changed to `_`, else from the user's reply to a prompt for that question.
 - [x] **INST-009**: When installation succeeds, the installer shall save the answers it used to `stream-scripts.settings.json` in the scripts folder, and shall not list that file in the manifest or remove it.
 - [x] **INST-010**: When installation succeeds, the installer shall start Firebot with each installed setup file as its argument, unless `STREAM_SCRIPTS_NO_LAUNCH` is set.
 - [x] **INST-011**: If Firebot cannot be found or started, then the installer shall still succeed and print the path of each setup file to import by hand.
+- [x] **INST-012**: When a question has no environment variable, the installer shall ask it in its console, showing the question and its help text and suggesting the saved answer, else the question's default answer, else empty; Enter shall accept the suggestion and `-` shall give an empty answer.
+- [x] **INST-013**: If `STREAM_SCRIPTS_NO_PROMPT` is set or the console cannot be read, then the installer shall use the suggested answer without asking.

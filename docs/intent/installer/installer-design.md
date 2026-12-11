@@ -37,16 +37,18 @@ the first of:
 
 After a successful install the answers used are saved to that settings file, so an update keeps
 them. The settings file records the user's choices, not the release's contents: it is never listed
-in the manifest and never removed. A setup file without questions is copied as it is.
+in the manifest and never removed. An empty environment variable counts as unset on Windows, so
+clearing a saved answer means editing its value to `""` in the settings file. A setup file without questions is copied as it is.
 
 ### Launching Firebot
 
 Firebot opens its import dialog for a `.firebotsetup` passed on its command line, or to a second
 launch while it is already running. The dialog has no questions to answer, so the user's only
 step is its **Import Setup** button. The installer starts Firebot (path from `FIREBOT_EXE`, else
-the standard per-user install location) once per setup file, after the files are in place. When
-Firebot cannot be found or started, or `STREAM_SCRIPTS_NO_LAUNCH` is set, the installer prints the
-setup file's path instead and still succeeds.
+the standard per-user install location) once per setup file, after the files are in place. The
+installer always prints each setup file's path too, because a Firebot that is still starting can
+miss the path it was given. When Firebot cannot be found or started, or `STREAM_SCRIPTS_NO_LAUNCH`
+is set, it prints the path alone and still succeeds.
 
 Removing what an import created is Firebot's own **File > Firebot Setups > Remove Firebot Setup**
 with the same installed file, which is why the installer leaves the setup file in the scripts

@@ -72,7 +72,7 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
   });
 
   // @spec INST-001, INST-006
-  it("INST-001, INST-006: installs setup files and says where they are when it does not launch Firebot", () => {
+  it("INST-001, INST-006: installs setup files and says where they are", () => {
     const result = install(release("v1", ["a.js", "a.firebotsetup"]));
     expect(result.status, result.stderr).toBe(0);
     expect(existsSync(join(scripts, "a.firebotsetup"))).toBe(true);
@@ -174,6 +174,8 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
       const result = install(zip, { STREAM_SCRIPTS_NO_LAUNCH: undefined, FIREBOT_EXE: fake });
       expect(result.status, result.stderr).toBe(0);
       expect(waitForLog()).toBe(join(scripts, "a.firebotsetup"));
+      // Printed even when launched: Firebot can miss the path while it is still starting.
+      expect(result.stdout).toContain(`import (File > Firebot Setups): ${join(scripts, "a.firebotsetup")}`);
     });
 
     // @spec INST-010

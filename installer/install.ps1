@@ -149,18 +149,15 @@ try {
     if (-not $env:STREAM_SCRIPTS_NO_LAUNCH -and $setups.Count -gt 0) { $firebot = Find-Firebot }
     foreach ($setup in $setups) {
         $path = Join-Path $target $setup.Name
-        $launched = $false
         if ($firebot) {
             try {
                 Start-Process -FilePath $firebot -ArgumentList "`"$path`"" | Out-Null
-                $launched = $true
                 Write-Host "Opened Firebot on $($setup.Name). Click Import Setup there."
             }
             catch { Write-Host "Could not start Firebot: $($_.Exception.Message)" }
         }
-        if (-not $launched) {
-            Write-Host "Firebot setup to import (File > Firebot Setups): $path"
-        }
+        # Always printed: a Firebot that is still starting can miss the path it was given.
+        Write-Host "Firebot setup to import (File > Firebot Setups): $path"
     }
 }
 catch {

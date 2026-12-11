@@ -32,6 +32,10 @@ them for updates:
 | `STREAM_SCRIPTS_LEADERBOARD_EXCLUDED_USERS` | Usernames that earn no points, comma separated |
 | `STREAM_SCRIPTS_LEADERBOARD_FISHING_BOT` | Account that announces LurkBaits catches |
 
+An empty variable does not clear a saved answer. To clear one, open `stream-scripts.settings.json`
+in the profile's `scripts` folder, set its value to `""` (for example
+`"leaderboard-excluded-users": ""`), and run the installer again.
+
 Set `STREAM_SCRIPTS_NO_LAUNCH=1` to skip opening Firebot.
 
 ### Remove an import

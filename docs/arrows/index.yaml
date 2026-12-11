@@ -1,8 +1,8 @@
 schema_version: 2
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 
 taxonomy:
-  scripts: [countdown]
+  scripts: [countdown, leaderboard]
   delivery: [release, installer]
   repository: [generic]
 
@@ -16,6 +16,17 @@ arrows:
     blocks: []
     blockedBy: []
     detail: countdown.md
+    next: "Run in a live Firebot with OBS"
+    drift: null
+  leaderboard:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-10
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: []
+    detail: leaderboard.md
     next: "Run in a live Firebot with OBS"
     drift: null
   installer:

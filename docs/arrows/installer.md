@@ -15,7 +15,7 @@ Installs and updates the released scripts in a Firebot profile on Windows.
 - docs/intent/installer/installer-design.md
 
 ### EARS
-- docs/intent/installer/installer-specs.md (5 specs, `INST-*`)
+- docs/intent/installer/installer-specs.md (6 specs, `INST-*`)
 
 ### Tests
 - installer/install.test.mjs
@@ -30,22 +30,22 @@ Installs and updates the released scripts in a Firebot profile on Windows.
 
 **Key Components:**
 1. `install.cmd` — downloads and unpacks the release, then runs the PowerShell script
-2. `install.ps1` — finds the scripts folder, copies, removes dropped files, records a manifest
+2. `install.ps1` — finds the scripts folder, copies scripts and setup files, removes dropped files, records a manifest
 
-**Depends on:** release (zip layout: `*.js`, `install.ps1`, `VERSION`).
+**Depends on:** release (zip layout: `*.js`, `*.firebotsetup`, `install.ps1`, `VERSION`).
 
 ## Spec Coverage
 
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
-| Core | INST-001 to INST-005 | 5 | 0 | 0 |
+| Core | INST-001 to INST-006 | 6 | 0 | 0 |
 
-**Summary:** 5 of 5 specs implemented.
+**Summary:** 6 of 6 specs implemented.
 
 ## Key Findings
 
-1. **No recovery from a partial install** — `install.ps1:46-60`; a failed copy leaves a mix of versions and the old manifest (inferred).
-2. **A corrupt manifest stops every later install** — `install.ps1:43` (inferred).
+1. **No recovery from a partial install** — `install.ps1:45-59`; a failed copy leaves a mix of versions and the old manifest (inferred).
+2. **A corrupt manifest stops every later install** — `install.ps1:42` (inferred).
 
 ## Work Required
 

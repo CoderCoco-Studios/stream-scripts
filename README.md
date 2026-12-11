@@ -11,8 +11,12 @@ curl.exe -fsSL -o "$env:TEMP\install.cmd" https://github.com/CoderCoco-Studios/s
 ```
 
 The scripts go into the `scripts` folder of the logged-in Firebot profile. The installer
-overwrites files named like the ones it ships (`countdown-start.js`, `countdown-tick.js`) and
-removes ones it shipped earlier; other files are left alone. The download needs the repository to be public.
+overwrites files named like the ones it ships (`countdown-start.js`, `countdown-tick.js`,
+`leaderboard.js`, `leaderboard.firebotsetup`) and removes ones it shipped earlier; other files are left alone. The download
+needs the repository to be public.
+
+The installer also puts `leaderboard.firebotsetup` there. Import it in Firebot to create the
+leaderboard's events and commands; see the [leaderboard setup](firebot/leaderboard/README.md#import-the-setup-recommended).
 
 ## Cut a release
 

@@ -1,0 +1,763 @@
+import { randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
+import { activeViewers, isRecordedActive, isRedemptionEvent, markActive } from "./activity";
+import {
+  askIfStreamIsOver,
+  chattersNow,
+  forgetLiveStream,
+  inArrivalOrder,
+  liveStream,
+  showError,
+  userIdsOf,
+  viewerNamed,
+  type Account,
+  type FirebotModules,
+} from "./firebot";
+import { parseCatch, type Catch } from "./fishing";
+import {
+  drawWinners,
+  eligibleViewers,
+  nobodyMessage,
+  notDrawnMessage,
+  practiceMessage,
+  saveGiveaway,
+  savedGiveaway,
+  winnersMessage,
+} from "./giveaway";
+import { awardLurk, isLurkDue } from "./lurk";
+import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
+import { standings, type Standing } from "./ranking";
+import {
+  announcement,
+  countMessage,
+  currentSession,
+  endSession,
+  forgetStreamStarted,
+  isDue,
+  justStartedAt,
+  markStreamStarted,
+  type Chatter,
+} from "./session";
+import {
+  appendRecords,
+  countRecords,
+  hasRedemption,
+  loadRecords,
+  openSqlite,
+  readStore,
+  updateStore,
+} from "./store";
+import { eventAwards } from "./support";
+import type { Database, SqlJsStatic } from "sql.js";
+
+export interface LeaderboardParams {
+  place: number | string;
+  sourceName: string;
+  excludedUsers?: string;
+  endStream?: boolean | string;
+  period?: string;
+  giveaway?: string;
+  giveawaySupport?: boolean | string;
+  lurk?: boolean | string;
+  fishingBot?: string;
+}
+
+export interface RunRequest {
+  parameters: LeaderboardParams;
+  scriptDataDir: string;
+  trigger: {
+    type: "channel_reward" | "command" | "event" | "hotkey" | "manual" | "scheduled_task" | "timer";
+    metadata: {
+      username: string;
+      userId?: string;
+      userDisplayName?: string;
+      redemptionId?: string;
+      // Present when a command ran the script.
+      userCommand?: { args?: string[] };
+      // Present when an event ran the script.
+      event?: { id: string };
+      eventSource?: { id: string };
+      eventData?: Record<string, unknown>;
+    };
+  };
+  modules?: FirebotModules;
+  firebot?: { accounts?: { streamer?: Account; bot?: Account } };
+}
+
+export interface Effect {
+  type: string;
+  [field: string]: unknown;
+}
+
+export interface ScriptResult {
+  success: boolean;
+  errorMessage?: string;
+  effects: Effect[];
+}
+
+export interface ParameterDefinition {
+  type: "string" | "number" | "boolean" | "enum";
+  default: string | number | boolean;
+  title: string;
+  description: string;
+  // For an enum: the label of each value.
+  options?: Record<string, string>;
+}
+
+const POINTS: Record<number, number> = { 1: 500, 2: 300, 3: 100 };
+const NO_POINTS = "No points yet";
+
+export function getScriptManifest() {
+  return {
+    name: "Leaderboard",
+    description:
+      "Awards points for first, second and third redemptions, chatting, lurking, fishing, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
+    author: "me",
+    version: "1.0",
+  };
+}
+
+// @spec LB-016
+export function getDefaultParameters(): Record<keyof LeaderboardParams, ParameterDefinition> {
+  return {
+    place: {
+      type: "number",
+      default: 0,
+      title: "Place",
+      description: "1, 2 or 3 records that placement. 0 only shows the leaderboard. Ignored on events",
+    },
+    sourceName: {
+      type: "string",
+      default: "",
+      title: "Text source name",
+      description: "OBS text source to update. Leave empty to leave OBS alone",
+    },
+    excludedUsers: {
+      type: "string",
+      default: "",
+      title: "Excluded usernames",
+      description:
+        "Accounts that earn no chat or lurk points and cannot win the giveaway, separated by commas. The streamer and bot accounts are always excluded. Used on the Chat Message event, the lurk points timer and the giveaway",
+    },
+    endStream: {
+      type: "boolean",
+      default: false,
+      title: "End stream",
+      description:
+        "On a hotkey, or a command you send yourself: end the stream now and award the top chatter. Ignored on events",
+    },
+    period: {
+      type: "enum",
+      default: "all-time",
+      options: { "all-time": "All time", month: "This month" },
+      title: "Leaderboard period",
+      description: "Which leaderboard OBS and chat show. Use the same choice on every effect that updates one text source",
+    },
+    giveaway: {
+      type: "enum",
+      default: "off",
+      options: { off: "Off", current: "This month", previous: "Last month" },
+      title: "Giveaway",
+      description:
+        "On a hotkey, or a command you send yourself: draw that month's winners (top 3 plus one random). Firebot's test button only practises. Ignored on events",
+    },
+    giveawaySupport: {
+      type: "boolean",
+      default: false,
+      title: "Support points count for giveaway",
+      description:
+        "Off: only points earned by playing count towards prizes. On: subs, sub streaks, gifts, bits and raids count too. Check your local giveaway laws before turning this on",
+    },
+    lurk: {
+      type: "boolean",
+      default: false,
+      title: "Lurk points",
+      description:
+        "On a timer: give everyone in chat 50 points while you are live, at most once every 10 minutes. Ignored on events",
+    },
+    fishingBot: {
+      type: "string",
+      default: "",
+      title: "Fishing bot account",
+      description:
+        "The account that announces LurkBaits catches in chat. Each catch earns the viewer 10 points per gold, at most 1000. Leave empty to turn fishing points off. Used on the Chat Message event, the lurk points timer and the giveaway",
+    },
+  };
+}
+
+// Number() reads a blank string as 0, so blanks are rejected first.
+// @spec LB-005
+function parsePlace(value: unknown): number | undefined {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return undefined;
+  const place = Number(value);
+  return [0, 1, 2, 3].includes(place) ? place : undefined;
+}
+
+// @spec LB-001, LB-002, LB-003, LB-004
+function recordPlacement(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest, place: number): void {
+  const { userId, userDisplayName, username, redemptionId } = trigger.metadata;
+  if (trigger.type !== "channel_reward" || !userId) return;
+  if (redemptionId && readStore(sqlite, scriptDataDir, (db) => hasRedemption(db, redemptionId))) {
+    return;
+  }
+
+  appendRecords(sqlite, scriptDataDir, [
+    {
+      id: randomUUID(),
+      userId,
+      user: userDisplayName || username,
+      at: new Date().toISOString(),
+      points: POINTS[place],
+      data: { type: "placement", place, ...(redemptionId ? { redemptionId } : {}) },
+    },
+  ]);
+}
+
+// A simulated or manually fired event keeps the Twitch source but has the trigger type "manual".
+function isTwitchEvent({ type, metadata }: RunRequest["trigger"]): boolean {
+  return (type === "event" || type === "manual") && metadata.eventSource?.id === "twitch";
+}
+
+// @spec LB-025, LB-026
+function recordEvent(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest): void {
+  const { userId, username, event, eventData = {} } = trigger.metadata;
+  if (trigger.type !== "event" || !userId) return;
+  const awards = eventAwards(event?.id, eventData);
+  if (awards.length === 0) return;
+
+  const user = (eventData.userDisplayName as string | undefined) || username;
+  const at = new Date().toISOString();
+  appendRecords(
+    sqlite,
+    scriptDataDir,
+    awards.map((award) => ({ id: randomUUID(), userId, user, at, ...award })),
+  );
+}
+
+interface Board {
+  standings: Standing[];
+  month?: string; // the month's name; absent for all time
+}
+
+// The leaderboard the effect asks for.
+// @spec LB-055, LB-056
+function boardFor({ parameters }: RunRequest, db: Database): Board {
+  if (parameters.period !== "month") return { standings: standings(db) };
+  const month = monthOf(new Date());
+  return { standings: standings(db, monthSpan(month)), month: monthName(month) };
+}
+
+const noPoints = ({ month }: Board) => (month ? `${NO_POINTS} in ${month}` : NO_POINTS);
+
+// @spec LB-011, LB-015, LB-057, LB-058
+function obsText(board: Board): string {
+  if (board.standings.length === 0) return noPoints(board);
+  const heading = board.month ? `🏆 ${board.month} Leaderboard` : "🏆 Leaderboard";
+  const lines = board.standings.map(({ name, score }, index) => `${index + 1}. ${name} - ${score} pts`);
+  return [heading, ...lines].join("\n");
+}
+
+// @spec LB-013, LB-015, LB-057, LB-058
+function chatText(board: Board): string {
+  if (board.standings.length === 0) return noPoints(board);
+  const prefix = board.month ? `🏆 ${board.month}:` : "🏆";
+  return `${prefix} ${board.standings.map(({ name, score }, index) => `${index + 1}. ${name} (${score})`).join(" | ")}`;
+}
+
+const namesTextSource = ({ parameters }: RunRequest) => !!parameters.sourceName?.trim();
+
+function obsEffects(runRequest: RunRequest, board: Board): Effect[] {
+  const { sourceName } = runRequest.parameters;
+  if (!namesTextSource(runRequest)) return [];
+  return [{ type: "firebot:obs-set-source-text", textSourceName: sourceName, textSource: "static", text: obsText(board) }];
+}
+
+// What the database now says: the leaderboard the effect asks for, and how many records there are.
+function readBoard(sqlite: SqlJsStatic, runRequest: RunRequest): { board: Board; records: number } {
+  return readStore(sqlite, runRequest.scriptDataDir, (db) => ({
+    board: boardFor(runRequest, db),
+    records: countRecords(db),
+  }));
+}
+
+// The OBS update after points are awarded. Without a text source nothing is added up.
+function showAward(sqlite: SqlJsStatic, runRequest: RunRequest, measurements: Measurements): Effect[] {
+  if (!namesTextSource(runRequest)) return [];
+  const { board } = timed(measurements, () => readBoard(sqlite, runRequest));
+  return obsEffects(runRequest, board);
+}
+
+const botMessage = (message: string): Effect => ({ type: "firebot:chat", message, chatter: "Bot" });
+
+const nothing = (): ScriptResult => ({ success: true, effects: [] });
+
+function failed(error: unknown): ScriptResult {
+  return { success: false, errorMessage: `Leaderboard: ${(error as Error).message}`, effects: [] };
+}
+
+interface Measurements {
+  databaseMs: number;
+  records?: number; // unknown when the run fails before reading them
+  quiet?: boolean; // a successful run that is not worth a log line
+}
+
+function timed<T>(measurements: Measurements, work: () => T): T {
+  const start = performance.now();
+  try {
+    return work();
+  } finally {
+    measurements.databaseMs += performance.now() - start;
+  }
+}
+
+async function openTimed(measurements: Measurements) {
+  const start = performance.now();
+  try {
+    return await openSqlite();
+  } finally {
+    measurements.databaseMs += performance.now() - start;
+  }
+}
+
+function sameName(a: string | undefined, b: string | undefined): boolean {
+  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
+}
+
+function isAccount(account: Account | undefined, userId: string | undefined, username: string): boolean {
+  if (!account?.loggedIn) return false;
+  return (!!userId && userId === account.userId) || sameName(username, account.username);
+}
+
+// The Excluded usernames parameter as a list, in lower case.
+function excludedNames(list: unknown): string[] {
+  return String(list ?? "")
+    .split(",")
+    .map((name) => name.trim().replace(/^@/, "").toLowerCase())
+    .filter(Boolean);
+}
+
+// @spec LB-030
+function isExcluded(list: unknown, names: (string | undefined)[]): boolean {
+  return excludedNames(list).some((entry) => names.some((name) => sameName(name, entry)));
+}
+
+// The account that announces catches earns nothing and wins nothing. None is named by default.
+const fishingBotName = ({ parameters }: RunRequest): string | undefined => excludedNames(parameters.fishingBot)[0];
+
+// @spec LB-104, LB-105
+function isFishingBot(runRequest: RunRequest, username: string): boolean {
+  return sameName(username, fishingBotName(runRequest));
+}
+
+function isOwnAccount({ firebot }: RunRequest, userId: string | undefined, name: string): boolean {
+  const { streamer, bot } = firebot?.accounts ?? {};
+  return isAccount(streamer, userId, name) || isAccount(bot, userId, name);
+}
+
+// A hotkey, or a command the streamer account sent, whatever restrictions Firebot has on it.
+function isFromStreamer({ trigger: { type, metadata }, firebot }: RunRequest): boolean {
+  return (
+    type === "hotkey" ||
+    (type === "command" && isAccount(firebot?.accounts?.streamer, metadata.userId, metadata.username))
+  );
+}
+
+// Undefined when the message can earn nothing.
+// @spec LB-029
+function chatterOf(runRequest: RunRequest): Chatter | undefined {
+  const { trigger, parameters } = runRequest;
+  const { userId, username, eventData = {} } = trigger.metadata;
+  if (trigger.type !== "event" || !userId) return undefined;
+  if (isOwnAccount(runRequest, userId, username)) return undefined;
+  const displayName = eventData.userDisplayName as string | undefined;
+  if (isExcluded(parameters.excludedUsers, [username, displayName])) return undefined;
+  return { userId, name: displayName || username };
+}
+
+// A chat message run that changes nothing, which is not worth a log line.
+function unchanged(measurements: Measurements): ScriptResult {
+  measurements.quiet = true;
+  return nothing();
+}
+
+// Awards the viewer a catch announcement names.
+// @spec LB-102, LB-107, LB-108, LB-109
+async function performCatch(
+  runRequest: RunRequest,
+  { name, award }: Catch,
+  measurements: Measurements,
+): Promise<ScriptResult> {
+  const { parameters, scriptDataDir, modules } = runRequest;
+  const arrivedAt = new Date();
+  const viewer = await viewerNamed(modules, name);
+  if (!viewer) {
+    log(runRequest, "fishing catch not recorded: neither Twitch nor Firebot's viewer database found the viewer");
+    return unchanged(measurements);
+  }
+  const { id: userId, username, displayName } = viewer;
+  if (isOwnAccount(runRequest, userId, username) || isFishingBot(runRequest, username)) return unchanged(measurements);
+  if (isExcluded(parameters.excludedUsers, [username, displayName])) return unchanged(measurements);
+
+  const sqlite = await openTimed(measurements);
+  measurements.records = timed(measurements, () =>
+    appendRecords(sqlite, scriptDataDir, [
+      { id: randomUUID(), userId, user: displayName || username, at: arrivedAt.toISOString(), ...award },
+    ]),
+  );
+  return { success: true, effects: showAward(sqlite, runRequest, measurements) };
+}
+
+// The fishing bot's messages are read for catches. Anyone else's count as chat.
+// @spec LB-104, LB-105, LB-108
+async function performMessage(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const { type, metadata } = runRequest.trigger;
+  if (!isFishingBot(runRequest, metadata.username)) return await performChat(runRequest, measurements);
+  const caught = type === "event" ? parseCatch(metadata.eventData?.messageText) : undefined;
+  return caught ? await performCatch(runRequest, caught, measurements) : unchanged(measurements);
+}
+
+// Saves that the viewer was active in the month, which writes only the first time.
+function noteActivity(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+  userId: string,
+  at: Date,
+  measurements: Measurements,
+): ScriptResult {
+  const noted = timed(measurements, () =>
+    updateStore(sqlite, dataDir, (db) => markActive(db, userId, at) && { records: countRecords(db) }),
+  );
+  if (!noted) return unchanged(measurements);
+  measurements.records = noted.records;
+  return nothing();
+}
+
+// @spec LB-114, LB-116
+async function performRedemption(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const viewer = chatterOf(runRequest);
+  if (!viewer || isFishingBot(runRequest, runRequest.trigger.metadata.username)) return unchanged(measurements);
+  const arrivedAt = new Date();
+  const sqlite = await openTimed(measurements);
+  return noteActivity(sqlite, runRequest.scriptDataDir, viewer.userId, arrivedAt, measurements);
+}
+
+// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051, LB-113, LB-116
+async function performChat(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const chatter = chatterOf(runRequest);
+  if (!chatter) return unchanged(measurements);
+  // Taken before any wait: the message is timed from when it arrived, not from when it is counted.
+  const arrivedAt = new Date();
+
+  const dataDir = runRequest.scriptDataDir;
+  const sqlite = await openTimed(measurements);
+  // Asked before Twitch is, so that most messages need no network call.
+  const { due, active } = timed(measurements, () =>
+    readStore(sqlite, dataDir, (db) => ({
+      due: isDue(db, chatter.userId, arrivedAt.getTime()),
+      active: isRecordedActive(db, chatter.userId, arrivedAt),
+    })),
+  );
+  if (!due) {
+    return active ? unchanged(measurements) : noteActivity(sqlite, dataDir, chatter.userId, arrivedAt, measurements);
+  }
+  // The database is read afresh here, and nothing yields between that and the write.
+  const counted = await inArrivalOrder(liveStream(runRequest.modules), (stream) =>
+    timed(measurements, () =>
+      updateStore(sqlite, dataDir, (db) => {
+        // Saved with whatever the message counts for, so that one write does both.
+        const noted = markActive(db, chatter.userId, arrivedAt);
+        const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
+        const result = startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
+        return noted || result ? { award: result?.award, records: countRecords(db) } : undefined;
+      }),
+    ),
+  );
+  if (!counted) return unchanged(measurements);
+  measurements.records = counted.records;
+  return { success: true, effects: counted.award ? showAward(sqlite, runRequest, measurements) : [] };
+}
+
+function log({ modules }: RunRequest, message: string): void {
+  try {
+    modules?.logger?.info?.(`Leaderboard: ${message}`);
+  } catch {
+    // Logging must never break a run.
+  }
+}
+
+// Ends the open session, or the given one, and returns what to show. Undefined when there is
+// nothing to end. Called through afterWaitingChat.
+// @spec LB-050
+function finishStream(
+  sqlite: SqlJsStatic,
+  runRequest: RunRequest,
+  sessionId?: string,
+): { effects: Effect[]; records: number } | undefined {
+  const dataDir = runRequest.scriptDataDir;
+  const ended = updateStore(sqlite, dataDir, (db) => endSession(db, new Date(), sessionId));
+  if (!ended) return undefined;
+  const { board, records } = readBoard(sqlite, runRequest);
+  return { effects: [...obsEffects(runRequest, board), botMessage(announcement(ended.winner))], records };
+}
+
+// Runs `work` once every chat message that has already arrived is counted; later ones wait for it.
+// The wait is bounded by the status check's timeout.
+// @spec LB-040
+function afterWaitingChat<T>(work: () => T): Promise<T> {
+  return inArrivalOrder(Promise.resolve(), work);
+}
+
+// The run has already returned by the time the streamer answers, so the effects are handed to
+// Firebot directly.
+// @spec LB-042, LB-053
+async function endAfterDialog(sqlite: SqlJsStatic, runRequest: RunRequest, sessionId: string): Promise<void> {
+  let finished: ReturnType<typeof finishStream>;
+  try {
+    finished = await afterWaitingChat(() => finishStream(sqlite, runRequest, sessionId));
+  } catch (error) {
+    const problem = `the stream was not ended: ${(error as Error).message}`;
+    log(runRequest, problem);
+    showError(runRequest.modules, `Leaderboard: ${problem} Use the End stream hotkey or command to try again.`);
+    return;
+  }
+  if (!finished) return;
+  log(runRequest, "stream ended from the dialog");
+  const { type, metadata } = runRequest.trigger;
+  const { username, event, eventSource } = metadata;
+  await runRequest.modules?.effectRunner?.processEffects?.({
+    trigger: { type, metadata: { username, event, eventSource, eventData: {} } },
+    effects: { id: randomUUID(), list: finished.effects.map((effect) => ({ ...effect, id: randomUUID() })) },
+  });
+}
+
+// @spec LB-052
+async function performStreamStarted(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  if (runRequest.trigger.type !== "event") return nothing();
+  forgetLiveStream();
+  const sqlite = await openTimed(measurements);
+  timed(measurements, () => updateStore(sqlite, runRequest.scriptDataDir, (db) => markStreamStarted(db, new Date())));
+  return nothing();
+}
+
+// @spec LB-041, LB-045, LB-046, LB-054
+async function performStreamEnded(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  if (runRequest.trigger.type !== "event") return nothing();
+  forgetLiveStream();
+  const sqlite = await openTimed(measurements);
+  const session = timed(measurements, () => {
+    updateStore(sqlite, runRequest.scriptDataDir, forgetStreamStarted);
+    return readStore(sqlite, runRequest.scriptDataDir, currentSession);
+  });
+  if (!session) return nothing();
+
+  askIfStreamIsOver(
+    runRequest.modules,
+    session.leader,
+    async (over) => {
+      if (over) await endAfterDialog(sqlite, runRequest, session.id);
+      else log(runRequest, "stream not ended: the dialog was cancelled or answered with something other than yes");
+    },
+    (error) => log(runRequest, `stream end dialog failed: ${error.message}`),
+  );
+  return nothing();
+}
+
+// The fallback for when the dialog is lost.
+// @spec LB-047, LB-048, LB-049
+async function performEndStream(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  if (!isFromStreamer(runRequest)) return nothing();
+
+  const sqlite = await openTimed(measurements);
+  const finished = await afterWaitingChat(() => timed(measurements, () => finishStream(sqlite, runRequest)));
+  if (!finished) return { success: true, effects: [botMessage("No stream to end")] };
+  measurements.records = finished.records;
+  return { success: true, effects: finished.effects };
+}
+
+type GiveawayChoice = "off" | "current" | "previous";
+
+// Undefined for a value that means nothing.
+// @spec LB-076
+function parseGiveaway(value: unknown): GiveawayChoice | undefined {
+  const choice = String(value ?? "").trim() || "off";
+  return choice === "off" || choice === "current" || choice === "previous" ? choice : undefined;
+}
+
+// Draws a month's winners, or announces the ones already drawn. A manual trigger only practises.
+// @spec LB-059, LB-060, LB-069, LB-070, LB-072, LB-073, LB-074
+async function performGiveaway(
+  runRequest: RunRequest,
+  choice: "current" | "previous",
+  measurements: Measurements,
+): Promise<ScriptResult> {
+  const { trigger, parameters, scriptDataDir } = runRequest;
+  const practice = trigger.type === "manual";
+  if (!practice && !isFromStreamer(runRequest)) return nothing();
+  const redraw = trigger.type === "command" && trigger.metadata.userCommand?.args?.[0]?.toLowerCase() === "redraw";
+  const countSupport = isOn(parameters.giveawaySupport);
+
+  const sqlite = await openTimed(measurements);
+  // The fishing bot is looked up too, as its records may hold a display name unlike its username.
+  const fishingBot = fishingBotName(runRequest);
+  const barredNames = new Set([...excludedNames(parameters.excludedUsers), ...(fishingBot ? [fishingBot] : [])]);
+  const excludedIds = await userIdsOf(runRequest.modules, [...barredNames]);
+
+  // A viewer's first message of the month may still be waiting to be saved. Nothing yields inside
+  // the draw, so two runs cannot draw the same month twice.
+  // @spec LB-117
+  const message = await afterWaitingChat(() =>
+    timed(measurements, () => {
+      const now = new Date();
+      const month: Month = choice === "current" ? monthOf(now) : monthBefore(monthOf(now));
+      const records = loadRecords(sqlite, scriptDataDir);
+      measurements.records = records.length;
+      const eligible = () =>
+        eligibleViewers(
+          records,
+          month,
+          countSupport,
+          readStore(sqlite, scriptDataDir, (db) => activeViewers(db, records, month)),
+          (userId, name) =>
+            !!excludedIds?.includes(userId) ||
+            isOwnAccount(runRequest, userId, name) ||
+            isFishingBot(runRequest, name) ||
+            isExcluded(parameters.excludedUsers, [name]),
+        );
+      if (!practice && !redraw) {
+        const saved = readStore(sqlite, scriptDataDir, (db) => savedGiveaway(db, month));
+        if (saved) return winnersMessage(month, saved.winners, saved.drawnAt);
+      }
+      // Names alone could let an excluded viewer win.
+      if (!excludedIds) return notDrawnMessage(practice);
+      if (practice) return practiceMessage(month, eligible());
+
+      const candidates = eligible();
+      if (candidates.length === 0) return nobodyMessage(month);
+      const winners = drawWinners(candidates);
+      updateStore(sqlite, scriptDataDir, (db) => saveGiveaway(db, month, countSupport, winners, now));
+      return winnersMessage(month, winners);
+    }),
+  );
+  return { success: true, effects: [botMessage(message)] };
+}
+
+// Awards everyone in chat. Only a timer may: nobody watching can set one off.
+// @spec LB-091, LB-092, LB-094, LB-096, LB-098
+async function performLurk(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const { trigger, parameters, scriptDataDir, modules } = runRequest;
+  if (trigger.type !== "timer" && trigger.type !== "scheduled_task") return nothing();
+  const arrivedAt = new Date();
+
+  const sqlite = await openTimed(measurements);
+  // Asked before Twitch is, so that an early run needs no network call.
+  if (!timed(measurements, () => readStore(sqlite, scriptDataDir, (db) => isLurkDue(db, arrivedAt.getTime())))) {
+    return nothing();
+  }
+  // Together, so that two slow answers still fit in the 10 seconds Firebot waits.
+  const [stream, chatters] = await Promise.all([liveStream(modules), chattersNow(modules)]);
+  if (!stream) return nothing();
+
+  const present = new Map<string, Chatter>();
+  for (const { userId, userName, userDisplayName } of chatters) {
+    if (!userId || isOwnAccount(runRequest, userId, userName) || isFishingBot(runRequest, userName)) continue;
+    if (isExcluded(parameters.excludedUsers, [userName, userDisplayName])) continue;
+    present.set(userId, { userId, name: userDisplayName || userName });
+  }
+  // The database is read afresh here, and nothing yields between that and the write.
+  const awarded = timed(measurements, () =>
+    updateStore(sqlite, scriptDataDir, (db) =>
+      awardLurk(db, [...present.values()], arrivedAt) ? { records: countRecords(db) } : undefined,
+    ),
+  );
+  if (!awarded) return nothing();
+  measurements.records = awarded.records;
+  return { success: true, effects: showAward(sqlite, runRequest, measurements) };
+}
+
+// A parameter Firebot may have saved as text.
+const isOn = (value: unknown) => value === true || value === "true";
+
+// A redemption, an event that awards points or a request to show the leaderboard.
+// @spec LB-005, LB-006, LB-007, LB-011, LB-012, LB-013, LB-014, LB-017, LB-018, LB-019
+async function performLeaderboard(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const fromEvent = isTwitchEvent(runRequest.trigger);
+  // An event run has no Place: the event decides what is recorded.
+  const place = fromEvent ? undefined : parsePlace(runRequest.parameters.place);
+  if (!fromEvent && place === undefined) {
+    return { success: false, errorMessage: "Place must be 0, 1, 2 or 3.", effects: [] };
+  }
+
+  // The only await: from here on nothing yields, so two runs cannot interleave.
+  const sqlite = await openTimed(measurements);
+  const { board, records } = timed(measurements, () => {
+    if (fromEvent) {
+      recordEvent(sqlite, runRequest);
+    } else if (place) {
+      recordPlacement(sqlite, runRequest, place);
+    }
+    return readBoard(sqlite, runRequest);
+  });
+  measurements.records = records;
+
+  const effects = obsEffects(runRequest, board);
+  if (place === 0) effects.push(botMessage(chatText(board)));
+  return { success: true, effects };
+}
+
+// @spec LB-019, LB-075, LB-076, LB-097
+async function perform(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  const { trigger, parameters } = runRequest;
+  try {
+    if (isTwitchEvent(trigger)) {
+      const event = trigger.metadata.event?.id;
+      if (event === "chat-message") return await performMessage(runRequest, measurements);
+      if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
+      if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
+      if (isRedemptionEvent(event)) return await performRedemption(runRequest, measurements);
+    } else {
+      const giveaway = parseGiveaway(parameters.giveaway);
+      const endStream = isOn(parameters.endStream);
+      const lurk = isOn(parameters.lurk);
+      if (!giveaway) throw new Error("Giveaway must be off, current or previous.");
+      if (lurk && (endStream || giveaway !== "off")) {
+        throw new Error("Use Lurk points on an effect of its own, without End stream or Giveaway.");
+      }
+      if (giveaway !== "off") {
+        if (endStream) throw new Error("Use End stream and Giveaway on separate effects.");
+        return await performGiveaway(runRequest, giveaway, measurements);
+      }
+      if (endStream) return await performEndStream(runRequest, measurements);
+      if (lurk) return await performLurk(runRequest, measurements);
+    }
+    return await performLeaderboard(runRequest, measurements);
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+// Nothing about a viewer goes in the line. Error messages are left out too, as they hold paths.
+// @spec LB-027
+function logRun({ modules, trigger }: RunRequest, success: boolean, totalMs: number, measured: Measurements): void {
+  try {
+    modules?.logger?.info?.(
+      `Leaderboard: trigger=${trigger.type} success=${success} total=${Math.round(totalMs)}ms ` +
+        `database=${Math.round(measured.databaseMs)}ms records=${measured.records ?? "unknown"}`,
+    );
+  } catch {
+    // Logging must never break a run.
+  }
+}
+
+// @spec LB-027
+export async function run(runRequest: RunRequest): Promise<ScriptResult> {
+  const start = performance.now();
+  const measurements: Measurements = { databaseMs: 0 };
+  let success = false;
+  try {
+    const result = await perform(runRequest, measurements);
+    success = result.success;
+    return result;
+  } finally {
+    if (!(success && measurements.quiet)) logRun(runRequest, success, performance.now() - start, measurements);
+  }
+}

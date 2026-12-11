@@ -30,7 +30,7 @@ script goes by what it saved then: placement redemptions, and chat that counted 
   check every name yourself.
 - **Show it again.** Run it again: the same winners are announced, with the date they were drawn.
 - **Draw again.** Type `!giveaway redraw`, for example when a winner turns out to be ineligible
-  (add them to **Excluded usernames** on the `!giveaway` command first). The random winner is picked afresh. It redraws the
+  (add them to **Excluded usernames** on the `!giveaway` command first). The random winner is picked afresh and the top 3 is worked out again, so check all four winners. It redraws the
   month chosen in the command's **Giveaway** setting, which is **Last month** on the imported
   command, so a **This month** draw made with a hotkey needs a command set to **This month**. A
   hotkey cannot redraw.

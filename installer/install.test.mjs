@@ -201,8 +201,8 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
       writeFileSync(tagsPath(), text);
     };
     const tagsFile = () => JSON.parse(readFileSync(tagsPath(), "utf8").replace(/^\uFEFF/, ""));
-    const run = (extraEnv = {}) =>
-      install(release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": tagged() }), { STREAM_SCRIPTS_FIREBOT_RUNNING: "0", ...extraEnv });
+    const shipped = () => release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": tagged() });
+    const run = (extraEnv = {}, zip = shipped()) => install(zip, { STREAM_SCRIPTS_FIREBOT_RUNNING: "0", ...extraEnv });
 
     // @spec INST-014
     it("INST-014: creates the tag file and installs the setup without the tag list", () => {
@@ -217,8 +217,9 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     // @spec INST-014
     it("INST-014: keeps other tags and lists, and adds a tag once", () => {
       seedTags(JSON.stringify({ commands: [{ id: "x", name: "Other" }], events: [{ id: "e", name: "E" }] }));
-      expect(run().status).toBe(0);
-      expect(run().status).toBe(0);
+      const zip = shipped();
+      expect(run({}, zip).status).toBe(0);
+      expect(run({}, zip).status).toBe(0);
       expect(tagsFile()).toEqual({ commands: [{ id: "x", name: "Other" }, TAG], events: [{ id: "e", name: "E" }] });
     });
 

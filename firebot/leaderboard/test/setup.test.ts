@@ -11,6 +11,11 @@ const load = () => JSON.parse(text);
 const OBS = "%%LEADERBOARD_TEXT_SOURCE%%";
 const EXCLUDED = "%%LEADERBOARD_EXCLUDED_USERS%%";
 const FISHING_BOT = "%%LEADERBOARD_FISHING_BOT%%";
+const REWARD_TOKENS = {
+  first: "%%LEADERBOARD_FIRST_REWARD%%",
+  second: "%%LEADERBOARD_SECOND_REWARD%%",
+  third: "%%LEADERBOARD_THIRD_REWARD%%",
+};
 
 const DEFAULTS = Object.fromEntries(
   Object.entries(getDefaultParameters()).map(([name, definition]) => [name, definition.default]),
@@ -62,18 +67,21 @@ const IDS = {
   "!monthly": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f02",
   "!endstream": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f03",
   "!giveaway": "c1b7a2d3-4e5f-4a6b-9c7d-2b3c4d5e6f04",
-  first: "d2c8b3e4-5f6a-4b7c-8d8e-3c4d5e6f7a01",
-  second: "d2c8b3e4-5f6a-4b7c-8d8e-3c4d5e6f7a02",
-  third: "d2c8b3e4-5f6a-4b7c-8d8e-3c4d5e6f7a03",
+  first: "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e21",
+  second: "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e22",
+  third: "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e23",
 };
 
 const setup = load();
 const { commands, presetEffectLists, timers, eventGroups } = setup.components;
-const events = eventGroups.flatMap((group: any) => group.events);
+const allEvents = eventGroups.flatMap((group: any) => group.events);
+// The three reward events share an event id and differ by their reward name filter.
+const rewardEvents = allEvents.filter((e: any) => e.filterData);
+const events = allEvents.filter((e: any) => !e.filterData);
 const event = (id: string) => events.find((e: any) => e.eventId === id);
 const command = (trigger: string) => commands.find((c: any) => c.trigger === trigger);
-const preset = (place: string) => presetEffectLists.find((p: any) => p.name.toLowerCase().includes(place));
-const components = [...events, ...commands, ...presetEffectLists, ...timers];
+const rewardEvent = (place: string) => rewardEvents.find((e: any) => e.name.toLowerCase().includes(place));
+const components = [...allEvents, ...commands, ...presetEffectLists, ...timers];
 const allOf = (c: any) => [
   ...c.eventGroups.flatMap((group: any) => group.events),
   ...c.commands,
@@ -128,8 +136,10 @@ describe("Firebot setup file", () => {
   it("LB-118: holds the events in one active event set with a fixed id and none on the main list", () => {
     expect(setup.components.events).toEqual([]);
     expect(eventGroups).toHaveLength(1);
+    // The set's id is its own, not any component's.
+    expect(components.map((c: any) => c.id)).not.toContain(eventGroups[0].id);
     expect(eventGroups[0]).toMatchObject({ name: "Leaderboard", active: true, id: expect.stringMatching(/^[0-9a-f-]{36}$/) });
-    expect(eventGroups[0].events).toHaveLength(EVENTS.length);
+    expect(eventGroups[0].events).toHaveLength(EVENTS.length + 3);
   });
 
   // @spec LB-119
@@ -194,12 +204,31 @@ describe("Firebot setup file", () => {
   });
 
   // @spec LB-084
-  it("LB-084: has an effect list to copy into each channel point reward", () => {
-    expect(presetEffectLists).toHaveLength(3);
-    ["first", "second", "third"].forEach((name, index) => {
-      expect(preset(name)).toMatchObject({ args: [], sortTags: [] });
-      expect(changed(preset(name))).toEqual({ place: index + 1, sourceName: OBS });
+  it("LB-084: has an active event per reward place that runs the script for that reward's name", () => {
+    expect(rewardEvents).toHaveLength(3);
+    expect(setup.components.presetEffectLists).toEqual([]);
+    (["first", "second", "third"] as const).forEach((name, index) => {
+      const e = rewardEvent(name);
+      expect(e).toMatchObject({ sourceId: "twitch", eventId: "channel-reward-redemption", active: true, sortTags: [] });
+      expect(e.filterData).toEqual({
+        mode: "inclusive",
+        filters: [{ type: "firebot:reward-name", comparisonType: "is", value: REWARD_TOKENS[name] }],
+      });
+      expect(changed(e)).toEqual({ place: index + 1, sourceName: OBS });
     });
+  });
+
+  // @spec LB-120
+  it("LB-120: asks for the three reward names, filled in as First, Second and Third", () => {
+    for (const [name, token] of Object.entries(REWARD_TOKENS)) {
+      const question = setup.importQuestions.find((q: any) => q.replaceToken === token);
+      expect(question.defaultAnswer).toBe(name[0].toUpperCase() + name.slice(1));
+    }
+    const after = imported({ [REWARD_TOKENS.first]: "Be First", [REWARD_TOKENS.third]: "Third!" });
+    const names = after.eventGroups[0].events
+      .filter((e: any) => e.filterData)
+      .map((e: any) => e.filterData.filters[0].value);
+    expect(names).toEqual(["Be First", "Second", "Third!"]);
   });
 
   // @spec LB-085
@@ -239,7 +268,7 @@ describe("Firebot setup file", () => {
       ...events.filter((e: any) => e.eventId !== "stream-online" && !e.eventId.startsWith("channel-reward-redemption")),
       command("!leaderboard"),
       command("!endstream"),
-      ...presetEffectLists,
+      ...rewardEvents,
       ...timers,
     ].map((c: any) => c.id);
     expect(named.sort()).toEqual(expected.sort());
@@ -271,11 +300,12 @@ describe("Firebot setup file", () => {
     const actual = Object.fromEntries([
       ...events.map((e: any) => [e.eventId, e.id]),
       ...commands.map((c: any) => [c.trigger, c.id]),
-      ...["first", "second", "third"].map((name) => [name, preset(name).id]),
+      ...["first", "second", "third"].map((name) => [name, rewardEvent(name).id]),
       ["lurk", timers[0].id],
     ]);
     expect(actual).toEqual(IDS);
     const every = [
+      eventGroups[0].id,
       ...components.map((c: any) => c.id),
       ...components.map((c: any) => c.effects.id),
       ...effects.map((e: any) => e.id),

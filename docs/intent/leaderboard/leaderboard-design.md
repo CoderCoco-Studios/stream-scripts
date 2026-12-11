@@ -590,7 +590,7 @@ as written, and tested against the script's parameter definitions. It keeps its 
 | `!monthly` command | This month's leaderboard in chat only |
 | `!endstream` command | End stream; streamer only |
 | `!giveaway` command | Last month's giveaway, support points not counted; streamer only |
-| Preset effect lists | One per channel point reward (first, second, third), to copy into the reward |
+| Reward events | One per place (first, second, third): a channel point redemption event filtered to the reward's name, running the script with that place |
 
 Every effect runs `leaderboard.js` and carries all of the script's parameters. Every effect that
 updates OBS uses the all-time period, so the text source never switches between periods;
@@ -614,6 +614,7 @@ but show no tag until one with that id exists.
 |---|---|---|
 | OBS text source name | `Leaderboard` | Every effect that updates OBS |
 | Excluded usernames | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
+| First, second and third reward names | `First`, `Second`, `Third` | The reward name filter of that place's event |
 | Fishing bot account | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
 
 Firebot replaces each question's token in every string of the components, and refuses to import
@@ -623,14 +624,16 @@ start.
 
 ### Channel point rewards
 
-A setup cannot hold channel point rewards. The streamer creates each reward, then copies the
-effect from its preset effect list and pastes it into the reward. The effect has to sit in the
-reward itself: run through a Run Effect List effect, its trigger is the preset list, not the
-redemption, and no placement is recorded.
+A setup cannot hold channel point rewards, but Firebot's channel point redemption event has a
+Reward Name filter. The setup holds three such events, one per place, each filtered to the name
+the streamer gave for that place's reward, so the streamer creates the three rewards on Twitch and
+pastes nothing into them. A reward whose effects were pasted by hand under an earlier version
+would award twice, once from its own effect and once from the event. The three questions are the
+reward names; Twitch's own limit of one redemption per stream is still set on each reward there.
 
 ### Importing again
 
-Firebot matches commands, events, timers and preset effect lists by ID. Every component keeps its ID
+Firebot matches commands, events, event sets and timers by ID. Every component keeps its ID
 across releases, so importing a newer file replaces the components in place, discarding any
 edits made to them. Triggers made by hand have other IDs and stay beside the imported ones, so a
 hand-made event for the same Twitch event awards its points twice.
@@ -682,7 +685,7 @@ release carries every script under `firebot/`, and the setup file.
 | Excluded usernames cannot be looked up | No draw | Draw, matching by name only | A prize given to an excluded viewer is harder to undo than running the draw again |
 | Replaced results | Kept | Overwritten | The streamer can show what was drawn and when |
 | How the setup file is made | Checked-in JSON, verified by tests | Generated at build time | What ships is what is reviewed, and the IDs are visibly fixed |
-| Rewards | Preset effect lists to copy from | A Run Effect List effect in each reward; accepting preset list runs as redemptions | A preset list run loses the redemption trigger, and the script keeps one clear rule for what a redemption is |
+| Rewards | Redemption events filtered by reward name | Preset effect lists to paste into each reward; a Run Effect List effect in each reward | Nothing to paste, and the effect still runs from a real redemption, so the script keeps one clear rule for what a redemption is. The streamer must give the reward names exactly |
 | Hotkeys | Left out | Imported with no key | Importing again would wipe the chosen key |
 | Who triggers a lurk award | A Firebot timer, imported by the setup file | An interval inside the script | Firebot reloads the script on every run and only runs it from a trigger, and a timer is visible and can be switched off |
 | How a lurk run is recognised | A Lurk points parameter, accepted from timers | Any timer run | A timer that posts the leaderboard in chat keeps doing that |

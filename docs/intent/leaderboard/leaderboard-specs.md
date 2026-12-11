@@ -125,19 +125,19 @@
 
 ## Firebot setup file
 
-- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold, in one active event set named `Leaderboard` and none on the main events list, exactly one active event for each of the Twitch events chat message, stream started, stream ended, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid, watch streak, custom reward redemption, and the redemptions of Twitch's rewards for a message in sub-only mode, a highlighted message, a random emote unlock, a chosen emote unlock and a modified emote unlock.
+- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold, in one active event set named `Leaderboard` and none on the main events list, exactly one active event with no filter for each of the Twitch events chat message, stream started, stream ended, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid, watch streak, custom reward redemption, and the redemptions of Twitch's rewards for a message in sub-only mode, a highlighted message, a random emote unlock, a chosen emote unlock and a modified emote unlock.
 - [x] **LB-079**: The setup file shall hold an active command `!leaderboard` that runs the script with Place 0, the all-time period and the OBS text source.
 - [x] **LB-080**: The setup file shall hold an active command `!monthly` that runs the script with Place 0, the `month` period and no text source name.
 - [x] **LB-081**: The setup file shall hold an active command `!endstream` that runs the script with End stream on and the OBS text source.
 - [x] **LB-082**: The setup file shall hold an active command `!giveaway` that runs the script with Giveaway `previous` and Support points count for giveaway off.
 - [x] **LB-083**: The setup file shall restrict `!endstream` and `!giveaway` to the Twitch Streamer role, with no restriction failure message.
-- [x] **LB-084**: The setup file shall hold three preset effect lists, for first, second and third, each with one effect that runs the script with Place 1, 2 or 3 respectively and the OBS text source.
+- [x] **LB-084**: The setup file shall hold, in the event set, one active Twitch channel point redemption event for each of first, second and third, filtered to the reward whose name is that place's answer, that runs the script with Place 1, 2 or 3 respectively and the OBS text source, and shall hold no preset effect lists.
 - [x] **LB-085**: Every effect in the setup file shall be a Run Custom Script effect for `leaderboard.js` whose parameters are exactly those the script defines, with End stream and Giveaway off except on the commands of LB-081 and LB-082, and Lurk points off except on the timer of LB-101.
 - [x] **LB-086**: Every effect in the setup file that names the OBS text source shall use the all-time period.
-- [x] **LB-087**: When the setup file is imported, it shall ask for the OBS text source name, filled in with `Leaderboard`, and put the answer in every event except stream started and the channel point redemption events, in the lurk points timer, in `!leaderboard`, in `!endstream` and in the preset effect lists.
+- [x] **LB-087**: When the setup file is imported, it shall ask for the OBS text source name, filled in with `Leaderboard`, and put the answer in every event except stream started and the channel point redemption events that name no reward, in the lurk points timer, in `!leaderboard`, in `!endstream` and in the three reward place events.
 - [x] **LB-088**: When the setup file is imported, it shall ask for excluded usernames and put the answer in the chat message event, the channel point redemption events, the lurk points timer and `!giveaway`.
 - [x] **LB-089**: Where the excluded usernames question is left empty, the setup file shall import with no excluded usernames.
-- [x] **LB-090**: Every command, event, timer and preset effect list in the setup file shall have a unique ID that stays the same from one release to the next.
+- [x] **LB-090**: Every command, event, event set and timer in the setup file shall have a unique ID that stays the same from one release to the next.
 - [x] **LB-101**: The setup file shall hold one active timer that runs the script with Lurk points on and the OBS text source, every 600 seconds, only while the stream is live, with no required chat lines.
 
 ## Streaks
@@ -169,3 +169,4 @@
 - [x] **LB-110**: When the setup file is imported, it shall ask for the fishing bot account and put the answer in the chat message event, the channel point redemption events, the lurk points timer and `!giveaway`, leaving the parameter empty everywhere when the question is left empty.
 - [x] **LB-118**: The setup file shall hold its events in one active event set named `Leaderboard` with a fixed id, so importing it again replaces the set and its events in place.
 - [x] **LB-119**: The setup file shall tag each of its four commands with a `Leaderboard` tag of a fixed id, and shall list that tag's definition for the `commands` tag list under `streamScriptsSortTags` for the installer to add.
+- [x] **LB-120**: When the setup file is imported, it shall ask for the names of the first, second and third place channel point rewards, filled in with `First`, `Second` and `Third`, and put each answer in the reward name filter of that place's event.

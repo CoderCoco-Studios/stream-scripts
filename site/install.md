@@ -32,6 +32,9 @@ To skip the questions, set these environment variables before running the instal
 | `STREAM_SCRIPTS_LEADERBOARD_TEXT_SOURCE` | OBS text source name (default `Leaderboard`) |
 | `STREAM_SCRIPTS_LEADERBOARD_EXCLUDED_USERS` | Usernames that earn no points, comma separated |
 | `STREAM_SCRIPTS_LEADERBOARD_FISHING_BOT` | Account that announces LurkBaits catches |
+| `STREAM_SCRIPTS_LEADERBOARD_FIRST_REWARD` | Name of the first place channel point reward (default `First`) |
+| `STREAM_SCRIPTS_LEADERBOARD_SECOND_REWARD` | Name of the second place reward (default `Second`) |
+| `STREAM_SCRIPTS_LEADERBOARD_THIRD_REWARD` | Name of the third place reward (default `Third`) |
 
 Set `STREAM_SCRIPTS_NO_PROMPT=1` to accept the shown values without asking, and
 `STREAM_SCRIPTS_NO_LAUNCH=1` to skip opening Firebot.

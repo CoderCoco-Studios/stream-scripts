@@ -13,3 +13,5 @@
 - [x] **INST-011**: If Firebot cannot be found or started, then the installer shall still succeed and print the path of each setup file to import by hand.
 - [x] **INST-012**: When a question has no environment variable, the installer shall ask it in its console, showing the question and its help text and suggesting the saved answer, else the question's default answer, else empty; Enter shall accept the suggestion and `-` shall give an empty answer.
 - [x] **INST-013**: If `STREAM_SCRIPTS_NO_PROMPT` is set or the console cannot be read, then the installer shall use the suggested answer without asking.
+- [x] **INST-014**: When a setup file lists tag definitions under `streamScriptsSortTags`, the installer shall add each to the profile's `sort-tags.json` under its tag list unless a tag with that id is already there, keep every other tag, and remove the key from the installed copy.
+- [x] **INST-015**: If Firebot is running or `sort-tags.json` cannot be read as JSON, then the installer shall leave that file unchanged, say why and how to add the tags, and still succeed.

@@ -68,12 +68,18 @@ const IDS = {
 };
 
 const setup = load();
-const { events, commands, presetEffectLists, timers } = setup.components;
+const { commands, presetEffectLists, timers, eventGroups } = setup.components;
+const events = eventGroups.flatMap((group: any) => group.events);
 const event = (id: string) => events.find((e: any) => e.eventId === id);
 const command = (trigger: string) => commands.find((c: any) => c.trigger === trigger);
 const preset = (place: string) => presetEffectLists.find((p: any) => p.name.toLowerCase().includes(place));
 const components = [...events, ...commands, ...presetEffectLists, ...timers];
-const allOf = (c: any) => [...c.events, ...c.commands, ...c.presetEffectLists, ...c.timers];
+const allOf = (c: any) => [
+  ...c.eventGroups.flatMap((group: any) => group.events),
+  ...c.commands,
+  ...c.presetEffectLists,
+  ...c.timers,
+];
 const effects = components.flatMap((component: any) => component.effects.list);
 
 // The one effect of a component, with the parameters that differ from the script's defaults.
@@ -116,6 +122,22 @@ describe("Firebot setup file", () => {
     for (const question of setup.importQuestions) {
       expect(question).toMatchObject({ id: expect.any(String), question: expect.any(String), answerType: "text" });
     }
+  });
+
+  // @spec LB-118
+  it("LB-118: holds the events in one active event set with a fixed id and none on the main list", () => {
+    expect(setup.components.events).toEqual([]);
+    expect(eventGroups).toHaveLength(1);
+    expect(eventGroups[0]).toMatchObject({ name: "Leaderboard", active: true, id: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(eventGroups[0].events).toHaveLength(EVENTS.length);
+  });
+
+  // @spec LB-119
+  it("LB-119: tags the four commands and lists the tag's definition for the installer", () => {
+    const [tag] = setup.streamScriptsSortTags.commands;
+    expect(setup.streamScriptsSortTags).toEqual({ commands: [{ id: tag.id, name: "Leaderboard" }] });
+    expect(commands).toHaveLength(4);
+    for (const c of commands) expect(c.sortTags).toEqual([tag.id]);
   });
 
   // @spec LB-078

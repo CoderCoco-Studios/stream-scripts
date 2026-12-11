@@ -125,7 +125,7 @@
 
 ## Firebot setup file
 
-- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold exactly one active event for each of the Twitch events chat message, stream started, stream ended, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid, watch streak, custom reward redemption, and the redemptions of Twitch's rewards for a message in sub-only mode, a highlighted message, a random emote unlock, a chosen emote unlock and a modified emote unlock.
+- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold, in one active event set named `Leaderboard` and none on the main events list, exactly one active event for each of the Twitch events chat message, stream started, stream ended, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid, watch streak, custom reward redemption, and the redemptions of Twitch's rewards for a message in sub-only mode, a highlighted message, a random emote unlock, a chosen emote unlock and a modified emote unlock.
 - [x] **LB-079**: The setup file shall hold an active command `!leaderboard` that runs the script with Place 0, the all-time period and the OBS text source.
 - [x] **LB-080**: The setup file shall hold an active command `!monthly` that runs the script with Place 0, the `month` period and no text source name.
 - [x] **LB-081**: The setup file shall hold an active command `!endstream` that runs the script with End stream on and the OBS text source.
@@ -167,3 +167,5 @@
 - [x] **LB-108**: If the named viewer is the streamer account, the bot account, the fishing bot account or an excluded username, or the catch is worth no gold, or the event is simulated or fired manually, then the leaderboard script shall record nothing.
 - [x] **LB-109**: When a catch earns points, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
 - [x] **LB-110**: When the setup file is imported, it shall ask for the fishing bot account and put the answer in the chat message event, the channel point redemption events, the lurk points timer and `!giveaway`, leaving the parameter empty everywhere when the question is left empty.
+- [x] **LB-118**: The setup file shall hold its events in one active event set named `Leaderboard` with a fixed id, so importing it again replaces the set and its events in place.
+- [x] **LB-119**: The setup file shall tag each of its four commands with a `Leaderboard` tag of a fixed id, and shall list that tag's definition for the `commands` tag list under `streamScriptsSortTags` for the installer to add.

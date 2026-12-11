@@ -36,6 +36,12 @@ To skip the questions, set these environment variables before running the instal
 Set `STREAM_SCRIPTS_NO_PROMPT=1` to accept the shown values without asking, and
 `STREAM_SCRIPTS_NO_LAUNCH=1` to skip opening Firebot.
 
+### Tags
+
+The leaderboard commands carry a **Leaderboard** tag. Firebot keeps tag names in its own file, so
+close Firebot before running the installer and it adds the tag. If Firebot is running, the
+installer says so and skips the tag; run it again with Firebot closed.
+
 ### Remove an import
 
 In Firebot, use **File > Firebot Setups > Remove Firebot Setup** and choose the installed

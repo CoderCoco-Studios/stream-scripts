@@ -582,8 +582,10 @@ as written, and tested against the script's parameter definitions. It keeps its 
 
 | Component | Contents |
 |---|---|
+| Event set | One active set named `Leaderboard` holds every event below; none sit on the main list |
 | Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid, Watch Streak, and the six channel point redemption events |
 | Lurk points timer | Every 10 minutes while live, with Lurk points on; needs no chat activity |
+| Tag | The four commands carry a `Leaderboard` tag |
 | `!leaderboard` command | All-time leaderboard in chat, and updates OBS |
 | `!monthly` command | This month's leaderboard in chat only |
 | `!endstream` command | End stream; streamer only |
@@ -595,6 +597,16 @@ updates OBS uses the all-time period, so the text source never switches between 
 `!monthly` names no text source for the same reason. The streamer-only commands carry a Firebot
 permission restriction for the Streamer role with no failure message, on top of the script's own
 check.
+
+### Event set and tag
+
+The events live in `components.eventGroups` with a fixed set id, so importing again replaces the
+set wholesale and Firebot takes any copies of those events off the main list. A setup can put a
+tag's id on a component but cannot define the tag: definitions live in the profile's
+`sort-tags.json`. The file therefore lists the commands' tag under a top-level
+`streamScriptsSortTags` key, which Firebot ignores and the installer adds to `sort-tags.json`
+(see the installer design). Imported by hand without the installer, the commands carry the tag id
+but show no tag until one with that id exists.
 
 ### Import questions
 

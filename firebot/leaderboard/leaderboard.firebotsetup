@@ -43,7 +43,9 @@
         "active": true,
         "simple": false,
         "aliases": [],
-        "sortTags": [],
+        "sortTags": [
+          "f4e0d5a6-7b8c-4d9e-8f0a-5e6f7a8b9c01"
+        ],
         "cooldown": {},
         "sendCooldownMessage": true,
         "cooldownMessage": "This command is still on cooldown for: {timeLeft}",
@@ -85,7 +87,9 @@
         "active": true,
         "simple": false,
         "aliases": [],
-        "sortTags": [],
+        "sortTags": [
+          "f4e0d5a6-7b8c-4d9e-8f0a-5e6f7a8b9c01"
+        ],
         "cooldown": {},
         "sendCooldownMessage": true,
         "cooldownMessage": "This command is still on cooldown for: {timeLeft}",
@@ -127,7 +131,9 @@
         "active": true,
         "simple": false,
         "aliases": [],
-        "sortTags": [],
+        "sortTags": [
+          "f4e0d5a6-7b8c-4d9e-8f0a-5e6f7a8b9c01"
+        ],
         "cooldown": {},
         "sendCooldownMessage": true,
         "cooldownMessage": "This command is still on cooldown for: {timeLeft}",
@@ -179,7 +185,9 @@
         "active": true,
         "simple": false,
         "aliases": [],
-        "sortTags": [],
+        "sortTags": [
+          "f4e0d5a6-7b8c-4d9e-8f0a-5e6f7a8b9c01"
+        ],
         "cooldown": {},
         "sendCooldownMessage": true,
         "cooldownMessage": "This command is still on cooldown for: {timeLeft}",
@@ -227,549 +235,556 @@
     "counters": [],
     "currencies": [],
     "effectQueues": [],
-    "events": [
+    "events": [],
+    "eventGroups": [
       {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e01",
-        "name": "Leaderboard: Chat Message",
+        "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b01",
+        "name": "Leaderboard",
         "active": true,
-        "sourceId": "twitch",
-        "eventId": "chat-message",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b01",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c01",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e02",
-        "name": "Leaderboard: Stream Started",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "stream-online",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b02",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c02",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e03",
-        "name": "Leaderboard: Stream Ended",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "stream-offline",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b03",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c03",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e04",
-        "name": "Leaderboard: Sub",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "sub",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b04",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c04",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e05",
-        "name": "Leaderboard: Sub Gifted",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "subs-gifted",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b05",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c05",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e06",
-        "name": "Leaderboard: Community Subs Gifted",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "community-subs-gifted",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b06",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c06",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e07",
-        "name": "Leaderboard: Cheer",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "cheer",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b07",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c07",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e08",
-        "name": "Leaderboard: Power-up: Message Effects",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "bits-powerup-message-effect",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b08",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c08",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e09",
-        "name": "Leaderboard: Power-up: On-Screen Celebration",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "bits-powerup-celebration",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b09",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c09",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e10",
-        "name": "Leaderboard: Power-up: Gigantify an Emote",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "bits-powerup-gigantified-emote",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b10",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c10",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e11",
-        "name": "Leaderboard: Incoming Raid",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "raid",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b11",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c11",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e12",
-        "name": "Leaderboard: Watch Streak",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "watch-streak",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b19",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c19",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e13",
-        "name": "Leaderboard: Channel reward redemption",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "channel-reward-redemption",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b21",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c21",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "",
-                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e14",
-        "name": "Leaderboard: Message in sub-only mode redemption",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "channel-reward-redemption-single-message-bypass-sub-mode",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b22",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c22",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "",
-                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e15",
-        "name": "Leaderboard: Highlighted message redemption",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "channel-reward-redemption-send-highlighted-message",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b23",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c23",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "",
-                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e16",
-        "name": "Leaderboard: Random emote unlock redemption",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "channel-reward-redemption-random-sub-emote-unlock",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b24",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c24",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "",
-                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e17",
-        "name": "Leaderboard: Chosen emote unlock redemption",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "channel-reward-redemption-chosen-sub-emote-unlock",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b25",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c25",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "",
-                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-              }
-            }
-          ]
-        },
-        "sortTags": []
-      },
-      {
-        "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e18",
-        "name": "Leaderboard: Modified emote unlock redemption",
-        "active": true,
-        "sourceId": "twitch",
-        "eventId": "channel-reward-redemption-chosen-modified-sub-emote-unlock",
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b26",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c26",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 0,
-                "sourceName": "",
-                "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-              }
-            }
-          ]
-        },
-        "sortTags": []
+        "events": [
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e01",
+            "name": "Leaderboard: Chat Message",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "chat-message",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b01",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c01",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e02",
+            "name": "Leaderboard: Stream Started",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "stream-online",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b02",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c02",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e03",
+            "name": "Leaderboard: Stream Ended",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "stream-offline",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b03",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c03",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e04",
+            "name": "Leaderboard: Sub",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "sub",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b04",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c04",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e05",
+            "name": "Leaderboard: Sub Gifted",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "subs-gifted",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b05",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c05",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e06",
+            "name": "Leaderboard: Community Subs Gifted",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "community-subs-gifted",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b06",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c06",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e07",
+            "name": "Leaderboard: Cheer",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "cheer",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b07",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c07",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e08",
+            "name": "Leaderboard: Power-up: Message Effects",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "bits-powerup-message-effect",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b08",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c08",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e09",
+            "name": "Leaderboard: Power-up: On-Screen Celebration",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "bits-powerup-celebration",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b09",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c09",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e10",
+            "name": "Leaderboard: Power-up: Gigantify an Emote",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "bits-powerup-gigantified-emote",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b10",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c10",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e11",
+            "name": "Leaderboard: Incoming Raid",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "raid",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b11",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c11",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e12",
+            "name": "Leaderboard: Watch Streak",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "watch-streak",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b19",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c19",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e13",
+            "name": "Leaderboard: Channel reward redemption",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b21",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c21",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e14",
+            "name": "Leaderboard: Message in sub-only mode redemption",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption-single-message-bypass-sub-mode",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b22",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c22",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e15",
+            "name": "Leaderboard: Highlighted message redemption",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption-send-highlighted-message",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b23",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c23",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e16",
+            "name": "Leaderboard: Random emote unlock redemption",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption-random-sub-emote-unlock",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b24",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c24",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e17",
+            "name": "Leaderboard: Chosen emote unlock redemption",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption-chosen-sub-emote-unlock",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b25",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c25",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e18",
+            "name": "Leaderboard: Modified emote unlock redemption",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption-chosen-modified-sub-emote-unlock",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b26",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c26",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          }
+        ]
       }
     ],
-    "eventGroups": [],
     "hotkeys": [],
     "presetEffectLists": [
       {
@@ -897,5 +912,13 @@
     "quickActions": [],
     "overlayWidgetConfigs": [],
     "globalValues": []
+  },
+  "streamScriptsSortTags": {
+    "commands": [
+      {
+        "id": "f4e0d5a6-7b8c-4d9e-8f0a-5e6f7a8b9c01",
+        "name": "Leaderboard"
+      }
+    ]
   }
 }

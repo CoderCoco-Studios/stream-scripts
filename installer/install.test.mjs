@@ -190,6 +190,58 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(settings()).toEqual({ "my-name": "Default" });
   });
 
+  describe("tags", () => {
+    const TAG = { id: "t-1", name: "Mine" };
+    const tagged = () =>
+      JSON.stringify({ name: "s", components: { commands: [{ sortTags: [TAG.id] }] }, streamScriptsSortTags: { commands: [TAG] } });
+    const tagsPath = () => join(scripts, "..", "sort-tags.json");
+    const tagsFile = () => JSON.parse(readFileSync(tagsPath(), "utf8").replace(/^\uFEFF/, ""));
+    const run = (extraEnv = {}) =>
+      install(release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": tagged() }), { STREAM_SCRIPTS_FIREBOT_RUNNING: "0", ...extraEnv });
+
+    // @spec INST-014
+    it("INST-014: creates the tag file and installs the setup without the tag list", () => {
+      const result = run();
+      expect(result.status, result.stderr).toBe(0);
+      expect(tagsFile()).toEqual({ commands: [TAG] });
+      const installed = installedSetup();
+      expect(installed.streamScriptsSortTags).toBeUndefined();
+      expect(installed.components.commands[0].sortTags).toEqual([TAG.id]);
+    });
+
+    // @spec INST-014
+    it("INST-014: keeps other tags and lists, and adds a tag once", () => {
+      writeFileSync(tagsPath(), JSON.stringify({ commands: [{ id: "x", name: "Other" }], events: [{ id: "e", name: "E" }] }));
+      expect(run().status).toBe(0);
+      expect(run().status).toBe(0);
+      expect(tagsFile()).toEqual({ commands: [{ id: "x", name: "Other" }, TAG], events: [{ id: "e", name: "E" }] });
+    });
+
+    // @spec INST-014
+    it("INST-014: does not add a tag whose id is already there under another name", () => {
+      writeFileSync(tagsPath(), JSON.stringify({ commands: [{ id: TAG.id, name: "Renamed" }] }));
+      expect(run().status).toBe(0);
+      expect(tagsFile()).toEqual({ commands: [{ id: TAG.id, name: "Renamed" }] });
+    });
+
+    // @spec INST-015
+    it("INST-015: leaves the tag file alone and says so while Firebot is running", () => {
+      const result = run({ STREAM_SCRIPTS_FIREBOT_RUNNING: "1" });
+      expect(result.status, result.stderr).toBe(0);
+      expect(existsSync(tagsPath())).toBe(false);
+      expect(result.stdout).toContain("Firebot is running");
+    });
+
+    // @spec INST-015
+    it("INST-015: never overwrites a tag file it cannot read", () => {
+      writeFileSync(tagsPath(), "{ not json");
+      const result = run();
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(tagsPath(), "utf8")).toBe("{ not json");
+      expect(result.stdout).toContain("Could not read");
+    });
+  });
+
   describe("launching Firebot", () => {
     let fake, log;
     beforeEach(() => {

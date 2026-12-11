@@ -43,6 +43,16 @@ After a successful install the answers used are saved to that settings file, so 
 them again. The settings file records the user's choices, not the release's contents: it is never
 listed in the manifest and never removed. A setup file without questions is copied as it is.
 
+### Tags
+
+A setup can name a tag on its components but cannot create it: tag definitions live in the
+profile's `sort-tags.json`, a map from tag list (`commands`, `events`, ...) to `{ id, name }`
+entries that Firebot reads at startup and rewrites when it saves. A shipped setup lists the
+definitions it needs under a top-level `streamScriptsSortTags` key, which Firebot ignores. The
+installer adds any whose id is missing, leaves everything else in the file as it was, and writes
+the installed setup without the key. It only does this while Firebot is closed, and it never
+rewrites a file it could not parse; either way it carries on and says how to add the tags.
+
 ### Launching Firebot
 
 Firebot opens its import dialog for a `.firebotsetup` passed on its command line, or to a second
@@ -68,6 +78,7 @@ folder.
 | Importing setup files | Start Firebot on the file; the user clicks Import | Writing Firebot's configuration files; a startup script calling Firebot's private import handler | Firebot has no unattended import. Its files are overwritten while it runs and their schema is internal; the private handler is untested and can break on any update |
 | Setup questions | The installer answers the file's questions from env vars, saved settings, then the question's default, and installs a copy without them | Questions asked in the dialog; a second, question-free file shipped beside the first | One command with nothing to type, answers survive updates, and the file stays importable by hand with its questions |
 | Asking | In the installer's console, suggesting the saved or default value | In Firebot's import dialog, which saves nothing | The installer already owns the answers; asking there lets an update offer the last ones, and the import stays a single click |
+| Tag definitions | The installer merges them into `sort-tags.json` while Firebot is closed | Asking the user to create the tags; editing the file while Firebot runs | A setup cannot define tags. Firebot rewrites its files while it runs, which would drop the edit |
 | Where answers persist | `stream-scripts.settings.json` beside the scripts | Environment only; Firebot's configuration | Survives updates without touching Firebot's files |
 
 ## Open Questions & Future Decisions

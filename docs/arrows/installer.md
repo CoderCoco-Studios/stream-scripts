@@ -15,7 +15,7 @@ Installs and updates the released scripts in a Firebot profile on Windows.
 - docs/intent/installer/installer-design.md
 
 ### EARS
-- docs/intent/installer/installer-specs.md (13 specs, `INST-*`)
+- docs/intent/installer/installer-specs.md (15 specs, `INST-*`)
 
 ### Tests
 - installer/install.test.mjs
@@ -39,9 +39,9 @@ Installs and updates the released scripts in a Firebot profile on Windows.
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
 | Core | INST-001 to INST-006 | 6 | 0 | 0 |
-| Setup answers and launch | INST-007 to INST-013 | 7 | 0 | 0 |
+| Setup answers and launch | INST-007 to INST-015 | 9 | 0 | 0 |
 
-**Summary:** 13 of 13 specs implemented. Launching Firebot has only run against a stand-in executable; Firebot's real install path is a guess.
+**Summary:** 15 of 15 specs implemented. Launching Firebot has only run against a stand-in executable; Firebot's real install path is a guess.
 
 ## Key Findings
 

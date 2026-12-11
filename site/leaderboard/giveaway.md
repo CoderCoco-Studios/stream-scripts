@@ -25,12 +25,12 @@ script goes by what it saved then: placement redemptions, and chat that counted 
 - **Draw.** Type `!giveaway` or press the hotkey. The result is saved. With **Excluded
   usernames** or a **Fishing bot account** filled in, the script first looks those accounts up on
   Twitch. If that fails, takes more than 3 seconds or finds none of them, the bot says the draw
-  did not happen; check the spelling of both and try again. An entry that cannot be a Twitch
-  username, because it has a space or a character other than letters, digits and `_`, is not
-  looked up, so a mistake in one does not stop the draw. Check those entries yourself.
+  did not happen; check the spelling of both and try again. The draw goes ahead as
+  long as Twitch finds at least one of them, and a misspelled name is then not excluded, so
+  check every name yourself.
 - **Show it again.** Run it again: the same winners are announced, with the date they were drawn.
 - **Draw again.** Type `!giveaway redraw`, for example when a winner turns out to be ineligible
-  (add them to **Excluded usernames** first). The random winner is picked afresh. It redraws the
+  (add them to **Excluded usernames** on the `!giveaway` command first). The random winner is picked afresh. It redraws the
   month chosen in the command's **Giveaway** setting, which is **Last month** on the imported
   command, so a **This month** draw made with a hotkey needs a command set to **This month**. A
   hotkey cannot redraw.

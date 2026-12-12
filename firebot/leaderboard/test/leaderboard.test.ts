@@ -129,6 +129,25 @@ function run({
   });
 }
 
+// A name-filtered redemption event: Firebot runs it as an event, not as a channel reward.
+function redeemEvent(parameters: Record<string, unknown> = {}, metadata: Partial<RunRequest["trigger"]["metadata"]> = {}) {
+  return leaderboard.run({
+    parameters: { place: 1, sourceName: "Leaderboard", ...parameters },
+    scriptDataDir: dataDir,
+    trigger: {
+      type: "event",
+      metadata: {
+        username: "alice",
+        userId: "12345678",
+        event: { id: "channel-reward-redemption" },
+        eventSource: { id: "twitch" },
+        eventData: { userDisplayName: "Alice", redemptionId: "redemption-1" },
+        ...metadata,
+      },
+    },
+  });
+}
+
 const effectsOfType = (result: ScriptResult, type: string) => result.effects.filter((effect) => effect.type === type);
 const obsText = (result: ScriptResult) => effectsOfType(result, OBS)[0]?.text;
 const chatMessage = (result: ScriptResult) => effectsOfType(result, CHAT)[0]?.message;
@@ -279,6 +298,58 @@ describe("leaderboard", () => {
       expect(fs.readdirSync(dataDir)).toEqual([path.basename(file)]);
     }
   }
+
+  describe("placement redemption events", () => {
+    // @spec LB-121
+    it("LB-121: records the placement when the redemption event carries Place 1, 2 or 3", async () => {
+      const result = await redeemEvent({ place: 2 });
+      expect(result).toMatchObject({ success: true });
+      expect(records()).toEqual([
+        expect.objectContaining({
+          user: "Alice",
+          points: POINTS[2],
+          data: { type: "placement", place: 2, redemptionId: "redemption-1" },
+        }),
+      ]);
+      expect(obsText(result)).toContain("Alice");
+    });
+
+    // @spec LB-121
+    it("LB-121: skips a redemption ID it has already recorded", async () => {
+      await redeemEvent();
+      await redeemEvent();
+      expect(records()).toHaveLength(1);
+    });
+
+    // @spec LB-121
+    it.each([
+      ["an excluded username", { excludedUsers: "Alice, someone" }, {}],
+      ["the fishing bot", { fishingBot: "alice" }, {}],
+      ["no user ID", {}, { userId: undefined }],
+    ])("LB-121: records nothing for %s", async (_name, parameters, metadata) => {
+      await redeemEvent(parameters, metadata);
+      expect(records()).toEqual([]);
+    });
+
+    // @spec LB-121
+    it("LB-121: records nothing for a manually fired event", async () => {
+      await leaderboard.run({
+        parameters: { place: 1, sourceName: "Leaderboard" },
+        scriptDataDir: dataDir,
+        trigger: {
+          type: "manual",
+          metadata: { username: "alice", userId: "1", event: { id: "channel-reward-redemption" }, eventSource: { id: "twitch" } },
+        },
+      });
+      expect(records()).toEqual([]);
+    });
+
+    // @spec LB-114
+    it("LB-114: still awards nothing for a redemption event with no place", async () => {
+      await redeemEvent({ place: "" });
+      expect(records()).toEqual([]);
+    });
+  });
 
   describe("storage", () => {
     // @spec LB-006

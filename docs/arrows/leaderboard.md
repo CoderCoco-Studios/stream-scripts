@@ -15,7 +15,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (120 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (121 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
@@ -85,7 +85,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
 | Giveaway activity | LB-112 to LB-117 | 6 | 0 | 0 |
 
-**Summary:** 117 of 120 specs implemented.
+**Summary:** 118 of 121 specs implemented.
 
 ## Key Findings
 

@@ -118,7 +118,7 @@
 
 - [x] **LB-112**: The giveaway shall take a viewer as active in a month when the database holds an activity row of theirs for that month, a `placement` or `first-chat` record of theirs in it, or a stream session message of theirs last counted in it.
 - [x] **LB-113**: When the Twitch chat message event runs the script for a viewer, the leaderboard script shall record them as active in the month the message arrived, whatever the message says, whether or not the stream is live and whether or not it earns points.
-- [x] **LB-114**: When a Twitch channel point redemption event of LB-078 runs the script for a viewer, the leaderboard script shall record them as active in the month it arrived, award nothing and return no effects.
+- [x] **LB-114**: When a Twitch channel point redemption event of LB-078 runs the script for a viewer, the leaderboard script shall record them as active in the month it arrived, award nothing and return no effects, unless the event carries Place 1, 2 or 3 as in LB-121.
 - [x] **LB-115**: If a viewer is already recorded as active in the month, then the leaderboard script shall write nothing for their activity.
 - [x] **LB-116**: The leaderboard script shall record no activity for the streamer account, the bot account, the fishing bot account, an excluded username as in LB-030, a viewer with no Twitch user ID, or a simulated or manually fired event.
 - [x] **LB-117**: When the giveaway is drawn or practised, the leaderboard script shall first save everything from the chat messages that have already arrived, including those still waiting for the stream status.
@@ -170,3 +170,4 @@
 - [x] **LB-118**: The setup file shall hold its events in one active event set named `Leaderboard` with a fixed id, so importing it again replaces the set and its events in place.
 - [x] **LB-119**: The setup file shall tag each of its four commands with a `Leaderboard` tag of a fixed id, and shall list that tag's definition for the `commands` tag list under `streamScriptsSortTags` for the installer to add.
 - [x] **LB-120**: When the setup file is imported, it shall ask for the names of the first, second and third place channel point rewards, filled in with `First`, `Second` and `Third`, and put each answer in the reward name filter of that place's event.
+- [x] **LB-121**: When a Twitch channel point redemption event of LB-078 runs the script with Place 1, 2 or 3 for a viewer who is not the streamer account, the bot account, the fishing bot account or an excluded username, the leaderboard script shall record that placement as LB-001 does, skip a redemption ID it has already recorded, and return the effects of LB-017.

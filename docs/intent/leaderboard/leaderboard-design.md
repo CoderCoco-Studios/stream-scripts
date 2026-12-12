@@ -631,6 +631,12 @@ pastes nothing into them. A reward whose effects were pasted by hand under an ea
 would award twice, once from its own effect and once from the event. The three questions are the
 reward names; Twitch's own limit of one redemption per stream is still set on each reward there.
 
+The script treats a redemption event that carries Place 1, 2 or 3 as that place's redemption: it
+records the placement, skips a redemption ID it has recorded, and shows the board. The three
+events carry the same excluded usernames and Fishing bot answers as the others, so an excluded
+account that redeems a place reward earns nothing and is not recorded as active. A redemption event
+without a place only records that the viewer was active.
+
 ### Importing again
 
 Firebot matches commands, events, event sets and timers by ID. Every component keeps its ID

@@ -129,6 +129,31 @@ const online = (type: "event" | "manual" = "event") =>
     }),
   );
 
+const raidOut = (type: "event" | "manual" = "event", parameters?: Parameters) =>
+  leaderboard.run(
+    request(
+      {
+        type,
+        metadata: {
+          username: "thestreamer",
+          userId: "900",
+          event: { id: "raid-sent-off" },
+          eventSource: { id: "twitch" },
+          eventData: {
+            username: "thestreamer",
+            userId: "900",
+            userDisplayName: "TheStreamer",
+            raidTargetUsername: "friend",
+            raidTargetUserId: "902",
+            raidTargetUserDisplayName: "Friend",
+            viewerCount: 25,
+          },
+        },
+      },
+      parameters,
+    ),
+  );
+
 const endStream = (
   type: RunRequest["trigger"]["type"] = "hotkey",
   username = "thestreamer",
@@ -748,17 +773,18 @@ describe("chat points", () => {
 
 describe("ending a stream", () => {
   // @spec LB-041
-  it("LB-041: asks with yes filled in and returns before the answer", async () => {
+  it("LB-041: asks with two buttons and nothing to type, and returns before the answer", async () => {
     await chat("amy");
     expect(await offline()).toEqual({ success: true, effects: [] });
     expect(ask).toHaveBeenCalledTimes(1);
     const [name, options] = ask.mock.calls[0];
     expect(name).toBe("openGetInputModal");
     expect(options).toMatchObject({
-      config: { inputType: "text", model: "yes", label: expect.any(String), saveText: expect.any(String) },
+      config: { inputType: "hidden", model: "yes", label: expect.any(String), saveText: "Yes, end stream" },
       validation: { required: true },
     });
-    expect(options.config.descriptionText).toContain("whoever has chatted the most when you save");
+    expect(options.config.descriptionText).toContain("whoever has chatted the most when you press Yes");
+    expect(options.config.descriptionText).not.toMatch(/save|type|leave "yes"/i);
     expect(options.config.descriptionText).toContain("right now <b>amy</b>");
     expect(openSessions()).toHaveLength(1);
     expect(topAwards()).toEqual([]);
@@ -978,6 +1004,67 @@ describe("ending a stream", () => {
     await endStream();
     await offline();
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  // @spec LB-122, LB-050
+  it("LB-122: a completed outgoing raid ends the stream without asking", async () => {
+    await chat("amy");
+    const result = await raidOut();
+    expect(result.success).toBe(true);
+    expect(types(result)).toEqual([OBS, CHAT]);
+    expect(result.effects[1]).toEqual({ type: CHAT, message: announcement("amy"), chatter: "Bot" });
+    expect(openSessions()).toEqual([]);
+    expect(topAwards()).toMatchObject([{ user: "amy", points: 1000 }]);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  // @spec LB-122
+  it("LB-122: a raid updates no OBS source when none is named", async () => {
+    await chat("amy");
+    expect(types(await raidOut("event", { sourceName: "" }))).toEqual([CHAT]);
+  });
+
+  // @spec LB-122, LB-019
+  it("LB-122: a raid ignores the End stream, Place and Lurk points parameters and awards the streamer nothing", async () => {
+    await chat("amy");
+    await raidOut("event", { endStream: true, place: 1, lurk: true });
+    expect(awards().map((award) => award.data.type)).toEqual(["first-chat", "top-chatter"]);
+  });
+
+  // @spec LB-122, LB-046
+  it("LB-122: the stream ended event after a raid asks nothing, and chat on that broadcast earns nothing", async () => {
+    await chat("amy");
+    await raidOut();
+    after(MINUTE);
+    await chat("bob");
+    await offline();
+    expect(ask).not.toHaveBeenCalled();
+    expect(sessions()).toHaveLength(1);
+    expect(topAwards()).toHaveLength(1);
+  });
+
+  // @spec LB-122, LB-042
+  it("LB-122: a dialog still waiting when the raid completes does nothing when answered", async () => {
+    await chat("amy");
+    await offline();
+    await raidOut();
+    await answer("yes");
+    expect(topAwards()).toHaveLength(1);
+    expect(ranEffects()).toEqual([]);
+  });
+
+  // @spec LB-123
+  it("LB-123: a simulated raid changes nothing", async () => {
+    await chat("amy");
+    expect(await raidOut("manual")).toEqual({ success: true, effects: [] });
+    expect(openSessions()).toHaveLength(1);
+    expect(topAwards()).toEqual([]);
+  });
+
+  // @spec LB-123
+  it("LB-123: a raid with no stream session open changes nothing and says nothing", async () => {
+    expect(await raidOut()).toEqual({ success: true, effects: [] });
+    expect(fs.existsSync(dataDir)).toBe(false);
   });
 
   // @spec LB-047, LB-050

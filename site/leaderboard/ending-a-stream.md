@@ -1,10 +1,10 @@
 # How a stream ends
 
 When Twitch reports your stream ended, Firebot shows **Leaderboard: is the stream over?** with
-`yes` already filled in.
+two buttons. There is nothing to type.
 
-- **Stream is over:** click **End stream**. The viewer who chatted most gets 1000 points, the
-  leaderboard updates and the bot announces the winner.
+- **Stream is over:** click **Yes, end stream**. The viewer who chatted most gets 1000 points,
+  the leaderboard updates and the bot announces the winner.
 - **Stream just dropped:** click **Cancel**. Counting carries on when you are live again, and
   you are asked again the next time the stream ends.
 
@@ -26,11 +26,17 @@ If the popup does not behave:
   tray**. Open Firebot to answer it.
 - If another Firebot input popup (such as adding time to a countdown widget) is open at the same
   time, it can take this popup's answer, or the other way round. The stream then stays open; use
-  the hotkey or command. Firebot's log says `stream not ended` when an answer was not `yes`.
-- If you answer `yes` and the points cannot be saved, Firebot shows an error saying the stream
-  was not ended. Fix the cause, then use the hotkey or command.
+  the hotkey or command. Firebot's log says `stream not ended` when that happens.
+- If you click **Yes, end stream** and the points cannot be saved, Firebot shows an error saying
+  the stream was not ended. Fix the cause, then use the hotkey or command.
+
+## Raiding out
+
+When you raid another channel, the stream ends by itself as the raid goes out: the same award,
+leaderboard update and announcement, with no popup. A raid you cancel during its countdown
+changes nothing. When Twitch then reports you offline, you are not asked anything.
 
 ## Notes
 
-- Simulating the Chat Message or Stream Ended event does nothing, so it cannot be used to test
-  the popup.
+- Simulating the Chat Message, Stream Ended or Outgoing Raid Complete event does nothing, so it
+  cannot be used to test the popup or the raid.

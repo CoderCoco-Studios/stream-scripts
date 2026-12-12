@@ -15,7 +15,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (121 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (123 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
@@ -48,7 +48,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 **Purpose:** Keep a history of point awards and show the top 5, all-time or this month, on screen and in chat, and draw monthly giveaway winners.
 
 **Key Components:**
-1. Script — records a redemption once or a real Twitch event, routes chat, fishing catches, stream started, stream ended, End stream, giveaway and lurk runs, returns the OBS and chat effects, and logs a timing line
+1. Script — records a redemption once or a real Twitch event, routes chat, fishing catches, stream started, stream ended, outgoing raid, End stream, giveaway and lurk runs, returns the OBS and chat effects, and logs a timing line
 2. Ranking — totals points per Twitch user ID, in SQL for the leaderboard, and orders the top 5
 3. Store — loads all records from `points.sqlite`, appends one, and reads or changes the database as one step, using sql.js embedded in the bundle and loaded once; checks every record only when the file holds something the script neither checked nor wrote; imports a `points.json` history when there is no database
 4. Support — maps a Twitch event, support or watch streak, to its points and record data
@@ -75,7 +75,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Timing log | LB-027 | 1 | 0 | 0 |
 | Stream sessions | LB-028 to LB-036 | 9 | 0 | 0 |
 | Chat points | LB-037 to LB-040 | 4 | 0 | 0 |
-| Ending a stream | LB-041 to LB-050 | 10 | 0 | 0 |
+| Ending a stream | LB-041 to LB-050, LB-122, LB-123 | 12 | 0 | 0 |
 | Stream start and dialog failures | LB-051 to LB-054 | 4 | 0 | 0 |
 | Monthly leaderboard | LB-055 to LB-058 | 4 | 0 | 0 |
 | Giveaway | LB-059 to LB-077 | 19 | 0 | 0 |
@@ -85,7 +85,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
 | Giveaway activity | LB-112 to LB-117 | 6 | 0 | 0 |
 
-**Summary:** 118 of 121 specs implemented.
+**Summary:** 120 of 123 specs implemented.
 
 ## Key Findings
 
@@ -112,4 +112,4 @@ The Firebot script that awards points for first, second and third redemptions, f
 
 ### Must Fix
 1. Import the setup file in a live Firebot (LB-078 to LB-090, LB-101)
-2. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053, LB-055, LB-059, LB-063, LB-070, LB-073, LB-091, LB-099, LB-100, LB-102, LB-106, LB-113, LB-114)
+2. Run in a live Firebot with OBS (LB-001, LB-011, LB-013, LB-019, LB-027, LB-031, LB-041, LB-042, LB-047, LB-051, LB-053, LB-055, LB-059, LB-063, LB-070, LB-073, LB-091, LB-099, LB-100, LB-102, LB-106, LB-113, LB-114, LB-122)

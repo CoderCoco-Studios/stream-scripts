@@ -233,15 +233,17 @@ export function askIfStreamIsOver(
 
   // Chat can still be counted while the dialog waits, so the leader named may not be the winner.
   const award = leader
-    ? ` and give the points for chatting the most to whoever has chatted the most when you save (right now <b>${escapeHtml(leader)}</b>)`
+    ? ` and gives the points for chatting the most to whoever has chatted the most when you press Yes (right now <b>${escapeHtml(leader)}</b>)`
     : "";
+  // Firebot's input dialog is the only one a script can open and hear back from. A hidden input
+  // leaves its message and two buttons, and the confirm button sends the value back unchanged.
   const answer = communicator.fireEventAsync("openGetInputModal", {
     config: {
       label: "Leaderboard: is the stream over?",
-      descriptionText: `Leave "yes" and save to end the stream${award}. If the stream only dropped, press Cancel.`,
-      inputType: "text",
+      descriptionText: `Yes ends the stream${award}. If the stream only dropped, press Cancel.`,
+      inputType: "hidden",
       model: "yes",
-      saveText: "End stream",
+      saveText: "Yes, end stream",
     },
     validation: { required: true },
   });

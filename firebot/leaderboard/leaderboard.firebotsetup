@@ -360,6 +360,36 @@
             "sortTags": []
           },
           {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e19",
+            "name": "Leaderboard: Outgoing Raid Complete",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "raid-sent-off",
+            "effects": {
+              "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b27",
+              "list": [
+                {
+                  "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c27",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 0,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
             "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e04",
             "name": "Leaderboard: Sub",
             "active": true,

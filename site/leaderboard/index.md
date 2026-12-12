@@ -40,7 +40,7 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 
 | Imported | What it does |
 |---|---|
-| 21 events | Chat points, fishing points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids, six channel point redemption events that note who can [win the giveaway](/leaderboard/giveaway#who-can-win), and one per reward place, which award the points for first, second and third |
+| 22 events | Chat points, fishing points, stream start and end, ending the stream when you raid out, watch streaks, subs, gifts, cheers, power-ups and raids, six channel point redemption events that note who can [win the giveaway](/leaderboard/giveaway#who-can-win), and one per reward place, which award the points for first, second and third |
 | 1 timer | Lurk points, every 10 minutes while you are live |
 | `!leaderboard` | All-time top 5 in chat; refreshes OBS |
 | `!monthly` | This month's top 5 in chat; leaves OBS alone |

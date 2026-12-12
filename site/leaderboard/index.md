@@ -59,6 +59,6 @@ steps 12 and 15 under [Manual setup](/leaderboard/manual-setup).
 
 To pick up a newer version of the setup, import it again and answer the questions again. The
 items are updated in place, **overwriting any changes you made to them**, such as renamed command
-triggers, extra effects or items you disabled. Rewards are not touched. Keep the imported events
-on the main Events list: one moved into an event set stays there, and the import adds a second
-copy that awards points again.
+triggers, extra effects or items you disabled. Rewards are not touched. The events sit in an event set named
+**Leaderboard**, and importing again replaces that set. Do not move them out of it: an event moved
+to another set or the main list is replaced by the set's copy.

@@ -2,6 +2,7 @@
 # Only files recorded in a previous install's manifest are ever removed.
 # Setup files are installed with their import questions answered, then opened in Firebot.
 # FIREBOT_SCRIPTS_DIR overrides the target folder (for testing).
+# STREAM_SCRIPTS_FIREBOT_RUNNING (1 or 0) overrides the check for a running Firebot (for testing).
 # FIREBOT_EXE overrides where Firebot is looked for; STREAM_SCRIPTS_NO_LAUNCH stops it being started.
 # STREAM_SCRIPTS_<QUESTION ID> answers a setup question without asking; STREAM_SCRIPTS_NO_PROMPT
 # accepts every suggested answer (see Get-Answer).
@@ -71,25 +72,79 @@ function Get-Answer($question, $saved) {
     return $reply
 }
 
-# Writes the setup file with its questions answered and removed. A file without questions is copied.
-# @spec INST-007, INST-008
+# Writes the setup file with its questions answered and removed and its tag list taken out, and
+# returns the tag definitions the file listed. A file with neither is copied.
+# @spec INST-007, INST-008, INST-014
 function Install-Setup($file, $target, $saved) {
     $destination = Join-Path $target $file.Name
     $setup = [System.IO.File]::ReadAllText($file.FullName, $utf8) | ConvertFrom-Json
     $questions = @($setup.importQuestions | Where-Object { $_ })
-    if ($questions.Count -eq 0) {
+    $tags = $setup.streamScriptsSortTags
+    if ($questions.Count -eq 0 -and -not $tags) {
         Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+        return $null
+    }
+
+    if ($questions.Count -gt 0) {
+        $answers = [ordered]@{}
+        foreach ($question in $questions) {
+            $answers[$question.replaceToken] = Get-Answer $question $saved
+            $saved[$question.id] = $answers[$question.replaceToken]
+        }
+        $setup.importQuestions = @()
+        $setup.components = Expand-Tokens $setup.components $answers
+    }
+    $setup.PSObject.Properties.Remove('streamScriptsSortTags')
+    [System.IO.File]::WriteAllText($destination, ($setup | ConvertTo-Json -Depth 100 -Compress), $utf8)
+    return $tags
+}
+
+function Test-FirebotRunning {
+    if ($env:STREAM_SCRIPTS_FIREBOT_RUNNING) { return $env:STREAM_SCRIPTS_FIREBOT_RUNNING -eq '1' }
+    return [bool](Get-Process -Name 'Firebot*' -ErrorAction SilentlyContinue)
+}
+
+# Adds tag definitions (a map of tag list name to { id, name } entries) that the profile's
+# sort-tags.json does not have. Firebot rewrites that file while it runs, so it is left alone then,
+# and a file that cannot be read is never overwritten.
+# @spec INST-014, INST-015
+function Merge-SortTags($profileDir, $wanted) {
+    $path = Join-Path $profileDir 'sort-tags.json'
+    if (Test-FirebotRunning) {
+        Write-Host 'Firebot is running, so its tags were not added. Close Firebot and run the installer again to add them.'
         return
     }
 
-    $answers = [ordered]@{}
-    foreach ($question in $questions) {
-        $answers[$question.replaceToken] = Get-Answer $question $saved
-        $saved[$question.id] = $answers[$question.replaceToken]
+    $current = [pscustomobject]@{}
+    if (Test-Path -LiteralPath $path) {
+        try { $current = [System.IO.File]::ReadAllText($path, $utf8).TrimStart([char]0xFEFF) | ConvertFrom-Json }
+        catch {
+            Write-Host "Could not read $path, so its tags were not added. Fix or delete it and run the installer again."
+            return
+        }
+        if ($current -isnot [System.Management.Automation.PSCustomObject]) {
+            Write-Host "Unexpected content in $path, so its tags were not added."
+            return
+        }
     }
-    $setup.importQuestions = @()
-    $setup.components = Expand-Tokens $setup.components $answers
-    [System.IO.File]::WriteAllText($destination, ($setup | ConvertTo-Json -Depth 100 -Compress), $utf8)
+
+    $changed = $false
+    foreach ($list in $wanted.PSObject.Properties) {
+        $existing = @()
+        if ($current.PSObject.Properties[$list.Name]) { $existing = @($current.($list.Name) | Where-Object { $_ }) }
+        foreach ($tag in @($list.Value)) {
+            if (-not ($existing | Where-Object { $_.id -eq $tag.id })) {
+                $existing += [pscustomobject]@{ id = $tag.id; name = $tag.name }
+                $changed = $true
+            }
+        }
+        if ($current.PSObject.Properties[$list.Name]) { $current.($list.Name) = $existing }
+        else { $current | Add-Member -NotePropertyName $list.Name -NotePropertyValue $existing }
+    }
+    if ($changed) {
+        [System.IO.File]::WriteAllText($path, ($current | ConvertTo-Json -Depth 10), $utf8)
+        Write-Host "Added tags to $path"
+    }
 }
 
 # @spec INST-010, INST-011
@@ -108,7 +163,7 @@ function Find-Firebot {
     return $null
 }
 
-# @spec INST-002, INST-003, INST-004, INST-006, INST-009, INST-010, INST-011
+# @spec INST-002, INST-003, INST-004, INST-006, INST-009, INST-010, INST-011, INST-014, INST-015
 try {
     $target = Get-ScriptsDir
     $scripts = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.js' -File)
@@ -140,8 +195,10 @@ try {
     foreach ($file in $scripts) {
         Copy-Item -LiteralPath $file.FullName -Destination $target -Force
     }
+    $tags = @()
     foreach ($file in $setups) {
-        Install-Setup $file $target $saved
+        $listed = Install-Setup $file $target $saved
+        if ($listed) { $tags += $listed }
     }
 
     foreach ($old in $previous) {
@@ -159,6 +216,7 @@ try {
         [System.IO.File]::WriteAllText($settingsPath, ($saved | ConvertTo-Json), $utf8)
     }
     Write-Host "Installed stream-scripts $version to $target"
+    foreach ($listed in $tags) { Merge-SortTags (Split-Path $target -Parent) $listed }
 
     $firebot = $null
     if (-not $env:STREAM_SCRIPTS_NO_LAUNCH -and $setups.Count -gt 0) { $firebot = Find-Firebot }

@@ -31,6 +31,33 @@
       "answerType": "text",
       "answer": "",
       "presetOptions": []
+    },
+    {
+      "id": "leaderboard-first-reward",
+      "question": "What is your first place channel point reward called?",
+      "helpText": "The exact name of the reward on Twitch (capitals do not matter). Create the reward there first.",
+      "replaceToken": "%%LEADERBOARD_FIRST_REWARD%%",
+      "answerType": "text",
+      "defaultAnswer": "First",
+      "presetOptions": []
+    },
+    {
+      "id": "leaderboard-second-reward",
+      "question": "What is your second place channel point reward called?",
+      "helpText": "The exact name of the reward on Twitch (capitals do not matter). Create the reward there first.",
+      "replaceToken": "%%LEADERBOARD_SECOND_REWARD%%",
+      "answerType": "text",
+      "defaultAnswer": "Second",
+      "presetOptions": []
+    },
+    {
+      "id": "leaderboard-third-reward",
+      "question": "What is your third place channel point reward called?",
+      "helpText": "The exact name of the reward on Twitch (capitals do not matter). Create the reward there first.",
+      "replaceToken": "%%LEADERBOARD_THIRD_REWARD%%",
+      "answerType": "text",
+      "defaultAnswer": "Third",
+      "presetOptions": []
     }
   ],
   "components": {
@@ -238,7 +265,7 @@
     "events": [],
     "eventGroups": [
       {
-        "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b01",
+        "id": "a5f1e6b7-8c9d-4e0f-9a1b-6f7a8b9c0d01",
         "name": "Leaderboard",
         "active": true,
         "events": [
@@ -781,97 +808,132 @@
               ]
             },
             "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e21",
+            "name": "Leaderboard: First place reward",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption",
+            "filterData": {
+              "mode": "inclusive",
+              "filters": [
+                {
+                  "type": "firebot:reward-name",
+                  "comparisonType": "is",
+                  "value": "%%LEADERBOARD_FIRST_REWARD%%"
+                }
+              ]
+            },
+            "effects": {
+              "id": "c6a2f7b8-9d0e-4f1a-8b2c-7a8b9c0d1e31",
+              "list": [
+                {
+                  "id": "d7b3a8c9-0e1f-4a2b-9c3d-8b9c0d1e2f41",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 1,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e22",
+            "name": "Leaderboard: Second place reward",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption",
+            "filterData": {
+              "mode": "inclusive",
+              "filters": [
+                {
+                  "type": "firebot:reward-name",
+                  "comparisonType": "is",
+                  "value": "%%LEADERBOARD_SECOND_REWARD%%"
+                }
+              ]
+            },
+            "effects": {
+              "id": "c6a2f7b8-9d0e-4f1a-8b2c-7a8b9c0d1e32",
+              "list": [
+                {
+                  "id": "d7b3a8c9-0e1f-4a2b-9c3d-8b9c0d1e2f42",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 2,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
+          },
+          {
+            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e23",
+            "name": "Leaderboard: Third place reward",
+            "active": true,
+            "sourceId": "twitch",
+            "eventId": "channel-reward-redemption",
+            "filterData": {
+              "mode": "inclusive",
+              "filters": [
+                {
+                  "type": "firebot:reward-name",
+                  "comparisonType": "is",
+                  "value": "%%LEADERBOARD_THIRD_REWARD%%"
+                }
+              ]
+            },
+            "effects": {
+              "id": "c6a2f7b8-9d0e-4f1a-8b2c-7a8b9c0d1e33",
+              "list": [
+                {
+                  "id": "d7b3a8c9-0e1f-4a2b-9c3d-8b9c0d1e2f43",
+                  "type": "firebot:customscript",
+                  "active": true,
+                  "scriptName": "leaderboard.js",
+                  "parameters": {
+                    "place": 3,
+                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
+                    "excludedUsers": "",
+                    "endStream": false,
+                    "period": "all-time",
+                    "giveaway": "off",
+                    "giveawaySupport": false,
+                    "lurk": false,
+                    "fishingBot": ""
+                  }
+                }
+              ]
+            },
+            "sortTags": []
           }
         ]
       }
     ],
     "hotkeys": [],
-    "presetEffectLists": [
-      {
-        "id": "d2c8b3e4-5f6a-4b7c-8d8e-3c4d5e6f7a01",
-        "name": "Leaderboard: First place reward (copy into reward)",
-        "args": [],
-        "sortTags": [],
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b16",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c16",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 1,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        }
-      },
-      {
-        "id": "d2c8b3e4-5f6a-4b7c-8d8e-3c4d5e6f7a02",
-        "name": "Leaderboard: Second place reward (copy into reward)",
-        "args": [],
-        "sortTags": [],
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b17",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c17",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 2,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        }
-      },
-      {
-        "id": "d2c8b3e4-5f6a-4b7c-8d8e-3c4d5e6f7a03",
-        "name": "Leaderboard: Third place reward (copy into reward)",
-        "args": [],
-        "sortTags": [],
-        "effects": {
-          "id": "e3d9c4f5-6a7b-4c8d-9e9f-4d5e6f7a8b18",
-          "list": [
-            {
-              "id": "f4ead506-7b8c-4d9e-8fa0-5e6f7a8b9c18",
-              "type": "firebot:customscript",
-              "active": true,
-              "scriptName": "leaderboard.js",
-              "parameters": {
-                "place": 3,
-                "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                "excludedUsers": "",
-                "endStream": false,
-                "period": "all-time",
-                "giveaway": "off",
-                "giveawaySupport": false,
-                "lurk": false,
-                "fishingBot": ""
-              }
-            }
-          ]
-        }
-      }
-    ],
+    "presetEffectLists": [],
     "timers": [
       {
         "id": "a7c1e5f9-2b4d-4c6e-8a0b-7d9f1c3e5a01",

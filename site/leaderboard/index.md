@@ -25,32 +25,27 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
    points**.
 5. In Firebot, click **Import Setup** in the window the installer opened. If it did not open, use
    **File > Firebot Setups > Import Firebot Setup...** and choose the installed file. The
-   installer has already answered the setup's three questions: the OBS text source name,
-   the usernames to exclude from chat points, lurk points and the giveaway, and the account that
-   announces [LurkBaits catches](/leaderboard/fishing). If you import the downloaded file
-   yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, and the other
-   two can stay empty.
-6. Create three channel point rewards, for first, second and third, and limit each to one
-   redemption per stream in its Twitch settings. Setups cannot create rewards, so add the effect
-   to each one (skip a reward that already has it):
-   1. In **Preset Effect Lists**, open **Leaderboard: First place reward (copy into reward)**.
-   2. Choose **Copy all effects** from the effect list's menu.
-   3. Open your first place reward, choose **Paste effects** and save.
-   4. Repeat for second and third.
-
-   Paste the effect itself. A **Run Effect List** effect pointing at the preset list records
-   nothing.
+   installer has already asked the setup's questions: the OBS text source name,
+   the usernames to exclude from chat points, lurk points and the giveaway, the account that
+   announces [LurkBaits catches](/leaderboard/fishing), and the names of your first, second and
+   third place rewards. If you import the downloaded file
+   yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, the reward names
+   as `First`, `Second` and `Third`, and the other two can stay empty.
+6. Create three channel point rewards on Twitch for first, second and third place, and limit each
+   to one redemption per stream in its Twitch settings. The setup cannot create rewards, but it
+   does the rest: each place has an event that runs when the reward with the name you gave is
+   redeemed, so there is nothing to paste into the rewards. If you pasted the leaderboard effect
+   into a reward under an earlier version, remove it, or that reward awards twice.
 7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
 
 | Imported | What it does |
 |---|---|
-| 18 events | Chat points, fishing points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids, and six channel point redemption events that note who can [win the giveaway](/leaderboard/giveaway#who-can-win) |
+| 21 events | Chat points, fishing points, stream start and end, watch streaks, subs, gifts, cheers, power-ups and raids, six channel point redemption events that note who can [win the giveaway](/leaderboard/giveaway#who-can-win), and one per reward place, which award the points for first, second and third |
 | 1 timer | Lurk points, every 10 minutes while you are live |
 | `!leaderboard` | All-time top 5 in chat; refreshes OBS |
 | `!monthly` | This month's top 5 in chat; leaves OBS alone |
 | `!endstream` (streamer only) | Ends the stream if you miss the popup |
 | `!giveaway` (streamer only) | Draws last month's winners; see [Running the giveaway](/leaderboard/giveaway#running-the-giveaway) |
-| 3 preset effect lists | The effects to paste into your rewards |
 
 Hotkeys are not included, so that importing again never replaces a key you chose. To add one, see
 steps 12 and 15 under [Manual setup](/leaderboard/manual-setup).

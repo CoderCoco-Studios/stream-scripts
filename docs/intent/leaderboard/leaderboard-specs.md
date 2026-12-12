@@ -33,7 +33,7 @@
 
 ## Support points
 
-- [x] **LB-019**: When the leaderboard script runs from a Twitch event other than chat message, stream started or stream ended, it shall ignore the Place, End stream, Giveaway and Lurk points parameters, record any points the event earns, update the OBS text source when one is named, and post no chat message.
+- [x] **LB-019**: When the leaderboard script runs from a Twitch event other than chat message, stream started, stream ended or a channel point redemption with Place 1, 2 or 3 (LB-121), it shall ignore the Place, End stream, Giveaway and Lurk points parameters, record any points the event earns, update the OBS text source when one is named, and post no chat message.
 - [x] **LB-020**: When the Twitch sub event runs the script, new or resub, it shall award 500 points to the subscriber, with `data` of type `sub` holding the plan and whether it is a resub.
 - [x] **LB-021**: When the Twitch gift sub event runs the script, it shall award 250 points to the gifter, with `data` of type `gift` and count 1.
 - [x] **LB-022**: When the Twitch community subs gifted event runs the script, it shall award the gifter 250 points per sub gifted, with `data` of type `gift` holding the count.

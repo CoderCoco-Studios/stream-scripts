@@ -836,13 +836,13 @@
                   "parameters": {
                     "place": 1,
                     "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                    "excludedUsers": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
                     "endStream": false,
                     "period": "all-time",
                     "giveaway": "off",
                     "giveawaySupport": false,
                     "lurk": false,
-                    "fishingBot": ""
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
                   }
                 }
               ]
@@ -876,13 +876,13 @@
                   "parameters": {
                     "place": 2,
                     "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                    "excludedUsers": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
                     "endStream": false,
                     "period": "all-time",
                     "giveaway": "off",
                     "giveawaySupport": false,
                     "lurk": false,
-                    "fishingBot": ""
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
                   }
                 }
               ]
@@ -916,13 +916,13 @@
                   "parameters": {
                     "place": 3,
                     "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                    "excludedUsers": "",
+                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
                     "endStream": false,
                     "period": "all-time",
                     "giveaway": "off",
                     "giveawaySupport": false,
                     "lurk": false,
-                    "fishingBot": ""
+                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
                   }
                 }
               ]

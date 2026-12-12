@@ -214,7 +214,7 @@ describe("Firebot setup file", () => {
         mode: "inclusive",
         filters: [{ type: "firebot:reward-name", comparisonType: "is", value: REWARD_TOKENS[name] }],
       });
-      expect(changed(e)).toEqual({ place: index + 1, sourceName: OBS });
+      expect(changed(e)).toEqual({ place: index + 1, sourceName: OBS, excludedUsers: EXCLUDED, fishingBot: FISHING_BOT });
     });
   });
 
@@ -274,7 +274,7 @@ describe("Firebot setup file", () => {
     expect(named.sort()).toEqual(expected.sort());
   });
 
-  const redemptionIds = () => events.filter((e: any) => e.eventId.startsWith("channel-reward-redemption")).map((e: any) => e.id);
+  const redemptionIds = () => [...events, ...rewardEvents].filter((e: any) => e.eventId.startsWith("channel-reward-redemption")).map((e: any) => e.id);
 
   // @spec LB-088
   it("LB-088: asks for excluded usernames for chat points, activity and the giveaway", () => {

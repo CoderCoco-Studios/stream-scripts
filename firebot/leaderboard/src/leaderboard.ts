@@ -193,10 +193,29 @@ function parsePlace(value: unknown): number | undefined {
   return [0, 1, 2, 3].includes(place) ? place : undefined;
 }
 
-// @spec LB-001, LB-002, LB-003, LB-004
-function recordPlacement(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest, place: number): void {
-  const { userId, userDisplayName, username, redemptionId } = trigger.metadata;
-  if (trigger.type !== "channel_reward" || !userId) return;
+// A name-filtered redemption event is run as an event, with the place on the effect.
+// @spec LB-121
+function redemptionPlace({ trigger, parameters }: RunRequest): number | undefined {
+  if (trigger.type !== "event" || !isTwitchEvent(trigger) || !isRedemptionEvent(trigger.metadata.event?.id)) {
+    return undefined;
+  }
+  const place = parsePlace(parameters.place);
+  return place && place > 0 ? place : undefined;
+}
+
+// @spec LB-001, LB-002, LB-003, LB-004, LB-121
+function recordPlacement(sqlite: SqlJsStatic, runRequest: RunRequest, place: number): void {
+  const { scriptDataDir, trigger } = runRequest;
+  const { eventData = {} } = trigger.metadata;
+  const fromEvent = trigger.type === "event";
+  // Only a Twitch redemption event may place; any other event is not a redemption.
+  if (fromEvent ? !redemptionPlace(runRequest) : trigger.type !== "channel_reward") return;
+  // An event run is checked for the accounts that earn nothing; a reward run is not.
+  const viewer = fromEvent ? chatterOf(runRequest) : undefined;
+  if (fromEvent && (!viewer || isFishingBot(runRequest, trigger.metadata.username))) return;
+  const userId = viewer?.userId ?? trigger.metadata.userId;
+  if (!userId) return;
+  const redemptionId = trigger.metadata.redemptionId ?? (eventData.redemptionId as string | undefined);
   if (redemptionId && readStore(sqlite, scriptDataDir, (db) => hasRedemption(db, redemptionId))) {
     return;
   }
@@ -205,7 +224,7 @@ function recordPlacement(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunReq
     {
       id: randomUUID(),
       userId,
-      user: userDisplayName || username,
+      user: viewer?.name ?? (trigger.metadata.userDisplayName || trigger.metadata.username),
       at: new Date().toISOString(),
       points: POINTS[place],
       data: { type: "placement", place, ...(redemptionId ? { redemptionId } : {}) },
@@ -681,8 +700,8 @@ const isOn = (value: unknown) => value === true || value === "true";
 // @spec LB-005, LB-006, LB-007, LB-011, LB-012, LB-013, LB-014, LB-017, LB-018, LB-019
 async function performLeaderboard(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const fromEvent = isTwitchEvent(runRequest.trigger);
-  // An event run has no Place: the event decides what is recorded.
-  const place = fromEvent ? undefined : parsePlace(runRequest.parameters.place);
+  // An event run has no Place, except a redemption event for a place's reward.
+  const place = fromEvent ? redemptionPlace(runRequest) : parsePlace(runRequest.parameters.place);
   if (!fromEvent && place === undefined) {
     return { success: false, errorMessage: "Place must be 0, 1, 2 or 3.", effects: [] };
   }
@@ -690,10 +709,10 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
   // The only await: from here on nothing yields, so two runs cannot interleave.
   const sqlite = await openTimed(measurements);
   const { board, records } = timed(measurements, () => {
-    if (fromEvent) {
-      recordEvent(sqlite, runRequest);
-    } else if (place) {
+    if (place) {
       recordPlacement(sqlite, runRequest, place);
+    } else if (fromEvent) {
+      recordEvent(sqlite, runRequest);
     }
     return readBoard(sqlite, runRequest);
   });
@@ -713,7 +732,7 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
       if (event === "chat-message") return await performMessage(runRequest, measurements);
       if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
-      if (isRedemptionEvent(event)) return await performRedemption(runRequest, measurements);
+      if (isRedemptionEvent(event) && !redemptionPlace(runRequest)) return await performRedemption(runRequest, measurements);
     } else {
       const giveaway = parseGiveaway(parameters.giveaway);
       const endStream = isOn(parameters.endStream);

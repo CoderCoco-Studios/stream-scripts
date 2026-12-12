@@ -41,7 +41,7 @@ One Firebot custom script, `leaderboard.js`, with nine parameters:
 
 It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
 with Place `0`, once on each Firebot event that awards points, on the Chat Message, Stream
-Started and Stream Ended events, on a 10-minute timer with Lurk points on, on a hotkey or command
+Started, Stream Ended and Outgoing Raid Complete events, on a 10-minute timer with Lurk points on, on a hotkey or command
 with End stream on, and on a hotkey or command with Giveaway set. It also runs on the channel
 point redemption events, to know who is [eligible for a giveaway](#who-can-win).
 
@@ -55,6 +55,7 @@ point redemption events, to know who is [eligible for a giveaway](#who-can-win).
 | From a channel point redemption event | That the viewer was active that month | No | No |
 | From the stream started event | That the stream went live | No | No |
 | From the stream ended event | Only once the streamer confirms | On confirmation | The top chatter, on confirmation |
+| From the outgoing raid complete event | The top chatter award | Yes | The top chatter |
 | End stream | The top chatter award | Yes | The top chatter |
 | Giveaway | The drawn result | No | The winners |
 
@@ -221,13 +222,13 @@ sender [active that month](#active-viewers).
 
 A stream session is the script's own notion of one stream. It is stored in the database as it
 happens and stays open through stream drops, OBS restarts and Firebot restarts, until the
-streamer confirms the stream is over.
+streamer confirms the stream is over or raids another channel.
 
 ```mermaid
 stateDiagram-v2
     [*] --> open: counted message while live
     open --> open: counted message while live
-    open --> ended: streamer confirms (top chatter awarded)
+    open --> ended: streamer confirms or raids out (top chatter awarded)
     open --> expired: next stream starts over 8 hours later (no award)
 ```
 
@@ -269,18 +270,24 @@ Two rules keep one stream's session apart from the next:
 
 ### Asking
 
-When the Twitch Stream Ended event runs the script and a session is open, the script opens
-Firebot's text input dialog (`frontendCommunicator.fireEventAsync("openGetInputModal", ...)`),
-which has `yes` already filled in. Saving `yes` ends the session and awards the points to whoever
-leads at that moment. The dialog says so and names the leader at the time it opens, who can be
-overtaken by chat counted while it waits. Cancelling, closing, or saving anything else leaves the session
-open, so a dropped stream carries on where it was.
+When the Twitch Stream Ended event runs the script and a session is open, the script asks the
+streamer whether the stream is over, in a dialog with two buttons and nothing to type: **Yes, end
+stream** and **Cancel**. Yes ends the session and awards the points to whoever leads at that
+moment. The dialog says so and names the leader at the time it opens, who can be overtaken by
+chat counted while it waits. Cancelling or closing it leaves the session open, so a dropped
+stream carries on where it was.
+
+The only dialog Firebot lets a script open and hear back from is its text input dialog
+(`frontendCommunicator.fireEventAsync("openGetInputModal", ...)`). The script opens it with the
+input type `hidden`, which leaves the title, the message and the two buttons, and with `yes` as
+the value, which the Yes button sends back unchanged. Firebot labels the other button Cancel;
+only the Yes button's label can be set.
 
 Firebot drops the effects of a script that runs longer than 10 seconds, so the run returns as
 soon as the dialog is requested, and the answer is handled when it arrives: the script writes the
 database and hands the OBS and chat effects to `runRequest.modules.effectRunner.processEffects`.
 The answer applies to the session the dialog asked about; if that session has since closed, it
-does nothing. An answer other than `yes` is noted in Firebot's log. If `yes` cannot be saved,
+does nothing. An answer other than `yes` is noted in Firebot's log. If the end cannot be saved,
 there is no run left to report the failure, so the script raises a Firebot error popup
 (`frontendCommunicator.send("error", ...)`) saying the stream was not ended and to use End stream.
 
@@ -296,9 +303,21 @@ restarts and the session stays open. The End stream fallback covers this.
 
 ### Without asking
 
-A run with End stream on ends the open session at once. It is accepted from a hotkey, or from a
-command sent by the streamer account. Other triggers, including Firebot's manual test of a
-command, change nothing.
+A raid to another channel is the streamer's own act and cannot be mistaken for a dropped
+stream, so it ends the open session at once: when the Twitch Outgoing Raid Complete event runs
+the script, the session is closed, the top chatter is awarded and announced, and OBS is updated,
+with no dialog. The event fires when the viewers are sent, so a raid that is started and then
+cancelled changes nothing. With no session open, the event does nothing. Simulating it or
+firing it manually does nothing either.
+
+The broadcast usually stays live for a moment after the raid. The session is already ended, so
+chat in that time opens no new one, and the Stream Ended event that follows finds no open
+session and asks nothing. A dialog still waiting from an earlier drop does nothing when
+answered, because its session has closed.
+
+A run with End stream on also ends the open session at once. It is accepted from a hotkey, or
+from a command sent by the streamer account. Other triggers, including Firebot's manual test of
+a command, change nothing.
 
 ## Storage
 
@@ -583,7 +602,7 @@ as written, and tested against the script's parameter definitions. It keeps its 
 | Component | Contents |
 |---|---|
 | Event set | One active set named `Leaderboard` holds every event below; none sit on the main list |
-| Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid, Watch Streak, and the six channel point redemption events |
+| Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Outgoing Raid Complete, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid, Watch Streak, and the six channel point redemption events |
 | Lurk points timer | Every 10 minutes while live, with Lurk points on; needs no chat activity |
 | Tag | The four commands carry a `Leaderboard` tag |
 | `!leaderboard` command | All-time leaderboard in chat, and updates OBS |
@@ -665,6 +684,8 @@ release carries every script under `firebot/`, and the setup file.
 | Replayed events | Count again | Guessing duplicates from matching amounts and times | A guess would also drop two real identical cheers |
 | One script or two | One, with Place 0 for showing | A separate show script | Shares storage and ranking with no duplicated setup |
 | When a stream ends | The streamer confirms | The offline event or a timeout ends it | A dropped stream looks exactly like a finished one |
+| Raiding out | Ends the stream without asking | Ask as for the stream ended event | A raid is the streamer's own deliberate end to the stream, and a drop cannot cause one |
+| Which raid event | Outgoing Raid Complete | Outgoing Raid Started | A raid cancelled during its countdown would otherwise close a stream that carries on |
 | A session never confirmed | Expires with no award | Award it automatically; ask before opening the next | Nothing is awarded without the streamer's say, and the next stream's first chatters cannot wait for an answer |
 | Expiry gap | 8 hours from last counted message to the next stream's start | A calendar day; a shorter gap | Outlasts any technical difficulty, and is shorter than the gap between daily streams |
 | Chat while offline | Not counted | Counted into an open session | Chat between streams would keep an old session looking current |
@@ -673,7 +694,7 @@ release carries every script under `firebot/`, and the setup file.
 | Failed save after the dialog | Firebot error popup | A bot message in chat | Only the streamer needs to know |
 | Minute rule | 60 seconds since the viewer's last counted message | Clock minutes | Two messages a second apart never both count |
 | Top chatter tie | Whoever reached the count first | All tied viewers get the award | One award per stream, decided without chance |
-| Confirmation | Input dialog with `yes` filled in | A chat command only; a Firebot notification | One click, and Firebot has no confirm dialog a script can open |
+| Confirmation | Firebot's input dialog with its text box hidden | The same dialog with `yes` to save; Firebot's own confirm dialog; a chat command only; a Firebot notification | Two buttons and nothing to type. Firebot's confirm dialog can only be opened from inside its window, not by a script |
 | Fallback command | Streamer account only | Leave restriction to Firebot's command settings | A viewer cannot end the stream even if the command is left unrestricted |
 | Session storage | Extra tables, `user_version` 1 | A separate file; version 2 | One file to back up, and older script versions still read it |
 | Which month a record is in | Local time of its `at` | UTC; the stream it was earned in | Matches the calendar the streamer and their prizes go by. A top chatter award confirmed after midnight on the last day counts in the new month |

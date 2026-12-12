@@ -67,7 +67,7 @@
 
 ## Ending a stream
 
-- [ ] **LB-041**: When the Twitch stream ended event runs the script while a stream session is open, the leaderboard script shall open a Firebot input dialog of input type `hidden` with the value `yes` and a confirm button labelled `Yes, end stream`, saying that the top chatter award goes to whoever leads when the stream is ended and naming the current leader, and return without waiting for the answer.
+- [x] **LB-041**: When the Twitch stream ended event runs the script while a stream session is open, the leaderboard script shall open a Firebot input dialog of input type `hidden` with the value `yes` and a confirm button labelled `Yes, end stream`, saying that the top chatter award goes to whoever leads when the stream is ended and naming the current leader, and return without waiting for the answer.
 - [x] **LB-042**: When that dialog is answered `yes`, ignoring case and surrounding spaces, and the session it asked about is still open, the leaderboard script shall end that session and run an OBS update, when a text source is named, and the top chatter announcement.
 - [x] **LB-043**: If the dialog is cancelled or answered with anything else, then the leaderboard script shall leave the session open and award nothing.
 - [x] **LB-044**: While a dialog is waiting for an answer, the leaderboard script shall open no other.
@@ -76,8 +76,8 @@
 - [x] **LB-047**: When the script runs with End stream on from a hotkey, or from a command sent by the streamer account, the leaderboard script shall end the open stream session without asking, update the OBS text source when one is named, and post the top chatter announcement.
 - [x] **LB-048**: If the script runs with End stream on from any other trigger that is not a Twitch event, then the leaderboard script shall change nothing.
 - [x] **LB-049**: If the script runs with End stream on from a hotkey or the streamer's command while no stream session is open, then the leaderboard script shall change nothing and post `No stream to end` in chat.
-- [ ] **LB-122**: When the Twitch outgoing raid complete event runs the script while a stream session is open, the leaderboard script shall end that session without opening a dialog, update the OBS text source when one is named, and post the top chatter announcement.
-- [ ] **LB-123**: If the Twitch outgoing raid complete event is simulated or fired manually, or runs the script while no stream session is open, then the leaderboard script shall change nothing and post no chat message.
+- [x] **LB-122**: When the Twitch outgoing raid complete event runs the script while a stream session is open, the leaderboard script shall end that session without opening a dialog, update the OBS text source when one is named, and post the top chatter announcement.
+- [x] **LB-123**: If the Twitch outgoing raid complete event is simulated or fired manually, or runs the script while no stream session is open, then the leaderboard script shall change nothing and post no chat message.
 - [x] **LB-050**: The top chatter announcement shall be a chat message from the bot account of the form `🏆 <name> chatted the most this stream and earns 1000 points!`.
 
 ## Stream start and dialog failures
@@ -127,7 +127,7 @@
 
 ## Firebot setup file
 
-- [ ] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold, in one active event set named `Leaderboard` and none on the main events list, exactly one active event with no filter for each of the Twitch events chat message, stream started, stream ended, outgoing raid complete, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid, watch streak, custom reward redemption, and the redemptions of Twitch's rewards for a message in sub-only mode, a highlighted message, a random emote unlock, a chosen emote unlock and a modified emote unlock.
+- [x] **LB-078**: The Firebot setup file `leaderboard.firebotsetup` shall hold, in one active event set named `Leaderboard` and none on the main events list, exactly one active event with no filter for each of the Twitch events chat message, stream started, stream ended, outgoing raid complete, sub, gift sub, community subs gifted, cheer, message effect power-up, celebration power-up, gigantified emote power-up, raid, watch streak, custom reward redemption, and the redemptions of Twitch's rewards for a message in sub-only mode, a highlighted message, a random emote unlock, a chosen emote unlock and a modified emote unlock.
 - [x] **LB-079**: The setup file shall hold an active command `!leaderboard` that runs the script with Place 0, the all-time period and the OBS text source.
 - [x] **LB-080**: The setup file shall hold an active command `!monthly` that runs the script with Place 0, the `month` period and no text source name.
 - [x] **LB-081**: The setup file shall hold an active command `!endstream` that runs the script with End stream on and the OBS text source.

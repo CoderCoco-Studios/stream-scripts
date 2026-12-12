@@ -39,7 +39,9 @@ Only needed if you do not import the setup file.
    bots, separated by commas (e.g. `nightbot, streamelements`). The streamer and bot accounts
    logged in to Firebot are always excluded.
 10. Create an event for **Stream Ended** (Twitch) with the same effect and **Text source name**.
-    This is what asks you whether the stream is over.
+    This is what asks you whether the stream is over. Create another for **Outgoing Raid
+    Complete** (Twitch) with the same effect and **Text source name**. This ends the stream
+    without asking when you raid another channel.
 11. Create an event for **Stream Started** (Twitch) with the same effect. Twitch can take a few
     minutes to report you live; this lets the first chatters count during that time (up to 5
     minutes after the event).

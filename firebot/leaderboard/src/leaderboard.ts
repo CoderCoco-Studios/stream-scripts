@@ -581,6 +581,19 @@ async function performStreamEnded(runRequest: RunRequest, measurements: Measurem
   return nothing();
 }
 
+// A raid is the streamer's own end to the stream, so nothing is asked. The event fires when the
+// viewers are sent, so a cancelled raid never gets here.
+// @spec LB-122, LB-123
+async function performRaidOut(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+  if (runRequest.trigger.type !== "event") return nothing();
+  const sqlite = await openTimed(measurements);
+  const finished = await afterWaitingChat(() => timed(measurements, () => finishStream(sqlite, runRequest)));
+  if (!finished) return nothing();
+  log(runRequest, "stream ended by an outgoing raid");
+  measurements.records = finished.records;
+  return { success: true, effects: finished.effects };
+}
+
 // The fallback for when the dialog is lost.
 // @spec LB-047, LB-048, LB-049
 async function performEndStream(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
@@ -732,6 +745,7 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
       if (event === "chat-message") return await performMessage(runRequest, measurements);
       if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
+      if (event === "raid-sent-off") return await performRaidOut(runRequest, measurements);
       if (isRedemptionEvent(event) && !redemptionPlace(runRequest)) return await performRedemption(runRequest, measurements);
     } else {
       const giveaway = parseGiveaway(parameters.giveaway);

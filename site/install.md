@@ -23,8 +23,9 @@ Click **Import Setup** in Firebot to create the leaderboard's events and command
 
 ### Setup answers
 
-To set the answers, set these environment variables before running the installer. It remembers
-them for updates:
+The installer asks for each answer in PowerShell. Press Enter to accept the value shown, which is
+your last answer or the default, or type `-` for an empty answer. It remembers them for updates.
+To skip the questions, set these environment variables before running the installer:
 
 | Variable | Answer |
 |---|---|
@@ -32,11 +33,8 @@ them for updates:
 | `STREAM_SCRIPTS_LEADERBOARD_EXCLUDED_USERS` | Usernames that earn no points, comma separated |
 | `STREAM_SCRIPTS_LEADERBOARD_FISHING_BOT` | Account that announces LurkBaits catches |
 
-An empty variable does not clear a saved answer. To clear one, open `stream-scripts.settings.json`
-in the profile's `scripts` folder, set its value to `""` (for example
-`"leaderboard-excluded-users": ""`), and run the installer again.
-
-Set `STREAM_SCRIPTS_NO_LAUNCH=1` to skip opening Firebot.
+Set `STREAM_SCRIPTS_NO_PROMPT=1` to accept the shown values without asking, and
+`STREAM_SCRIPTS_NO_LAUNCH=1` to skip opening Firebot.
 
 ### Remove an import
 

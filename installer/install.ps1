@@ -3,7 +3,8 @@
 # Setup files are installed with their import questions answered, then opened in Firebot.
 # FIREBOT_SCRIPTS_DIR overrides the target folder (for testing).
 # FIREBOT_EXE overrides where Firebot is looked for; STREAM_SCRIPTS_NO_LAUNCH stops it being started.
-# STREAM_SCRIPTS_<QUESTION ID> answers a setup question (see Get-Answer).
+# STREAM_SCRIPTS_<QUESTION ID> answers a setup question without asking; STREAM_SCRIPTS_NO_PROMPT
+# accepts every suggested answer (see Get-Answer).
 $ErrorActionPreference = 'Stop'
 
 # @spec INST-001, INST-005, GEN-002
@@ -44,16 +45,30 @@ function Expand-Tokens($node, $answers) {
     return $node
 }
 
-# An environment variable, else the saved value, else the question's default, else empty.
-# @spec INST-008
+# An environment variable, else the user's reply to a prompt that suggests the saved value, else
+# the question's default, else empty. Enter accepts the suggestion and '-' gives an empty answer.
+# @spec INST-008, INST-012, INST-013
 function Get-Answer($question, $saved) {
     $variable = 'STREAM_SCRIPTS_' + ($question.id.ToUpperInvariant() -replace '-', '_')
     $fromEnvironment = [Environment]::GetEnvironmentVariable($variable)
     if ($fromEnvironment) { return $fromEnvironment }
-    if ($saved.Contains($question.id)) { return [string]$saved[$question.id] }
-    if ($question.defaultAnswer) { return [string]$question.defaultAnswer }
-    if ($question.answer) { return [string]$question.answer }
-    return ''
+
+    $suggestion = ''
+    if ($saved.Contains($question.id)) { $suggestion = [string]$saved[$question.id] }
+    elseif ($question.defaultAnswer) { $suggestion = [string]$question.defaultAnswer }
+    elseif ($question.answer) { $suggestion = [string]$question.answer }
+    if ($env:STREAM_SCRIPTS_NO_PROMPT) { return $suggestion }
+
+    # Written with Write-Host: Read-Host's own prompt is not shown when input is redirected.
+    Write-Host $question.question
+    if ($question.helpText) { Write-Host $question.helpText }
+    Write-Host "Suggested: [$suggestion]  (Enter keeps it, - clears it)"
+    $reply = $null
+    try { $reply = Read-Host 'Answer' }
+    catch { return $suggestion }
+    if ($null -eq $reply -or $reply -eq '') { return $suggestion }
+    if ($reply -eq '-') { return '' }
+    return $reply
 }
 
 # Writes the setup file with its questions answered and removed. A file without questions is copied.

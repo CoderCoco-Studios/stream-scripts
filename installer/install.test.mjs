@@ -38,11 +38,12 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
   }
 
   // Never launches the real Firebot unless a test passes its own FIREBOT_EXE.
-  function install(zip, extraEnv = {}) {
-    const env = { ...process.env, APPDATA: appData, STREAM_SCRIPTS_ZIP: zip, STREAM_SCRIPTS_NO_LAUNCH: "1", ...extraEnv };
+  // Does not prompt either, unless a test passes `input` or clears STREAM_SCRIPTS_NO_PROMPT.
+  function install(zip, extraEnv = {}, input = "") {
+    const env = { ...process.env, APPDATA: appData, STREAM_SCRIPTS_ZIP: zip, STREAM_SCRIPTS_NO_LAUNCH: "1", STREAM_SCRIPTS_NO_PROMPT: "1", ...extraEnv };
     delete env.FIREBOT_SCRIPTS_DIR;
     for (const [name, value] of Object.entries(extraEnv)) if (value === undefined) delete env[name];
-    return spawnSync("cmd.exe", ["/d", "/c", join(here, "install.cmd")], { env, encoding: "utf8" });
+    return spawnSync("cmd.exe", ["/d", "/c", join(here, "install.cmd")], { env, encoding: "utf8", input });
   }
 
   // @spec INST-001, GEN-002
@@ -125,8 +126,8 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(JSON.parse(readFileSync(join(scripts, "a.firebotsetup"), "utf8").replace(/^\uFEFF/, ""))).toEqual(JSON.parse(plain));
   });
 
-  // @spec INST-008
-  it("INST-008: answers from the environment, else saved settings, else the question's default, else empty", () => {
+  // @spec INST-008, INST-013
+  it("INST-008, INST-013: answers from the environment, else the suggestion: saved, else default, else empty", () => {
     const noDefault = setupFile([QUESTION("my-name", "%%MY_NAME%%")]);
     expect(install(release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": noDefault })).status).toBe(0);
     expect(installedSetup().components.events[0].name).toBe("hi  and ");
@@ -154,6 +155,39 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     expect(JSON.parse(manifest).files).not.toContain("stream-scripts.settings.json");
     expect(install(release("v2", ["a.js"])).status).toBe(0);
     expect(settings()).toEqual({ "my-name": "Kept" });
+  });
+
+  // @spec INST-012
+  it("INST-012: asks each question, taking a typed answer, Enter for the suggestion and - for empty", () => {
+    const three = setupFile([
+      QUESTION("one", "%%ONE%%", { question: "First?", helpText: "About the first.", defaultAnswer: "D1" }),
+      QUESTION("two", "%%TWO%%", { defaultAnswer: "D2" }),
+      QUESTION("three", "%%THREE%%", { defaultAnswer: "D3" }),
+    ]);
+    const zip = release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": three });
+    const result = install(zip, { STREAM_SCRIPTS_NO_PROMPT: undefined }, "Typed\n\n-\n");
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("First?");
+    expect(result.stdout).toContain("About the first.");
+    expect(settings()).toEqual({ one: "Typed", two: "D2", three: "" });
+  });
+
+  // @spec INST-012
+  it("INST-012: suggests the saved answer on an update and skips a question its variable answers", () => {
+    const two = setupFile([QUESTION("one", "%%ONE%%", { defaultAnswer: "D1" }), QUESTION("two", "%%TWO%%")]);
+    const zip = release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": two });
+    expect(install(zip, { STREAM_SCRIPTS_NO_PROMPT: undefined }, "Saved\nOther\n").status).toBe(0);
+    const result = install(zip, { STREAM_SCRIPTS_NO_PROMPT: undefined, STREAM_SCRIPTS_TWO: "FromEnv" }, "\n");
+    expect(result.stdout).toContain("[Saved]");
+    expect(settings()).toEqual({ one: "Saved", two: "FromEnv" });
+  });
+
+  // @spec INST-013
+  it("INST-013: uses the suggestion when there is nothing to read", () => {
+    const zip = release("v1", ["a.js", "a.firebotsetup"], { "a.firebotsetup": setupFile() });
+    const result = install(zip, { STREAM_SCRIPTS_NO_PROMPT: undefined });
+    expect(result.status, result.stderr).toBe(0);
+    expect(settings()).toEqual({ "my-name": "Default" });
   });
 
   describe("launching Firebot", () => {

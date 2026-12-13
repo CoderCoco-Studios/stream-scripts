@@ -46,7 +46,7 @@ prefix: LBS
 - [ ] **LBS-021**: If Firebot refuses to register a route, then the service shall log an error naming the route.
 - [ ] **LBS-022**: If a request to either page comes from a source address that is not `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
 - [ ] **LBS-023**: If a request to either page has a `Host` header whose name is not `localhost`, `127.0.0.1` or `[::1]`, with or without a port, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
-- [ ] **LBS-024**: While the page answers a request, it shall call only `read` and shall write nothing.
+- [ ] **LBS-024**: While the page answers a request, it shall call only `read` and shall write nothing, except that a `read` that is the service's first load imports `points.json` as LBS-012 requires.
 - [ ] **LBS-025**: If the history cannot be read when a page is requested, then the service shall answer `503` with a page that says the leaderboard could not be read and reloads itself, shall log the failure without viewer names or viewer IDs, and shall show no earlier result.
 
 ## Page ranking

@@ -603,6 +603,17 @@ describe("page routes and access", () => {
     expect(fs.statSync(databaseFile()).mtimeMs).toBe(mtimeMs);
   });
 
+  // @spec LBS-024, LBS-012
+  it("LBS-024: a page request that is the first load imports points.json", async () => {
+    fs.mkdirSync(dataDir, { recursive: true });
+    const old = { id: "json-1", userId: "id-amy", user: "Amy", at: NOW.toISOString(), points: 40, data: { type: "lurk" } };
+    fs.writeFileSync(path.join(dataDir, "points.json"), JSON.stringify({ version: 1, records: [old] }));
+    await launch();
+    expect(text((await get("")).body)).toMatch(row(1, "Amy", 40));
+    expect(savedPoints()).toEqual([40]);
+    expect(fs.existsSync(path.join(dataDir, "points.json.imported"))).toBe(true);
+  });
+
   // @spec LBS-025
   it("LBS-025: answers 503 with a reloading page when the history cannot be read", async () => {
     seedMalformed();

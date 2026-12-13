@@ -119,8 +119,9 @@ streaming machine. Anything else gets a plain `403` with no leaderboard data and
 
 ### Reading
 
-The page only calls `read`. It never records, repairs or imports anything itself, and never
-writes. With no history it shows `No points yet`. A read that fails gets a `503` page that says
+The page only calls `read`. It never records or repairs anything, and writes nothing, with one
+exception: when its read is the service's first load and the folder holds only a JSON history,
+that load imports it, as any first call does. With no history it shows `No points yet`. A read that fails gets a `503` page that says
 the leaderboard could not be read and tries again shortly; the failure is logged without viewer
 names or IDs, and no earlier result is shown in its place.
 
@@ -199,6 +200,7 @@ manifest name is `Leaderboard Service`, with `startupOnly` set.
 | Detail columns | Six groups plus Other | One column per type of record; no breakdown | Eleven types is too wide for a table, and Other keeps every row summing to its total when a type is added |
 | Month and ranking | Same as the leaderboard | Own rules for the page | The page must never disagree with what OBS and chat show |
 | Where the script is added | By the streamer, once, in Firebot's settings | In the setup file | The setup file does not create startup scripts |
+| The page as first caller | Its first load imports a JSON history like any other | The page never writes, and reads the JSON without importing it | The import is a one-time move to the database, and one load path is simpler than a read-only second one |
 | Failure on read | A 503 page, nothing shown from before | The last good result | Old standings presented as current mislead, and the next reload recovers |
 
 ## Open Questions & Future Decisions

@@ -1,0 +1,214 @@
+---
+parent: high-level-design
+prefix: LBS
+---
+
+# Leaderboard service
+
+## Context and Design Philosophy
+
+The leaderboard's points history is a database file on the streaming machine. Firebot loads the
+leaderboard script afresh for every event, so each run opens the file, reads all of it, and
+writes all of it back if it changed. That is fine for one run at a time, but it leaves the file
+with no single owner: anything else that wanted the standings, such as a web page, would open and
+parse the whole file again for itself, and a save that fails because another program has the file
+open fails the viewer's award with it.
+
+The leaderboard service is a startup script that Firebot starts once and keeps running. It is
+the one owner of the history while Firebot runs: it holds the database in memory, the leaderboard
+script reads and writes through it, and it serves a read-only web page of the standings from the
+same copy. The streamer wants to open the standings in a browser at any time: a top 5 at a glance,
+and a fuller view of everyone and where their points came from.
+
+A viewer's award is never lost to a locked file, so the service keeps what it could not save and
+saves it again. The page only reads, so a fault in it cannot change the history.
+
+Firebot's web server accepts connections from the whole network, not only the streaming machine.
+The page is for the streamer, so it answers only requests that come from the streaming machine
+itself.
+
+## The script
+
+One Firebot startup script, `leaderboard-service.js`, with no parameters. Firebot runs a startup
+script once when it launches, and what it sets up stays until Firebot closes. The leaderboard
+script cannot be the owner, because Firebot loads it afresh for each event and nothing it starts
+outlives the run.
+
+The streamer adds it once in Firebot's Settings > Scripts > Startup Scripts. The setup file does
+not add it, because the setup file creates events, commands and timers, not startup scripts.
+
+The service does two things: it [owns the history](#owning-the-history), and it
+[serves the page](#the-page).
+
+## Owning the history
+
+Firebot loads every script into one process, so scripts share `globalThis`. When it starts, the
+service puts one object on `globalThis` under the key `Symbol.for("stream-scripts.leaderboard.service")`:
+
+| Member | Meaning |
+|---|---|
+| `contract` | The version of this object's shape, `1` |
+| `dataDir` | The folder whose history the service owns |
+| `read(dataDir, fn)` | Runs `fn` on the in-memory database and returns its result |
+| `update(dataDir, fn)` | Runs `fn` on the in-memory database; when `fn` returns something other than `undefined`, saves the database and returns that result |
+
+These two calls have the same shape as the leaderboard script's own `readStore` and `updateStore`,
+so each of the script's reads and writes is one call to the service. `fn` is synchronous, so each
+call finishes before any other call starts, and a call sees every earlier call's changes.
+
+### Saving
+
+A change is saved straight away: the service writes a temporary file and renames it over
+`points.sqlite`, as the leaderboard script does today, so a save that fails midway cannot
+truncate the history. If the save fails, for example because another program has the file open,
+the call still succeeds: the change stays in the service's memory and is shown by every later
+read, and the service tries again every 5 seconds until the save works. Each failed attempt is
+logged to Firebot's log, without viewer names or IDs.
+
+### Changes made to the file by someone else
+
+Before each call the service compares the file's size and modification time with those of the
+file it last loaded or saved. If they differ and nothing is waiting to be saved, it loads the file
+again, with the same checks as a first load, so an award is never saved over a correction the
+streamer made in a SQLite tool. If they differ while a change is waiting to be saved, the service
+does not save over the file: it logs an error and keeps the change in memory.
+
+### First load
+
+The service loads the database from the file when first asked, not when Firebot starts, so
+starting Firebot takes no longer. The load is the leaderboard script's own: it refuses a database
+that fails the record check, and imports a JSON history if that is all the folder holds. A load
+that fails leaves nothing loaded, so the next call tries again and reports the same error.
+
+### Calls from the leaderboard script
+
+When the object is on `globalThis`, its `contract` is `1` and `dataDir` is the folder the script
+was given as its `scriptDataDir`, the script's reads and writes go through it. Otherwise, such as
+when the startup script was never added, the script opens the file itself exactly as it does
+without a service. An object with a `contract` the script does not know is ignored and logged
+once, so a partly updated install keeps working.
+
+## Where the data is
+
+Firebot gives each script its own data folder, named after the script's manifest name. The
+service's folder is therefore not the leaderboard script's. The service owns `points.sqlite` in
+the leaderboard script's folder, a sibling of its own under the profile's `script-data` folder,
+named by normalising the leaderboard script's manifest name the way Firebot does. The name is one
+constant used by both scripts, so renaming the leaderboard script cannot leave the service
+looking in the wrong place. The service creates the folder and file only when a call writes.
+
+## The page
+
+The service registers two `GET` routes on Firebot's web server, under the prefix `leaderboard`:
+
+| Address | View |
+|---|---|
+| `/integrations/leaderboard/` | Top 5 |
+| `/integrations/leaderboard/details` | Detailed |
+
+The address begins with `http://localhost:` and Firebot's web server port, which is 7472 unless
+the streamer changed it in Firebot's settings.
+
+### Who may ask
+
+A request is answered only when it comes from the streaming machine: its source address is a
+loopback address (`127.0.0.1`, `::1` or `::ffff:127.0.0.1`) and its `Host` header names
+`localhost`, `127.0.0.1` or `[::1]`. The second test stops a web page the streamer has open in a
+browser from reading the leaderboard through a hostname that has been made to point at the
+streaming machine. Anything else gets a plain `403` with no leaderboard data and no viewer names.
+
+### Reading
+
+The page only calls `read`. It never records, repairs or imports anything itself, and never
+writes. With no history it shows `No points yet`. A read that fails gets a `503` page that says
+the leaderboard could not be read and tries again shortly; the failure is logged without viewer
+names or IDs, and no earlier result is shown in its place.
+
+### Ranking
+
+Viewers are ranked as the leaderboard ranks them: by total points, then by first-place
+redemptions, then second, then third, then by name (see the leaderboard design,
+[Ranking and display](../leaderboard/leaderboard-design.md#ranking-and-display)). A viewer is
+shown under their most recent name. This month is the current calendar month in the streaming
+machine's local time, and it counts every type of record.
+
+### Top 5 view
+
+Two lists side by side, all-time and this month, each the top 5 with rank, name and points. The
+month list is headed with the month's name. A list with no records says `No points yet` (all-time)
+or `No points yet in <month>`. The page links to the detailed view.
+
+### Detailed view
+
+One table of every viewer in the chosen period, best first. The period is chosen with the `period`
+query parameter, `all-time` or `month`; a missing parameter or any other value means all-time, and
+links on the page switch between the two. Each row shows:
+
+- rank, name and total points;
+- points by kind of event, in six columns, with the types of record each column adds up:
+
+| Column | Types of record |
+|---|---|
+| Placements | `placement` |
+| Chat | `first-chat`, `top-chatter` |
+| Lurk | `lurk` |
+| Fishing | `fishing` |
+| Streaks | `watch-streak`, `sub-streak` |
+| Support | `sub`, `gift`, `bits`, `raid` |
+
+- the number of first, second and third place redemptions.
+
+A record of any other type, such as one a later version of the leaderboard script adds, counts in
+an Other column, so each row's columns always add up to its total. The table has an Other column
+only when some viewer in the period has such a record.
+
+### Page behaviour
+
+Each view is a complete HTML page built on the server. It has no script, and it refreshes itself
+by asking the browser to reload every 10 seconds. Every viewer name, and every other piece of text
+that comes from the history, is escaped, because a viewer chooses their own display name. Each
+response is sent with a content security policy that allows nothing but the page's own inline
+style, and with no caching, so a reload always shows the service's current copy.
+
+## Build and delivery
+
+The source is `firebot/leaderboard/src/service.ts`, in the leaderboard package so that it shares
+SQLite, the store, the ranking and the record types with the leaderboard script. It builds to
+`leaderboard-service.js` beside `leaderboard.js` and is released and installed with it. Its
+manifest name is `Leaderboard Service`, with `startupOnly` set.
+
+## Decisions & Alternatives
+
+| Decision | Chosen | Alternatives Considered | Rationale |
+|----------|--------|------------------------|-----------|
+| Who owns the history | One long-lived startup script that other scripts call | Every script opening the file itself; the page reading the file on each request | One owner means one copy to keep consistent, one place that saves, and no page that re-reads and re-parses the whole file every refresh |
+| How scripts reach the service | An object on `globalThis` | A local network call to the service; a file the scripts watch | Firebot loads every script into one process, so a call is a function call: no port, no serialising, and a result the caller can use in the same run |
+| Calls are synchronous | `fn` runs to completion inside the call | An asynchronous queue | Each call already finishes before another can start, and the script's existing code relies on a read-then-write being uninterrupted |
+| A failed save | The call succeeds, the change stays in memory, the save repeats every 5 seconds | Fail the call, as the script does without a service | A locked file is almost always brief, and a viewer's award should not be the price of it. The cost: a change not yet saved when Firebot closes is lost |
+| File changed by someone else | Reload when nothing is waiting to be saved; refuse to save over it when something is | Always overwrite; always reload and drop waiting changes | Keeps a correction made in a SQLite tool, and drops no award |
+| Without the service | The leaderboard script opens the file itself, as before | The script requires the service | An install without the startup script, or with a half-updated one, keeps awarding points |
+| Unknown contract | Ignored and logged once | Fail | A partly updated install should degrade, not stop |
+| When the database loads | When first asked | When Firebot starts | Starting Firebot is not slowed, and a bad file is reported when someone needs the history |
+| Where the page lives | In the service | A third script | The service already holds the data and a web route is the only extra, so a third script would need its own way to reach the service |
+| Who may ask | Requests from the streaming machine only | Anyone on the network | The page is for the streamer, and the list of every viewer and their points is not for the rest of a home network |
+| Host header check | Required, alongside the source address | Source address alone | A browser page can make the streaming machine look like the source of a request that names a hostname it does not control |
+| Updating the view | The browser reloads every 10 seconds | A script that polls; a push connection | Server-built HTML needs no script, and a reload is also what recovers from a failed read |
+| Detail columns | Six groups plus Other | One column per type of record; no breakdown | Eleven types is too wide for a table, and Other keeps every row summing to its total when a type is added |
+| Month and ranking | Same as the leaderboard | Own rules for the page | The page must never disagree with what OBS and chat show |
+| Where the script is added | By the streamer, once, in Firebot's settings | In the setup file | The setup file does not create startup scripts |
+| Failure on read | A 503 page, nothing shown from before | The last good result | Old standings presented as current mislead, and the next reload recovers |
+
+## Open Questions & Future Decisions
+
+### Deferred
+1. A change that could not be saved is lost if Firebot closes before the save works. Saving when
+   Firebot closes, or keeping a second copy of unsaved changes on disk, would close the gap.
+2. When the file is changed by someone else while a change is waiting to be saved, the service
+   keeps the change in memory and does not save, so it is lost on restart. Merging the waiting
+   records into the new file, since records are appended, would avoid that.
+3. Past months, and a view of one viewer's history.
+4. A page for OBS: a transparent background and a layout sized to a browser source.
+5. Showing the page to others, which would need somewhere outside Firebot to serve it from and a
+   decision on publishing viewer names.
+6. If Firebot reloads the startup script while running, the object on `globalThis` is replaced
+   and changes waiting to be saved belong to the old copy.

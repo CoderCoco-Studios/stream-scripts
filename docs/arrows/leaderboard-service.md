@@ -15,7 +15,7 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 - docs/intent/leaderboard-service/leaderboard-service-design.md
 
 ### EARS
-- docs/intent/leaderboard-service/leaderboard-service-specs.md (40 specs, `LBS-*`)
+- docs/intent/leaderboard-service/leaderboard-service-specs.md (41 specs, `LBS-*`)
 - docs/intent/leaderboard/leaderboard-specs.md (LB-124, LB-125: the leaderboard script's side of the calls)
 
 ### Tests
@@ -48,7 +48,7 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
 | Script and handle | LBS-001 to LBS-004 | 4 | 0 | 0 |
-| Calls | LBS-005 to LBS-009 | 5 | 0 | 0 |
+| Calls | LBS-005 to LBS-009, LBS-041 | 6 | 0 | 0 |
 | Loading | LBS-010 to LBS-013 | 4 | 0 | 0 |
 | Saving | LBS-014 to LBS-016 | 3 | 0 | 0 |
 | Changes to the file by someone else | LBS-017 to LBS-019 | 3 | 0 | 0 |
@@ -58,7 +58,7 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 | Detailed view | LBS-032 to LBS-037 | 6 | 0 | 0 |
 | Page behaviour | LBS-038 to LBS-040 | 3 | 0 | 0 |
 
-**Summary:** 40 of 40 specs implemented.
+**Summary:** 41 of 41 specs implemented.
 
 ## Key Findings
 

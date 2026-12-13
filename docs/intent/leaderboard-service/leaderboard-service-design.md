@@ -201,6 +201,7 @@ manifest name is `Leaderboard Service`, with `startupOnly` set.
 | Month and ranking | Same as the leaderboard | Own rules for the page | The page must never disagree with what OBS and chat show |
 | Where the script is added | By the streamer, once, in Firebot's settings | In the setup file | The setup file does not create startup scripts |
 | The page as first caller | Its first load imports a JSON history like any other | The page never writes, and reads the JSON without importing it | The import is a one-time move to the database, and one load path is simpler than a read-only second one |
+| Guarding the file | Firebot owns the file while it runs; the streamer edits it only with Firebot closed, and the checks for changes made by someone else stay as a safety net | An exclusive lock on the file | Node offers no supported file lock on Windows, and a lock would have to be released for every rename, since Windows will not rename over a file held open |
 | Failure on read | A 503 page, nothing shown from before | The last good result | Old standings presented as current mislead, and the next reload recovers |
 
 ## Open Questions & Future Decisions

@@ -9,7 +9,7 @@ import * as leaderboard from "../src/leaderboard";
 import * as service from "../src/service";
 
 // A file another program holds open: renaming over it fails, as it does on Windows.
-const lock = vi.hoisted(() => ({ on: false, statFailures: 0 }));
+const lock = vi.hoisted(() => ({ on: false, statFailures: 0, statSkips: 0 }));
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   const renameSync = vi.fn((from: fs.PathLike, to: fs.PathLike) => {
@@ -21,6 +21,10 @@ vi.mock("node:fs", async (importOriginal) => {
   // The next few looks at the history fail, as on a disk that is briefly unavailable.
   const statSync = vi.fn((file: fs.PathLike, ...rest: unknown[]) => {
     if (lock.statFailures > 0 && path.basename(String(file)) === "points.sqlite") {
+      if (lock.statSkips > 0) {
+        lock.statSkips -= 1;
+        return (actual.statSync as (...args: unknown[]) => fs.Stats)(file, ...rest);
+      }
       lock.statFailures -= 1;
       throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
     }
@@ -230,6 +234,7 @@ beforeEach(() => {
   });
   lock.on = false;
   lock.statFailures = 0;
+  lock.statSkips = 0;
 });
 
 afterEach(() => {
@@ -295,6 +300,34 @@ describe("calls", () => {
     expect(update(dataDir, () => undefined)).toBeUndefined();
     vi.advanceTimersByTime(60_000);
     expect(fs.readFileSync(databaseFile()).equals(before)).toBe(true);
+  });
+
+  // @spec LBS-006
+  it("LBS-006: update undoes what fn changed when it returns undefined", async () => {
+    const { read, update } = await launch();
+    update(dataDir, (db) => {
+      insert(1)(db);
+      return undefined;
+    });
+    expect(read(dataDir, pointsIn)).toEqual([]);
+    update(dataDir, insert(2));
+    expect(savedPoints()).toEqual([2]);
+  });
+
+  // @spec LBS-041
+  it("LBS-041: update undoes what fn changed and rethrows when fn throws", async () => {
+    const { read, update } = await launch();
+    const failure = new Error("fn failed");
+    expect(() =>
+      update(dataDir, (db) => {
+        insert(1)(db);
+        throw failure;
+      }),
+    ).toThrow(failure);
+    expect(read(dataDir, pointsIn)).toEqual([]);
+    expect(fs.existsSync(dataDir)).toBe(false);
+    update(dataDir, insert(2));
+    expect(savedPoints()).toEqual([2]);
   });
 
   // @spec LBS-007
@@ -479,6 +512,22 @@ describe("saving", () => {
     expect(read(dataDir, pointsIn)).toEqual([7]);
     vi.advanceTimersByTime(5_000);
     expect(savedPoints()).toEqual([7]);
+  });
+
+  // @spec LBS-014, LBS-019
+  it("LBS-014: a save that cannot look at the file after the rename is still a save", async () => {
+    const { read, update } = await launch();
+    // The two looks before the rename succeed; the one after it fails.
+    update(dataDir, (db) => {
+      lock.statSkips = 2;
+      lock.statFailures = 1;
+      return insert(1)(db);
+    });
+    expect(savedPoints()).toEqual([1]);
+    update(dataDir, insert(2));
+    expect(savedPoints()).toEqual([1, 2]);
+    expect(read(dataDir, pointsIn)).toEqual([1, 2]);
+    expect(errorsLogged()).toEqual([]);
   });
 
   // @spec LBS-016

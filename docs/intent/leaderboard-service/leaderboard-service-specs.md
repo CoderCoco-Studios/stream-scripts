@@ -16,9 +16,10 @@ prefix: LBS
 ## Calls
 
 - [x] **LBS-005**: When `read(dataDir, fn)` is called, the service shall run `fn` on the in-memory database, return its result and write nothing.
-- [x] **LBS-006**: When `update(dataDir, fn)` is called and `fn` returns undefined, the service shall save nothing and return undefined.
+- [x] **LBS-006**: When `update(dataDir, fn)` is called and `fn` returns undefined, the service shall undo every change `fn` made to the database, save nothing and return undefined.
 - [x] **LBS-007**: When `update(dataDir, fn)` is called and `fn` returns anything else, the service shall save the database (LBS-014) and return what `fn` returned.
 - [x] **LBS-008**: The service shall run each call's `fn` to completion before running another call's, and each call shall see every change made by earlier calls, saved or not.
+- [x] **LBS-041**: If `update(dataDir, fn)` is called and `fn` throws, then the service shall undo every change `fn` made to the database, save nothing and throw the same error.
 - [x] **LBS-009**: If `read` or `update` is called with a `dataDir` other than the one the service owns, then the service shall throw an error and change nothing.
 
 ## Loading

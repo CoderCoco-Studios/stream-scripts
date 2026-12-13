@@ -99,7 +99,8 @@ function stampOf(file: string): Stamp | null {
   }
 }
 
-const sameStamp = (a: Stamp | null, b: Stamp | null) => (a && b ? a.size === b.size && a.mtimeMs === b.mtimeMs : a === b);
+const sameStamp = (a: Stamp | null, b: Stamp | null | "unknown") =>
+  b === "unknown" ? false : a && b ? a.size === b.size && a.mtimeMs === b.mtimeMs : a === b;
 
 // The reason a file operation failed, without the path, which can hold the user's name.
 const reason = (error: unknown) => (error as NodeJS.ErrnoException)?.code ?? "unknown error";
@@ -108,8 +109,8 @@ const reason = (error: unknown) => (error as NodeJS.ErrnoException)?.code ?? "un
 // always finishes before another's starts.
 class Owner {
   private db: Database | undefined;
-  // The file as last loaded or saved.
-  private stamp: Stamp | null = null;
+  // The file as last loaded or saved; unknown when it could not be looked at after a save.
+  private stamp: Stamp | null | "unknown" = null;
   private pending = false;
   // The file changed while a change was waiting, so nothing may be saved over it.
   private conflicted = false;
@@ -129,9 +130,20 @@ class Owner {
     return fn(this.prepare(dataDir));
   }
 
-  // @spec LBS-006, LBS-007, LBS-009
+  // A change is kept only when fn returns something, as when the script opens the file itself.
+  // @spec LBS-006, LBS-007, LBS-009, LBS-041
   update<T>(dataDir: string, fn: (db: Database) => T | undefined): T | undefined {
-    const result = fn(this.prepare(dataDir));
+    const db = this.prepare(dataDir);
+    db.exec("SAVEPOINT service_update");
+    let result: T | undefined;
+    try {
+      result = fn(db);
+    } catch (error) {
+      db.exec("ROLLBACK TO service_update; RELEASE service_update");
+      throw error;
+    }
+    if (result === undefined) db.exec("ROLLBACK TO service_update");
+    db.exec("RELEASE service_update");
     if (result !== undefined) {
       this.pending = true;
       this.save();
@@ -203,16 +215,23 @@ class Owner {
         return;
       }
       fs.renameSync(temporary, this.file);
-      this.stamp = stampOf(this.file);
-      this.pending = false;
-      if (this.retry) clearTimeout(this.retry);
-      this.retry = undefined;
     } catch (error) {
       this.log("warn", `could not save points.sqlite (${reason(error)}); the change is kept and saving is tried again in 5 seconds.`);
       this.retry ??= setTimeout(() => {
         this.retry = undefined;
         this.save();
       }, RETRY_MS);
+      return;
+    }
+    // Saved. A file that cannot be looked at now is taken as changed, so the next call loads it
+    // again rather than treating its own save as someone else's.
+    this.pending = false;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = undefined;
+    try {
+      this.stamp = stampOf(this.file);
+    } catch {
+      this.stamp = "unknown";
     }
   }
 

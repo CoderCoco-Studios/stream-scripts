@@ -28,11 +28,11 @@ Tables `stream_sessions` and `stream_chatters` hold each stream and how many mes
 each viewer, and `stream_online` the time of the last Stream Started event. A session with `outcome` `expired` was never ended, so its top chatter
 was not awarded.
 
-To correct or remove an award, edit the database with a SQLite tool such as DB Browser for
-SQLite, between redemptions. If the [leaderboard service](/leaderboard/standings-page) is running,
-it loads your edit before its next read or write. An award made while your tool held the file
-open and not yet saved is not written over your edit; it is lost when Firebot closes, and Firebot's
-log says so. If the script cannot read the database, it reports an error and
+To correct or remove an award, close Firebot, then edit the database with a SQLite tool such as
+DB Browser for SQLite, and close the tool before starting Firebot again. While Firebot runs, the
+[leaderboard service](/leaderboard/standings-page) owns the file. It notices an edit made anyway
+and does not save over it, but an award waiting to be saved at that moment is lost when Firebot
+closes, and Firebot's log says so. If the script cannot read the database, it reports an error and
 leaves it untouched.
 
 If the folder has no `points.sqlite` but has a `points.json` history, the next run copies every

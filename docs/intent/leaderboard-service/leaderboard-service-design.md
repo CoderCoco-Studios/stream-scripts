@@ -34,8 +34,11 @@ script once when it launches, and what it sets up stays until Firebot closes. Th
 script cannot be the owner, because Firebot loads it afresh for each event and nothing it starts
 outlives the run.
 
-The streamer adds it once in Firebot's Settings > Scripts > Startup Scripts. The setup file does
-not add it, because the setup file creates events, commands and timers, not startup scripts.
+The installer registers it as a startup script in the Firebot profile (see the installer's
+[startup scripts](../installer/installer-design.md#startup-scripts)). The setup file does not,
+because the setup file creates events, commands and timers, not startup scripts. When the
+installer could not register it, the streamer adds it once by hand in Firebot's Settings >
+Scripts > Startup Scripts (Firebot 5.66 and earlier) or under Plugins (later versions).
 
 The service does two things: it [owns the history](#owning-the-history), and it
 [serves the page](#the-page).
@@ -199,7 +202,7 @@ manifest name is `Leaderboard Service`, with `startupOnly` set.
 | Updating the view | The browser reloads every 10 seconds | A script that polls; a push connection | Server-built HTML needs no script, and a reload is also what recovers from a failed read |
 | Detail columns | Six groups plus Other | One column per type of record; no breakdown | Eleven types is too wide for a table, and Other keeps every row summing to its total when a type is added |
 | Month and ranking | Same as the leaderboard | Own rules for the page | The page must never disagree with what OBS and chat show |
-| Where the script is added | By the streamer, once, in Firebot's settings | In the setup file | The setup file does not create startup scripts |
+| Where the script is added | The installer registers it in the profile while Firebot is closed; the streamer adds it by hand only when it could not | Only by the streamer in Firebot's settings; in the setup file | One command should leave the service running with nothing to click. The setup file does not create startup scripts, and the by-hand route stays as the fallback when the profile's files cannot be changed safely |
 | The page as first caller | Its first load imports a JSON history like any other | The page never writes, and reads the JSON without importing it | The import is a one-time move to the database, and one load path is simpler than a read-only second one |
 | Guarding the file | Firebot owns the file while it runs; the streamer edits it only with Firebot closed, and the checks for changes made by someone else stay as a safety net | An exclusive lock on the file | Node offers no supported file lock on Windows, and a lock would have to be released for every rename, since Windows will not rename over a file held open |
 | Failure on read | A 503 page, nothing shown from before | The last good result | Old standings presented as current mislead, and the next reload recovers |

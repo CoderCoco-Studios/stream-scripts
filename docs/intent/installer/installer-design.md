@@ -53,6 +53,32 @@ installer adds any whose id is missing, leaves everything else in the file as it
 the installed setup without the key. It only does this while Firebot is closed, and it never
 rewrites a file it could not parse; either way it carries on and says how to add the tags.
 
+### Startup scripts
+
+A startup script runs when Firebot launches, and Firebot records which scripts those are in the
+profile, not in the scripts folder. The release names the scripts that need it (today
+`leaderboard-service.js`, a script that takes no parameters), and the installer registers each one
+that the release ships. Firebot stores the list in two files in the profile folder, each a JSON
+object keyed by an entry id, and which one Firebot reads depends on its version:
+
+| File | Read by | Entry |
+|---|---|---|
+| `startup-scripts-config.json` | Firebot 5.66 and earlier; later versions read it once, to move its entries into `plugins.json` | `id`, `name`, `scriptName`, `parameters` |
+| `plugins.json` | Firebot 5.67 and later, where startup scripts are plugins | `id`, `fileName`, `enabled`, `legacyImport`, `parameters` |
+
+The installer writes an entry to both files, with the same id, so it works on either version and
+a later upgrade finds one entry, not two. The id is fixed for each script. An entry is only added
+when neither file already names the script, which makes a repeat run change nothing and respects
+a script the streamer added by hand, or removed on purpose.
+
+The new entry is spliced into the file's own text, so every other entry, and the file's
+formatting, stay as they were. A file that does not exist is created, since Firebot creates it
+only once a script is saved. Firebot keeps its configuration in memory and rewrites it, so the
+installer only registers a script while Firebot is closed. It checks that both files can be read
+as a JSON object before it changes either, and when Firebot is running or a file cannot be read it
+changes neither, says why, and tells the streamer to add the script by hand and run the installer
+again. The rest of the install still succeeds.
+
 ### Launching Firebot
 
 Firebot opens its import dialog for a `.firebotsetup` passed on its command line, or to a second
@@ -79,6 +105,10 @@ folder.
 | Setup questions | The installer answers the file's questions from env vars, saved settings, then the question's default, and installs a copy without them | Questions asked in the dialog; a second, question-free file shipped beside the first | One command with nothing to type, answers survive updates, and the file stays importable by hand with its questions |
 | Asking | In the installer's console, suggesting the saved or default value | In Firebot's import dialog, which saves nothing | The installer already owns the answers; asking there lets an update offer the last ones, and the import stays a single click |
 | Tag definitions | The installer merges them into `sort-tags.json` while Firebot is closed | Asking the user to create the tags; editing the file while Firebot runs | A setup cannot define tags. Firebot rewrites its files while it runs, which would drop the edit |
+| Registering startup scripts | The installer adds the entry to the profile's startup configuration while Firebot is closed | Telling the streamer to add each script by hand in Firebot's settings; a setup file that creates it | Firebot's setup import does not create startup scripts, and the by-hand steps are easy to skip, leaving the service not running without a sign of it |
+| Which configuration file | Both `startup-scripts-config.json` and `plugins.json`, with one id | Detecting Firebot's version and writing one; writing only the older file | The installer cannot tell which version will read the profile, and a shared id keeps an upgrade from registering the script twice |
+| Editing the file | Splice the entry into the existing text | Parse and rewrite the whole file | A rewrite can change numbers, escapes and layout of entries the installer does not own |
+| Missing file | Create it | Treat it as an error and ask for the by-hand steps | A profile with no startup scripts has no file, and treating that as an error would leave the common case unregistered |
 | Where answers persist | `stream-scripts.settings.json` beside the scripts | Environment only; Firebot's configuration | Survives updates without touching Firebot's files |
 
 ## Open Questions & Future Decisions

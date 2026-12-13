@@ -4,14 +4,22 @@ The leaderboard service is an optional Firebot startup script, `leaderboard-serv
 installer puts beside `leaderboard.js`. While Firebot runs it keeps the points history in memory,
 and it shows the standings as a web page you can open in a browser on the streaming machine.
 
-## Add the startup script
+## The startup script
 
-1. In Firebot's settings, open the scripts section: **Scripts > Startup Scripts** in Firebot 5,
-   **Plugins** in later versions, where startup scripts are installed as plugins.
+The [installer](/install#startup-scripts) adds `leaderboard-service.js` to Firebot's startup
+scripts when Firebot is closed. Restart Firebot after installing, and the service runs.
+
+The page and its address appear only once the startup script is running. It is added once. Updates replace the file, and Firebot keeps it as a startup script.
+
+## Add the startup script yourself
+
+Do this if the installer told you it could not add the script, for example because Firebot was
+running and you would rather not close it.
+
+1. In Firebot's settings, open the scripts section: **Scripts > Startup Scripts** in Firebot 5.66
+   and earlier, **Plugins** in later versions, where startup scripts are installed as plugins.
 2. Add `leaderboard-service.js` from the profile's `scripts` folder and save.
 3. Restart Firebot.
-
-The page and its address appear only once the startup script is running. You add it once. Updates replace the file, and Firebot keeps it as a startup script.
 
 Without it, the leaderboard works as before: each run opens `points.sqlite` itself.
 

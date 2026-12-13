@@ -37,8 +37,10 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
    redeemed, so there is nothing to paste into the rewards. If you pasted the leaderboard effect
    into a reward under an earlier version, remove it, or that reward awards twice.
 7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
-8. Optional: add `leaderboard-service.js` as a startup script to see the standings in a browser
-   and keep awards that cannot be saved straight away. See [Standings page](/leaderboard/standings-page).
+8. Optional: restart Firebot so the startup script the installer added, `leaderboard-service.js`,
+   runs. It shows the standings in a browser and keeps awards that cannot be saved straight away.
+   If the installer could not add it, see
+   [Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
 
 | Imported | What it does |
 |---|---|

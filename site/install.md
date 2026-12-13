@@ -45,6 +45,19 @@ The leaderboard commands carry a **Leaderboard** tag. Firebot keeps tag names in
 close Firebot before running the installer and it adds the tag. If Firebot is running, the
 installer says so and skips the tag; run it again with Firebot closed.
 
+### Startup scripts
+
+Firebot has to start `leaderboard-service.js` itself, so the installer adds it to the profile's
+startup scripts (a **Leaderboard Service** entry with no settings). Close Firebot before running
+the installer: Firebot rewrites its own files while it runs, so with Firebot open the installer
+skips this step and says so; run it again with Firebot closed. It adds the entry once, leaves
+everything else in those files as it was, and does nothing if the script is already there.
+Restart Firebot afterwards.
+
+If the installer cannot read the profile's startup script files, it leaves them untouched and
+tells you to add the script yourself; see
+[Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
+
 ### Remove an import
 
 In Firebot, use **File > Firebot Setups > Remove Firebot Setup** and choose the installed

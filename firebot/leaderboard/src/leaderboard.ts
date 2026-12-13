@@ -7,6 +7,7 @@ import {
   forgetLiveStream,
   inArrivalOrder,
   liveStream,
+  shared,
   showError,
   userIdsOf,
   viewerNamed,
@@ -25,6 +26,7 @@ import {
   winnersMessage,
 } from "./giveaway";
 import { awardLurk, isLurkDue } from "./lurk";
+import { LEADERBOARD_SCRIPT_NAME } from "./names";
 import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
 import { standings, type Standing } from "./ranking";
 import {
@@ -45,6 +47,8 @@ import {
   loadRecords,
   openSqlite,
   readStore,
+  serviceObject,
+  SERVICE_CONTRACT,
   updateStore,
 } from "./store";
 import { eventAwards } from "./support";
@@ -109,7 +113,7 @@ const NO_POINTS = "No points yet";
 
 export function getScriptManifest() {
   return {
-    name: "Leaderboard",
+    name: LEADERBOARD_SCRIPT_NAME,
     description:
       "Awards points for first, second and third redemptions, chatting, lurking, fishing, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
     author: "me",
@@ -781,8 +785,27 @@ function logRun({ modules, trigger }: RunRequest, success: boolean, totalMs: num
   }
 }
 
+// A service this version cannot talk to is left alone, so a partly updated install keeps working.
+// @spec LB-125
+function reportUnknownService({ modules }: RunRequest): void {
+  const service = serviceObject();
+  const state = shared();
+  if (!service || service.contract === SERVICE_CONTRACT || state.serviceIgnored) return;
+  state.serviceIgnored = true;
+  try {
+    const log = modules?.logger?.warn ?? modules?.logger?.info;
+    log?.call(
+      modules?.logger,
+      `Leaderboard: ignoring the leaderboard service, whose contract ${String(service.contract)} this version does not know; opening points.sqlite directly.`,
+    );
+  } catch {
+    // Logging must never break a run.
+  }
+}
+
 // @spec LB-027
 export async function run(runRequest: RunRequest): Promise<ScriptResult> {
+  reportUnknownService(runRequest);
   const start = performance.now();
   const measurements: Measurements = { databaseMs: 0 };
   let success = false;

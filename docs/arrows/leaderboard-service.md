@@ -4,7 +4,7 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 
 ## Status
 
-**MAPPED** — sampled 2026-12-13. Specs reviewed; failing tests written; no code.
+**MAPPED** — sampled 2026-12-13. Unit-tested; not yet run in a live Firebot.
 
 ## References
 
@@ -23,7 +23,11 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 - firebot/leaderboard/test/service-calls.test.ts (LB-124, LB-125)
 
 ### Code
-- firebot/leaderboard/src/service.ts (a stub that throws; built to `leaderboard-service.js` once written)
+- firebot/leaderboard/src/service.ts (built to `leaderboard-service.js`)
+- firebot/leaderboard/src/names.ts
+- firebot/leaderboard/src/store.ts (`ServiceHandle`, `loadFileRecords`, the schemas)
+- firebot/leaderboard/src/ranking.ts (`rankedViewers`)
+- firebot/leaderboard/package.json (`build` makes both scripts)
 
 ## Architecture
 
@@ -40,21 +44,27 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
-| Script and handle | LBS-001 to LBS-004 | 0 | 0 | 4 |
-| Calls | LBS-005 to LBS-009 | 0 | 0 | 5 |
-| Loading | LBS-010 to LBS-013 | 0 | 0 | 4 |
-| Saving | LBS-014 to LBS-016 | 0 | 0 | 3 |
-| Changes to the file by someone else | LBS-017 to LBS-019 | 0 | 0 | 3 |
-| Page routes and access | LBS-020 to LBS-025 | 0 | 0 | 6 |
-| Page ranking | LBS-026, LBS-027 | 0 | 0 | 2 |
-| Top 5 view | LBS-028 to LBS-031 | 0 | 0 | 4 |
-| Detailed view | LBS-032 to LBS-037 | 0 | 0 | 6 |
-| Page behaviour | LBS-038 to LBS-040 | 0 | 0 | 3 |
+| Script and handle | LBS-001 to LBS-004 | 4 | 0 | 0 |
+| Calls | LBS-005 to LBS-009 | 5 | 0 | 0 |
+| Loading | LBS-010 to LBS-013 | 4 | 0 | 0 |
+| Saving | LBS-014 to LBS-016 | 3 | 0 | 0 |
+| Changes to the file by someone else | LBS-017 to LBS-019 | 3 | 0 | 0 |
+| Page routes and access | LBS-020 to LBS-025 | 6 | 0 | 0 |
+| Page ranking | LBS-026, LBS-027 | 2 | 0 | 0 |
+| Top 5 view | LBS-028 to LBS-031 | 4 | 0 | 0 |
+| Detailed view | LBS-032 to LBS-037 | 6 | 0 | 0 |
+| Page behaviour | LBS-038 to LBS-040 | 3 | 0 | 0 |
 
-**Summary:** 0 of 40 specs implemented.
+**Summary:** 40 of 40 specs implemented.
+
+## Key Findings
+
+1. **Never run in a live Firebot** — the startup script contract, `registerCustomRoute` and the run request come from the Firebot source.
+2. **The page sees Express's request and response** — it reads `socket.remoteAddress`, `headers.host` and `query`, and answers with `status`, `set` and `send`.
+3. **Both scripts bundle their own sql.js** — the leaderboard script works on a database object from the service's copy.
 
 ## Work Required
 
 ### Must Fix
-1. Write the code for LBS-001 to LBS-040 and LB-124, LB-125
-2. Run in a live Firebot: the startup script, the web routes and the page in a browser
+1. Run in a live Firebot: the startup script, the web routes and the page in a browser (LBS-001, LBS-002, LBS-003, LBS-020, LBS-022, LBS-023)
+2. Tell the streamer, in the setup guides, to add `leaderboard-service.js` as a startup script

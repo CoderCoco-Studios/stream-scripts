@@ -5,7 +5,7 @@ import type { SqlJsStatic } from "sql.js";
 
 export interface FirebotModules {
   // Firebot's logger, a winston logger.
-  logger?: { info?: (message: string) => void };
+  logger?: { info?: (message: string) => void; warn?: (message: string) => void };
   twitchApi?: {
     streams?: { getStreamersCurrentStream?: () => Promise<{ startDate?: Date } | null> };
     users?: { getUsersByNames?: (usernames: string[]) => Promise<TwitchUser[]> };
@@ -57,6 +57,8 @@ interface Shared {
   // Settles when the last work waiting its turn (counting a message, ending a stream) is done.
   counting?: Promise<unknown>;
   dialogOpen?: boolean;
+  // A leaderboard service with an unknown contract has been reported since Firebot started.
+  serviceIgnored?: boolean;
 }
 
 const LIVE_FOR_MS = 60 * 1000;

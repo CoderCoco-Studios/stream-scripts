@@ -12,8 +12,11 @@ export interface RankedViewer extends Standing {
 
 const SHOWN = 5;
 
-interface Viewer extends RankedViewer {
+export interface PlacedViewer extends RankedViewer {
   places: [number, number, number]; // firsts, seconds, thirds
+}
+
+interface Viewer extends PlacedViewer {
   latest: number; // time of the record the name came from
 }
 
@@ -23,17 +26,19 @@ function compareNames(a: string, b: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+function sorted(viewers: Viewer[]): Viewer[] {
+  return viewers.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.places[0] - a.places[0] ||
+      b.places[1] - a.places[1] ||
+      b.places[2] - a.places[2] ||
+      compareNames(a.name, b.name),
+  );
+}
+
 function bestFirst(viewers: Viewer[]): RankedViewer[] {
-  return viewers
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        b.places[0] - a.places[0] ||
-        b.places[1] - a.places[1] ||
-        b.places[2] - a.places[2] ||
-        compareNames(a.name, b.name),
-    )
-    .map(({ userId, name, score }) => ({ userId, name, score }));
+  return sorted(viewers).map(({ userId, name, score }) => ({ userId, name, score }));
 }
 
 // Every viewer in the records, best first.
@@ -69,6 +74,14 @@ const placements = (place: number) =>
 // one max() in the query, SQLite takes `user` from the row that has it: the viewer's latest name.
 // @spec LB-008, LB-009, LB-010, LB-055
 export function standings(db: Database, between?: [number, number]): Standing[] {
+  return rankedViewers(db, between)
+    .slice(0, SHOWN)
+    .map(({ name, score }) => ({ name, score }));
+}
+
+// Every viewer with records in the span (or ever), best first, with their placements.
+// @spec LB-008, LB-009, LB-010
+export function rankedViewers(db: Database, between?: [number, number]): PlacedViewer[] {
   // Registered each time, as saving the database forgets it.
   db.create_function("instant", (at: string) => Date.parse(at));
   const rows =
@@ -84,7 +97,5 @@ export function standings(db: Database, between?: [number, number]): Standing[] 
     places: [first, second, third] as Viewer["places"],
     latest: latest as number,
   }));
-  return bestFirst(viewers)
-    .slice(0, SHOWN)
-    .map(({ name, score }) => ({ name, score }));
+  return sorted(viewers).map(({ userId, name, score, places }) => ({ userId, name, score, places }));
 }

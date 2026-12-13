@@ -165,10 +165,14 @@ function fakeResponse(): FakeResponse & Record<string, unknown> {
   return res;
 }
 
+// An address or host given as undefined is left out of the request, not defaulted.
 async function get(
   route: "" | "details",
-  { address = "127.0.0.1", host = "localhost:7472", query = {} as Record<string, string> } = {},
+  options: { address?: string; host?: string; query?: Record<string, string> } = {},
 ): Promise<FakeResponse> {
+  const address = "address" in options ? options.address : "127.0.0.1";
+  const host = "host" in options ? options.host : "localhost:7472";
+  const query = options.query ?? {};
   const handler = routes.get(route);
   if (!handler) throw new Error(`No route "${route}" was registered.`);
   const res = fakeResponse();

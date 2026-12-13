@@ -38,7 +38,7 @@ arrows:
     blocks: []
     blockedBy: []
     detail: leaderboard-service.md
-    next: "Review the failing tests, then write the code"
+    next: "Run in a live Firebot and add it to the setup guides"
     drift: null
   installer:
     status: MAPPED

@@ -19,11 +19,45 @@ export interface PointRecord {
   data: { type: string; [field: string]: unknown };
 }
 
-const DATABASE_NAME = "points.sqlite";
+export const DATABASE_NAME = "points.sqlite";
 const JSON_NAME = "points.json";
 const VERSION = 1;
 
-const SCHEMA = `
+// The leaderboard service's object on globalThis, through which the script reads and writes the
+// history while the service runs.
+export const SERVICE_KEY = Symbol.for("stream-scripts.leaderboard.service");
+export const SERVICE_CONTRACT = 1;
+
+export interface ServiceHandle {
+  contract: number;
+  dataDir: string;
+  read<T>(dataDir: string, fn: (db: Database) => T): T;
+  update<T>(dataDir: string, fn: (db: Database) => T | undefined): T | undefined;
+}
+
+// Whatever is on globalThis under the service's key, checked or not.
+export function serviceObject(): Partial<ServiceHandle> | undefined {
+  const value = (globalThis as unknown as Record<symbol, unknown>)[SERVICE_KEY];
+  return isObject(value) ? (value as Partial<ServiceHandle>) : undefined;
+}
+
+// The service, when it is running with a contract this script knows and owns this folder.
+// @spec LB-124, LB-125
+function serviceFor(dataDir: string): ServiceHandle | undefined {
+  const service = serviceObject();
+  if (
+    service?.contract !== SERVICE_CONTRACT ||
+    typeof service.dataDir !== "string" ||
+    typeof service.read !== "function" ||
+    typeof service.update !== "function" ||
+    path.resolve(service.dataDir) !== path.resolve(dataDir)
+  ) {
+    return undefined;
+  }
+  return service as ServiceHandle;
+}
+
+export const SCHEMA = `
   CREATE TABLE points (
     id      TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -37,7 +71,7 @@ const SCHEMA = `
 `;
 
 // Added beside `points` without a new user_version, so any version of the script reads the file.
-const SESSION_SCHEMA = `
+export const SESSION_SCHEMA = `
   CREATE TABLE IF NOT EXISTS stream_sessions (
     id               TEXT PRIMARY KEY,
     started_at       TEXT NOT NULL,
@@ -124,17 +158,17 @@ function parseData(text: unknown): unknown {
   }
 }
 
+// Every record in an open database, each checked. Throws on the first malformed one.
 // @spec LB-007
-function readDatabase(sqlite: SqlJsStatic, content: Buffer, file: string): PointRecord[] {
+export function recordsIn(db: Database, file: string): PointRecord[] {
   const notOurs = `${file} is not a version ${VERSION} points database.`;
-  const rows = withDatabase(sqlite, content, (db) => {
-    try {
-      if (db.exec("PRAGMA user_version")[0].values[0][0] !== VERSION) throw new Error(notOurs);
-      return db.exec("SELECT id, user_id, user, at, points, type, data FROM points ORDER BY rowid")[0]?.values ?? [];
-    } catch {
-      throw new Error(notOurs);
-    }
-  });
+  let rows;
+  try {
+    if (db.exec("PRAGMA user_version")[0].values[0][0] !== VERSION) throw new Error(notOurs);
+    rows = db.exec("SELECT id, user_id, user, at, points, type, data FROM points ORDER BY rowid")[0]?.values ?? [];
+  } catch {
+    throw new Error(notOurs);
+  }
 
   return rows.map(([id, userId, user, at, points, type, text], index) => {
     const record = { id, userId, user, at, points, data: parseData(text) };
@@ -143,6 +177,11 @@ function readDatabase(sqlite: SqlJsStatic, content: Buffer, file: string): Point
     }
     return record;
   });
+}
+
+// @spec LB-007
+function readDatabase(sqlite: SqlJsStatic, content: Buffer, file: string): PointRecord[] {
+  return withDatabase(sqlite, content, (db) => recordsIn(db, file));
 }
 
 function parseJsonHistory(content: string, file: string): PointRecord[] {
@@ -206,16 +245,32 @@ function importJsonHistory(sqlite: SqlJsStatic, dataDir: string): PointRecord[] 
   return records;
 }
 
-// @spec LB-007, LB-017
+// @spec LB-124
 export function loadRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[] {
+  const service = serviceFor(dataDir);
+  if (service) return service.read(dataDir, (db) => recordsIn(db, path.join(dataDir, DATABASE_NAME)));
+  return loadFileRecords(sqlite, dataDir);
+}
+
+// Reads the file itself, never through the service: checks every record, or imports a JSON
+// history when there is no database.
+// @spec LB-007, LB-017
+export function loadFileRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[] {
   const file = path.join(dataDir, DATABASE_NAME);
   const content = readIfPresent(file);
   return content ? readDatabase(sqlite, content, file) : importJsonHistory(sqlite, dataDir);
 }
 
 // The records are saved together or not at all. Returns how many records there are then.
-// @spec LB-006, LB-100
+// @spec LB-006, LB-100, LB-124
 export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: PointRecord[]): number {
+  const service = serviceFor(dataDir);
+  if (service) {
+    return service.update(dataDir, (db) => {
+      for (const record of records) insertRecord(db, record);
+      return countRecords(db);
+    }) as number;
+  }
   const content = checkedContent(sqlite, dataDir);
   return withDatabase(sqlite, content, (db) => {
     if (!content) db.exec(SCHEMA);
@@ -249,7 +304,7 @@ function checkedContent(sqlite: SqlJsStatic, dataDir: string): Buffer | undefine
   if (content && checked?.file === file && checked.content.equals(content)) return content;
 
   // Imports a JSON history and refuses a bad database before anything is changed.
-  loadRecords(sqlite, dataDir);
+  loadFileRecords(sqlite, dataDir);
   const loaded = readIfPresent(file);
   // A copy, because sql.js may change the bytes a database is opened with.
   if (loaded) shared().checked = { file, content: Buffer.from(loaded) };
@@ -267,13 +322,18 @@ function withSessions<T>(sqlite: SqlJsStatic, dataDir: string, use: (db: Databas
 }
 
 // Writes nothing.
+// @spec LB-124
 export function readStore<T>(sqlite: SqlJsStatic, dataDir: string, read: (db: Database) => T): T {
+  const service = serviceFor(dataDir);
+  if (service) return service.read(dataDir, read);
   return withSessions(sqlite, dataDir, read);
 }
 
 // Writes the file only when `change` returns something; undefined means nothing changed.
-// @spec LB-032, LB-035, LB-036
+// @spec LB-032, LB-035, LB-036, LB-124
 export function updateStore<T>(sqlite: SqlJsStatic, dataDir: string, change: (db: Database) => T | undefined): T | undefined {
+  const service = serviceFor(dataDir);
+  if (service) return service.update(dataDir, change);
   return withSessions(sqlite, dataDir, (db) => {
     const result = change(db);
     if (result !== undefined) writeDatabase(dataDir, db);

@@ -26,6 +26,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/test/fishing.test.ts
 - firebot/leaderboard/test/history.test.ts
 - firebot/leaderboard/test/activity.test.ts
+- firebot/leaderboard/test/service-calls.test.ts
 - vitest.config.mjs (imports the sql.js `.wasm` file as bytes, as the build does)
 
 ### Code
@@ -40,6 +41,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/src/lurk.ts
 - firebot/leaderboard/src/fishing.ts
 - firebot/leaderboard/src/activity.ts
+- firebot/leaderboard/src/names.ts
 - firebot/leaderboard/src/wasm.d.ts
 - firebot/leaderboard/leaderboard.firebotsetup
 
@@ -69,7 +71,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 |----------|----------|-------------|----------|------|
 | Recording | LB-001 to LB-005 | 5 | 0 | 0 |
 | Storage | LB-006, LB-007, LB-017, LB-018, LB-111 | 5 | 0 | 0 |
-| Calls through the service | LB-124, LB-125 | 0 | 0 | 2 |
+| Calls through the service | LB-124, LB-125 | 2 | 0 | 0 |
 | Ranking | LB-008 to LB-010 | 3 | 0 | 0 |
 | Display | LB-011 to LB-016 | 6 | 0 | 0 |
 | Support points | LB-019 to LB-026 | 8 | 0 | 0 |
@@ -86,7 +88,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
 | Giveaway activity | LB-112 to LB-117 | 6 | 0 | 0 |
 
-**Summary:** 123 of 125 specs implemented.
+**Summary:** 125 of 125 specs implemented.
 
 ## Key Findings
 

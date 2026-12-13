@@ -44,7 +44,7 @@ const siteLinks = (file) => [...read(file).matchAll(/\]\(([^)\s]+)\)/g)].map((m)
 describe("site pages", () => {
   // @spec SITE-001
   it("SITE-001: has every page of the site", () => {
-    const pages = ["index", "install", "countdown", ...["index", "points", "fishing", "giveaway", "ending-a-stream", "manual-setup", "data"].map((p) => `leaderboard/${p}`)];
+    const pages = ["index", "install", "countdown", ...["index", "points", "fishing", "giveaway", "ending-a-stream", "manual-setup", "data", "standings-page"].map((p) => `leaderboard/${p}`)];
     for (const page of pages) expect(exists(`site/${page}.md`), `site/${page}.md`).toBe(true);
   });
 

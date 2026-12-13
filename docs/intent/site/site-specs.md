@@ -2,7 +2,7 @@
 
 ## Pages
 
-- [x] **SITE-001**: The documentation site shall have these pages, each a Markdown file under `site/`: `index.md` (home), `install.md`, `countdown.md`, and under `leaderboard/`: `index.md` (setup), `points.md`, `fishing.md`, `giveaway.md`, `ending-a-stream.md`, `manual-setup.md` and `data.md`.
+- [x] **SITE-001**: The documentation site shall have these pages, each a Markdown file under `site/`: `index.md` (home), `install.md`, `countdown.md`, and under `leaderboard/`: `index.md` (setup), `points.md`, `fishing.md`, `giveaway.md`, `ending-a-stream.md`, `manual-setup.md`, `data.md` and `standings-page.md`.
 - [x] **SITE-002**: Every Markdown file under `site/`, outside `node_modules` and `.vitepress`, other than `site/index.md`, shall be the target of exactly one link in the sidebar list in `site/.vitepress/sidebar.mjs`.
 - [x] **SITE-003**: Every link in the sidebar list in `site/.vitepress/sidebar.mjs` shall point at a Markdown file that exists under `site/`.
 - [x] **SITE-004**: The documentation site shall offer search over its own pages without calling an outside service.

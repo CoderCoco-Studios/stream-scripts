@@ -22,6 +22,9 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 - firebot/leaderboard/test/service.test.ts (`LBS-*`)
 - firebot/leaderboard/test/service-calls.test.ts (LB-124, LB-125)
 
+### Docs
+- site/leaderboard/standings-page.md
+
 ### Code
 - firebot/leaderboard/src/service.ts (built to `leaderboard-service.js`)
 - firebot/leaderboard/src/names.ts
@@ -67,4 +70,3 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 
 ### Must Fix
 1. Run in a live Firebot: the startup script, the web routes and the page in a browser (LBS-001, LBS-002, LBS-003, LBS-020, LBS-022, LBS-023)
-2. Tell the streamer, in the setup guides, to add `leaderboard-service.js` as a startup script

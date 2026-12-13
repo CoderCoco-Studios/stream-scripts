@@ -20,4 +20,5 @@ npm install
 npm run build
 ```
 
-The output is `dist/leaderboard.js`.
+The output is `dist/leaderboard.js` and `dist/leaderboard-service.js`, the startup script behind the
+[standings page](https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page).

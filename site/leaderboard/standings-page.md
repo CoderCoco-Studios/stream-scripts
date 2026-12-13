@@ -1,0 +1,53 @@
+# Standings page
+
+The leaderboard service is an optional Firebot startup script, `leaderboard-service.js`, that the
+installer puts beside `leaderboard.js`. While Firebot runs it keeps the points history in memory,
+and it shows the standings as a web page you can open in a browser on the streaming machine.
+
+## Add the startup script
+
+1. In Firebot's settings, open the scripts section: **Scripts > Startup Scripts** in Firebot 5,
+   **Plugins** in later versions, where startup scripts are installed as plugins.
+2. Add `leaderboard-service.js` from the profile's `scripts` folder and save.
+3. Restart Firebot.
+
+The page and its address appear only once the startup script is running. You add it once. Updates replace the file, and Firebot keeps it as a startup script.
+
+Without it, the leaderboard works as before: each run opens `points.sqlite` itself.
+
+## Open the page
+
+| Address | Shows |
+|---|---|
+| `http://localhost:7472/integrations/leaderboard/` | The top 5, all-time and this month, side by side |
+| `http://localhost:7472/integrations/leaderboard/details` | Every viewer, with their points by kind of event and their first, second and third places; a link switches between all-time and this month |
+
+`7472` is Firebot's web server port; if you changed it in Firebot's settings, use yours. The page
+reloads itself every 10 seconds.
+
+The page answers only a browser on the streaming machine, at `localhost`, `127.0.0.1` or `[::1]`.
+Anywhere else, including another computer on your network, gets **403 Forbidden**.
+
+The detailed view's columns add up the kinds of record:
+
+| Column | Records |
+|---|---|
+| Placements | First, second and third place redemptions |
+| Chat | First chatters and the top chatter |
+| Lurk | Lurk points |
+| Fishing | LurkBaits catches |
+| Streaks | Watch and sub streaks |
+| Support | Subs, gifted subs, bits and raids |
+| Other | Anything else; shown only when someone has such points |
+
+## If an award cannot be saved
+
+If another program has `points.sqlite` open when an award is saved, the award still counts and
+shows on the page, and the service tries to save it again every 5 seconds. Each failed try is
+written to Firebot's log. An award not yet saved when Firebot closes is lost.
+
+## If the page says the leaderboard could not be read
+
+The history failed the same checks the leaderboard script makes (see
+[Data and troubleshooting](/leaderboard/data)). Firebot's log has the reason. The page tries
+again on every reload.

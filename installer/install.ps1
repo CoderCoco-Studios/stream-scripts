@@ -240,15 +240,28 @@ function Register-StartupScripts($profileDir, $shippedNames) {
     }
     if (-not $changed) { return }
 
+    $written = @()
     try {
         foreach ($file in $files) {
             $temporary = $file.Path + '.tmp'
             [System.IO.File]::WriteAllText($temporary, $file.Text, $utf8)
             Move-Item -LiteralPath $temporary -Destination $file.Path -Force
+            $written += $file
         }
         Write-Host "Registered $list as a startup script. Restart Firebot to start it."
     }
-    catch { Write-Host "Could not write the startup script files: $($_.Exception.Message) $byHand" }
+    catch {
+        $reason = $_.Exception.Message
+        # Put back what was written, so that a later run can complete both files.
+        foreach ($file in $written) {
+            try {
+                if ($null -eq $file.Read.Text) { Remove-Item -LiteralPath $file.Path -Force }
+                else { [System.IO.File]::WriteAllText($file.Path, $file.Read.Text, $utf8) }
+            }
+            catch { }
+        }
+        Write-Host "Could not write the startup script files: $reason $byHand"
+    }
 }
 
 # @spec INST-010, INST-011

@@ -18,3 +18,4 @@
 - [x] **INST-016**: When the release ships a script that must run at Firebot startup (`leaderboard-service.js`), the installer shall add an entry for it, with no parameters and a fixed id, to both `startup-scripts-config.json` and `plugins.json` in the profile folder, unless either file already has an entry for that script.
 - [x] **INST-017**: When adding a startup script entry, the installer shall leave all other content of the file unchanged, and shall create the file if it does not exist.
 - [x] **INST-018**: If Firebot is running or either file cannot be read as a JSON object, then the installer shall leave both files unchanged, say why and how to add the script in Firebot by hand, and still succeed.
+- [x] **INST-019**: If writing either startup script file fails, then the installer shall restore the other to its previous content (or remove it if it did not exist), say how to add the script in Firebot by hand, and still succeed.

@@ -77,7 +77,8 @@ only once a script is saved. Firebot keeps its configuration in memory and rewri
 installer only registers a script while Firebot is closed. It checks that both files can be read
 as a JSON object before it changes either, and when Firebot is running or a file cannot be read it
 changes neither, says why, and tells the streamer to add the script by hand and run the installer
-again. The rest of the install still succeeds.
+again. When a file cannot be written, the one already written is put back as it was, so a later
+run can complete both. The rest of the install still succeeds.
 
 ### Launching Firebot
 

@@ -330,6 +330,18 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
       expect(result.stdout).toContain("add leaderboard-service.js");
     });
 
+    // @spec INST-019
+    it("INST-019: puts the first file back when the second cannot be written", () => {
+      const own = JSON.stringify({ x: { id: "x" } });
+      seed(legacyPath(), own);
+      mkdirSync(pluginsPath() + ".tmp");
+      const result = run();
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(legacyPath(), "utf8")).toBe(own);
+      expect(existsSync(pluginsPath())).toBe(false);
+      expect(result.stdout).toContain("add leaderboard-service.js");
+    });
+
     // @spec INST-018
     it("INST-018: does not write the readable file when the other cannot be read", () => {
       seed(pluginsPath(), "{ not json");

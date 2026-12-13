@@ -21,6 +21,10 @@ gives a summary and links to it.
 A script that has to remember things between streams keeps them in a data file in the Firebot
 profile, separate from the installed scripts, so installing an update leaves it alone.
 
+A streamer who wants to look at that data in a browser gets a read-only web page from a startup
+script, which Firebot keeps running and which serves the page from Firebot's own web server. The
+page reads the data file and never changes it, so it is always as current as the data.
+
 ## Target Users
 
 A streamer running Firebot v5 on Windows with its OBS integration connected, including anyone
@@ -45,6 +49,9 @@ flowchart LR
     countdown[countdown scripts] --> release[release]
     leaderboard[leaderboard script] --> release
     leaderboard <--> data[(points history)]
+    page[leaderboard page] --> release
+    data --> page
+    page --> browser[browser on the streaming machine]
     release --> installer[installer]
     installer --> firebot[Firebot profile]
     generic[generic check] -.guards.-> release
@@ -56,6 +63,7 @@ flowchart LR
 |---|---|---|
 | countdown | [design](intent/countdown/countdown-design.md) | [`CD-*`](intent/countdown/countdown-specs.md) |
 | leaderboard | [design](intent/leaderboard/leaderboard-design.md) | [`LB-*`](intent/leaderboard/leaderboard-specs.md) |
+| leaderboard page | [design](intent/leaderboard-page/leaderboard-page-design.md) | [`LBP-*`](intent/leaderboard-page/leaderboard-page-specs.md) |
 | installer | [design](intent/installer/installer-design.md) | [`INST-*`](intent/installer/installer-specs.md) |
 | release | [design](intent/release/release-design.md) | [`REL-*`](intent/release/release-specs.md) |
 | generic | [design](intent/generic/generic-design.md) | [`GEN-*`](intent/generic/generic-specs.md) |

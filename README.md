@@ -2,13 +2,22 @@
 
 Scripts for my streams (Firebot, OBS).
 
-The guides live on the documentation site: <https://codercoco-studios.github.io/stream-scripts/>. To install or update the scripts, see the
-[install guide](https://codercoco-studios.github.io/stream-scripts/install).
+The guides live on the documentation site: <https://coder-coco.mintlify.app/stream-scripts/>. To install or update the scripts, see the
+[install guide](https://coder-coco.mintlify.app/stream-scripts/install).
 
-## Documentation site
+## Documentation
 
-The pages are in `site/`. To preview them, run `npm install`, then `npm run dev`, in `site/`.
-The site publishes on every push to `main`.
+The docs are MDX pages in `mintlify/`, published as the Stream scripts product of the CoderCoco Studios docs site at
+<https://coder-coco.mintlify.app/stream-scripts/>. `mintlify/docs.json` holds only the navigation; the parent site supplies the
+theme. A push to `main` that changes `mintlify/` asks the parent site to rebuild.
+
+To preview them, run `npm install`, then `npm run docs:preview`, at the repository root. Plain `mint dev` in `mintlify/` does not work,
+because its `docs.json` has no theme or name. Before committing, run `npx mint broken-links` in `mintlify/`.
+
+### Legacy site
+
+The older VitePress site, [https://codercoco-studios.github.io/stream-scripts/](https://codercoco-studios.github.io/stream-scripts/), is built from `site/` and still publishes on every
+push to `main`. To preview it, run `npm install`, then `npm run dev`, in `site/`.
 
 One-time step: in the repository's Settings > Pages, set Source to GitHub Actions. If a push to
 `main` came first, its `site` run failed; run it again, or start the workflow by hand on `main`

@@ -73,3 +73,13 @@ Annotate code and tests with `@spec` comments citing EARS IDs:
 ```
 
 Place the annotation at the *entry point of the behavior's implementation graph* — the topmost function or module owning the specified behavior, not every helper. When a behavior spans multiple subsystems (UI + API + database, for example), annotate at the entry point in each subsystem. Tests follow the same rule: annotate the test that directly exercises the spec, not every inner assertion.
+
+## User docs
+
+User docs go in `mintlify/` as MDX pages, each with a `title` and `description` in its frontmatter and an entry in `mintlify/docs.json`. Keep `mintlify/docs.json` limited to `$schema` and `navigation`: the parent CoderCoco Studios docs site supplies the theme, name and colours. Write links between pages root-relative (`/install`, not `/stream-scripts/install`).
+
+Preview with `npm run docs:preview`, not plain `mint dev` (it fails without `theme` and `name`). Before committing a docs change, run this from `mintlify/`:
+
+```bash
+npx mint broken-links
+```

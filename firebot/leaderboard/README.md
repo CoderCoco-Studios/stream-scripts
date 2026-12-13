@@ -8,7 +8,7 @@ chat. At the end of a month it can draw giveaway winners: the top 3 and one rand
 those who chatted or redeemed channel points that month.
 Requires Firebot v5; the on-screen leaderboard also needs its OBS integration connected.
 
-Setup guide: [https://codercoco-studios.github.io/stream-scripts/leaderboard/](https://codercoco-studios.github.io/stream-scripts/leaderboard/)
+Setup guide: [https://coder-coco.mintlify.app/stream-scripts/leaderboard](https://coder-coco.mintlify.app/stream-scripts/leaderboard) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/](https://codercoco-studios.github.io/stream-scripts/leaderboard/))
 
 ## Build
 

@@ -10,11 +10,13 @@
 
 ## Storage
 
-- [x] **LB-006**: The leaderboard script shall keep point records in the SQLite database `points.sqlite` in its Firebot script data folder, creating the folder and database when the first record is written.
+- [x] **LB-006**: While the leaderboard script opens the file itself (LB-125), it shall keep point records in the SQLite database `points.sqlite` in its Firebot script data folder, creating the folder and database when the first record is written.
 - [x] **LB-007**: If `points.sqlite` exists but cannot be read as a version 1 points database, including when any record in it is malformed, then the leaderboard script shall report an error, leave the file unchanged and return no effects.
 - [x] **LB-017**: When `points.sqlite` does not exist and `points.json` does, the leaderboard script shall copy every record from `points.json` into `points.sqlite` and rename the file to `points.json.imported`.
 - [x] **LB-018**: If `points.json` is due for import but cannot be read in full as a version 1 record file, then the leaderboard script shall report an error, leave it unchanged, create no database and return no effects.
-- [x] **LB-111**: While `points.sqlite` holds what the leaderboard script last checked or wrote, the leaderboard script shall award points and show the leaderboard without reading every record again; only the giveaway reads them all.
+- [x] **LB-111**: While the leaderboard script opens the file itself (LB-125) and `points.sqlite` holds what the leaderboard script last checked or wrote, the leaderboard script shall award points and show the leaderboard without reading every record again; only the giveaway reads them all.
+- [x] **LB-124**: While the leaderboard service object (LBS-002) is on `globalThis` with `contract` 1 and a `dataDir` equal to the script's `scriptDataDir`, the leaderboard script shall make every read and write of the history through that object's `read` and `update`, and shall not open `points.sqlite` itself.
+- [x] **LB-125**: If the leaderboard service object is absent, or its `dataDir` is not the script's `scriptDataDir`, or its `contract` is not 1, then the leaderboard script shall open `points.sqlite` itself, and for a `contract` other than 1 shall log once until Firebot restarts that it is ignoring the service.
 
 ## Ranking
 
@@ -84,7 +86,7 @@
 
 - [x] **LB-051**: When a chat message arrives at or less than 5 minutes after the latest Twitch stream started event, with no stream ended event since, the leaderboard script shall treat an offline or unreadable stream status as live, with the stream starting at the time of that event.
 - [x] **LB-052**: When the Twitch stream started event runs the script, the leaderboard script shall store the time in `points.sqlite` and return no effects, and if the event is simulated or fired manually it shall change nothing.
-- [x] **LB-053**: If the dialog is answered `yes` and ending the session cannot be saved, then the leaderboard script shall show a Firebot error popup saying the stream was not ended and to use End stream.
+- [x] **LB-053**: If the dialog is answered `yes` and, while the leaderboard script opens the file itself (LB-125), ending the session cannot be saved, then the leaderboard script shall show a Firebot error popup saying the stream was not ended and to use End stream.
 - [x] **LB-054**: When the dialog is cancelled or answered with anything other than `yes`, the leaderboard script shall write a line to Firebot's log saying the stream was not ended.
 
 ## Monthly leaderboard
@@ -110,7 +112,7 @@
 - [x] **LB-069**: When a real giveaway run finds a result saved for its month and is not a redraw, the leaderboard script shall post the latest saved winners, with `(drawn <day> <month name> <year>)` after the words `giveaway winners`, and leave the database unchanged.
 - [x] **LB-070**: When the streamer's command has `redraw`, ignoring case, as its first argument and Giveaway is set, the leaderboard script shall draw again and save the new result, keeping the earlier ones.
 - [x] **LB-071**: If no viewer is eligible, then the giveaway shall post `No one is eligible for the <month name> <year> giveaway: winners need points and a chat message or channel point redemption that month` and save nothing.
-- [x] **LB-072**: If a drawn result cannot be saved, then the leaderboard script shall report an error and post no winners.
+- [x] **LB-072**: If, while the leaderboard script opens the file itself (LB-125), a drawn result cannot be saved, then the leaderboard script shall report an error and post no winners.
 - [x] **LB-073**: When the script runs with Giveaway set from a manual trigger, the leaderboard script shall save no result, draw no random winner, and post `🧪 Practice only, nothing saved. <month name> <year> giveaway: ` followed by the top places as in LB-067 and, when a random draw would be held, `| Random draw: 1 of <count> other viewers`.
 - [x] **LB-074**: If the script runs with Giveaway set from a trigger that is not a hotkey, the streamer account's command, a manual trigger or a Twitch event, then the leaderboard script shall change nothing and return no effects.
 - [x] **LB-075**: If the script runs from anything other than a Twitch event with both End stream on and Giveaway set, then the leaderboard script shall report an error, change nothing and return no effects.

@@ -34,7 +34,7 @@ const frontmatter = (text) => {
 describe("mintlify pages", () => {
   // @spec MINT-001
   it("MINT-001: has every page", () => {
-    const pages = ["index", "install", "countdown", ...["index", "points", "fishing", "giveaway", "ending-a-stream", "manual-setup", "data"].map((p) => `leaderboard/${p}`)];
+    const pages = ["index", "install", "countdown", ...["index", "points", "fishing", "giveaway", "ending-a-stream", "manual-setup", "standings-page", "data"].map((p) => `leaderboard/${p}`)];
     for (const page of pages) expect(existsSync(path(`mintlify/${page}.mdx`)), page).toBe(true);
   });
 

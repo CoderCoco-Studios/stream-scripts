@@ -2,7 +2,7 @@
 
 ## Pages
 
-- [x] **MINT-001**: `mintlify/` shall hold these pages, each an MDX file: `index.mdx`, `install.mdx`, `countdown.mdx`, and under `leaderboard/`: `index.mdx`, `points.mdx`, `fishing.mdx`, `giveaway.mdx`, `ending-a-stream.mdx`, `manual-setup.mdx` and `data.mdx`.
+- [x] **MINT-001**: `mintlify/` shall hold these pages, each an MDX file: `index.mdx`, `install.mdx`, `countdown.mdx`, and under `leaderboard/`: `index.mdx`, `points.mdx`, `fishing.mdx`, `giveaway.mdx`, `ending-a-stream.mdx`, `manual-setup.mdx`, `standings-page.mdx` and `data.mdx`.
 - [x] **MINT-002**: Every MDX file under `mintlify/` shall start with frontmatter that holds a non-empty `title` and a non-empty `description`.
 - [x] **MINT-003**: No page under `mintlify/` shall link to a page by an address that starts with `/stream-scripts/`.
 

@@ -10,6 +10,7 @@ export default [
       { text: "Giveaway", link: "/leaderboard/giveaway" },
       { text: "Ending a stream", link: "/leaderboard/ending-a-stream" },
       { text: "Manual setup", link: "/leaderboard/manual-setup" },
+      { text: "Standings page", link: "/leaderboard/standings-page" },
       { text: "Data and troubleshooting", link: "/leaderboard/data" },
     ],
   },

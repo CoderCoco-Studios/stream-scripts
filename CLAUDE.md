@@ -14,6 +14,13 @@ pull request titles and bodies:
 Use environment variables (`%APPDATA%`, `%TEMP%`, `$HOME`) or placeholders instead.
 Commit with a GitHub noreply email address.
 
+## Documentation
+
+Every pull request updates the documentation its change affects, in the same pull request: the
+intent docs (`docs/`), the documentation site (`site/`) and the READMEs. A change a streamer can
+see, such as a new script, setting, command, page or step, needs its setup guide on the site. Say
+in the pull request body which documentation changed, or why none needed to.
+
 ## Checks
 
 ```bash

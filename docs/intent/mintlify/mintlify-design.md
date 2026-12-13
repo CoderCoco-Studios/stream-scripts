@@ -27,6 +27,7 @@ The pages are MDX files in `mintlify/`, one per guide, each with a `title` and a
 | Leaderboard: Giveaway | `leaderboard/giveaway.mdx` |
 | Leaderboard: Ending a stream | `leaderboard/ending-a-stream.mdx` |
 | Leaderboard: Manual setup | `leaderboard/manual-setup.mdx` |
+| Leaderboard: Standings page | `leaderboard/standings-page.mdx` |
 | Leaderboard: Data and troubleshooting | `leaderboard/data.mdx` |
 | Countdown | `countdown.mdx` |
 

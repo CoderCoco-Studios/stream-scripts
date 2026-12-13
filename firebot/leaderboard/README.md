@@ -20,4 +20,5 @@ npm install
 npm run build
 ```
 
-The output is `dist/leaderboard.js`.
+The output is `dist/leaderboard.js` and `dist/leaderboard-service.js`, the startup script behind the
+[standings page](https://coder-coco.mintlify.app/stream-scripts/leaderboard/standings-page) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page](https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page)).

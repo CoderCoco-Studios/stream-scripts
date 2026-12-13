@@ -686,7 +686,7 @@ release carries every script under `firebot/`, and the setup file.
 |----------|--------|------------------------|-----------|
 | What is stored | One record per award | Running totals per viewer | History supports later views such as streaks or monthly leaders |
 | Storage | SQLite file through sql.js | A JSON file; better-sqlite3; a hosted database | Queryable with ordinary SQLite tools. better-sqlite3 is native code that must match Firebot's runtime, and a hosted database needs an account and a connection mid-stream |
-| Who opens the file | The leaderboard service when it runs with a known contract and owns the script's folder, else the script | Always the script | One owner of the file can hold an award it cannot yet save and save it again, and can serve the history to a web page without a second copy being read from disk |
+| Who opens the file | The leaderboard service when it meets the conditions in [Through the leaderboard service](#through-the-leaderboard-service), else the script | Always the script | One owner of the file can hold an award it cannot yet save and save it again, and can serve the history to a web page without a second copy being read from disk |
 | Scoring | Points saved on the record | Calculated from the place when displayed | Other event types carry their own value, and past awards keep theirs |
 | Viewer identity | Twitch user ID | Username | Viewers can change their name |
 | How the place is known | Script parameter | Reading the reward name | Rewards can be named and renamed freely |

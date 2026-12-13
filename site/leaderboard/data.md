@@ -30,9 +30,11 @@ was not awarded.
 
 To correct or remove an award, close Firebot, then edit the database with a SQLite tool such as
 DB Browser for SQLite, and close the tool before starting Firebot again. While Firebot runs, the
-[leaderboard service](/leaderboard/standings-page) owns the file. It notices an edit made anyway
-and does not save over it, but an award waiting to be saved at that moment is lost when Firebot
-closes, and Firebot's log says so. If the script cannot read the database, it reports an error and
+[leaderboard service](/leaderboard/standings-page) owns the file, and an edit made then is not
+safe: it can be overwritten by the service's next save. If the service does notice the edit while
+an award is waiting to be saved, it logs an error and stops saving: that award and every later one
+are kept only in memory and lost when Firebot closes. After that notice, close Firebot and check
+the file before streaming again. If the script cannot read the database, it reports an error and
 leaves it untouched.
 
 If the folder has no `points.sqlite` but has a `points.json` history, the next run copies every

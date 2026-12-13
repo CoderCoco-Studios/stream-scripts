@@ -9,7 +9,7 @@ import * as leaderboard from "../src/leaderboard";
 import * as service from "../src/service";
 
 // A file another program holds open: renaming over it fails, as it does on Windows.
-const lock = vi.hoisted(() => ({ on: false }));
+const lock = vi.hoisted(() => ({ on: false, statFailures: 0 }));
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   const renameSync = vi.fn((from: fs.PathLike, to: fs.PathLike) => {
@@ -18,7 +18,15 @@ vi.mock("node:fs", async (importOriginal) => {
     }
     return actual.renameSync(from, to);
   });
-  return { ...actual, renameSync, default: { ...actual, renameSync } };
+  // The next few looks at the history fail, as on a disk that is briefly unavailable.
+  const statSync = vi.fn((file: fs.PathLike, ...rest: unknown[]) => {
+    if (lock.statFailures > 0 && path.basename(String(file)) === "points.sqlite") {
+      lock.statFailures -= 1;
+      throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+    }
+    return (actual.statSync as (...args: unknown[]) => fs.Stats)(file, ...rest);
+  });
+  return { ...actual, renameSync, statSync, default: { ...actual, renameSync, statSync } };
 });
 
 const HANDLE = Symbol.for("stream-scripts.leaderboard.service");
@@ -221,6 +229,7 @@ beforeEach(() => {
     return true;
   });
   lock.on = false;
+  lock.statFailures = 0;
 });
 
 afterEach(() => {
@@ -457,6 +466,19 @@ describe("saving", () => {
     const saved = attempts();
     vi.advanceTimersByTime(30_000);
     expect(attempts()).toBe(saved);
+  });
+
+  // @spec LBS-015, LBS-016
+  it("LBS-015: a save that cannot look at the file still returns the result and tries again", async () => {
+    const { read, update } = await launch();
+    const result = update(dataDir, (db) => {
+      lock.statFailures = 1;
+      return insert(7)(db);
+    });
+    expect(result).toEqual({ added: 7 });
+    expect(read(dataDir, pointsIn)).toEqual([7]);
+    vi.advanceTimersByTime(5_000);
+    expect(savedPoints()).toEqual([7]);
   });
 
   // @spec LBS-016

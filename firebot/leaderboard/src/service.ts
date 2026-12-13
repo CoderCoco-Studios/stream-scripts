@@ -10,6 +10,7 @@ import { rankedViewers, standings, type Standing } from "./ranking";
 import {
   DATABASE_NAME,
   loadFileRecords,
+  recordsIn,
   openSqlite,
   SCHEMA,
   SERVICE_CONTRACT,
@@ -159,12 +160,15 @@ class Owner {
   // all the folder holds. A failure leaves nothing loaded, so the next call tries again.
   // @spec LBS-010, LBS-011, LBS-012, LBS-013
   private load(): Database {
-    loadFileRecords(this.sqlite, this.dataDir);
+    // Imports a JSON history when there is no database, and checks nothing otherwise.
+    if (!stampOf(this.file)) loadFileRecords(this.sqlite, this.dataDir);
+    // The bytes checked are the bytes opened: the file is read once.
     const stamp = stampOf(this.file);
     const content = stamp ? fs.readFileSync(this.file) : undefined;
     const db = new this.sqlite.Database(content);
     try {
-      if (!content) db.exec(SCHEMA);
+      if (content) recordsIn(db, this.file);
+      else db.exec(SCHEMA);
       db.exec(SESSION_SCHEMA);
     } catch (error) {
       db.close();
@@ -186,16 +190,18 @@ class Owner {
   // @spec LBS-014, LBS-015, LBS-016, LBS-019
   private save(): void {
     if (!this.db || !this.pending || this.conflicted) return;
-    if (!sameStamp(stampOf(this.file), this.stamp)) {
-      this.conflicted = true;
-      this.log("error", "points.sqlite was changed by another program while a change was waiting to be saved. The change is kept until Firebot closes and is not saved over the file.");
-      return;
-    }
     try {
+      if (this.changedByOthers()) return;
       fs.mkdirSync(this.dataDir, { recursive: true });
       const temporary = `${this.file}.tmp`;
       const { buffer, byteOffset, byteLength } = this.db.export();
       fs.writeFileSync(temporary, Buffer.from(buffer, byteOffset, byteLength));
+      // Checked again just before the rename, which cannot itself be made conditional, so that
+      // only a change in the instant between the two can be replaced.
+      if (this.changedByOthers()) {
+        fs.rmSync(temporary, { force: true });
+        return;
+      }
       fs.renameSync(temporary, this.file);
       this.stamp = stampOf(this.file);
       this.pending = false;
@@ -208,6 +214,15 @@ class Owner {
         this.save();
       }, RETRY_MS);
     }
+  }
+
+  // Marks the waiting change as never to be saved when the file is not the one last loaded or
+  // saved. Throws when the file cannot be looked at, which counts as a failed save.
+  private changedByOthers(): boolean {
+    if (sameStamp(stampOf(this.file), this.stamp)) return false;
+    this.conflicted = true;
+    this.log("error", "points.sqlite was changed by another program while a change was waiting to be saved. The change is kept until Firebot closes and is not saved over the file.");
+    return true;
   }
 
   // Nothing about a viewer goes in the log.

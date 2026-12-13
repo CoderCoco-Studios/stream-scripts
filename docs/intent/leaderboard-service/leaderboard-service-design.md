@@ -162,6 +162,9 @@ A record of any other type, such as one a later version of the leaderboard scrip
 an Other column, so each row's columns always add up to its total. The table has an Other column
 only when some viewer in the period has such a record.
 
+A period with no records says what the top 5 view's list for that period says: `No points yet`
+(all-time) or `No points yet in <month>`.
+
 ### Page behaviour
 
 Each view is a complete HTML page built on the server. It has no script, and it refreshes itself

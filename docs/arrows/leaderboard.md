@@ -15,7 +15,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (123 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (125 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
@@ -61,7 +61,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 11. Fishing — reads a LurkBaits catch from a chat message and values it
 12. Activity — notes who chatted or redeemed channel points each month, which a viewer must have done to win
 
-**Depends on:** release (ships `leaderboard.js` and `leaderboard.firebotsetup`).
+**Depends on:** release (ships `leaderboard.js` and `leaderboard.firebotsetup`); leaderboard-service (owns the history while it runs, LB-124, LB-125).
 
 ## Spec Coverage
 
@@ -69,6 +69,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 |----------|----------|-------------|----------|------|
 | Recording | LB-001 to LB-005 | 5 | 0 | 0 |
 | Storage | LB-006, LB-007, LB-017, LB-018, LB-111 | 5 | 0 | 0 |
+| Calls through the service | LB-124, LB-125 | 0 | 0 | 2 |
 | Ranking | LB-008 to LB-010 | 3 | 0 | 0 |
 | Display | LB-011 to LB-016 | 6 | 0 | 0 |
 | Support points | LB-019 to LB-026 | 8 | 0 | 0 |
@@ -85,7 +86,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
 | Giveaway activity | LB-112 to LB-117 | 6 | 0 | 0 |
 
-**Summary:** 120 of 123 specs implemented.
+**Summary:** 123 of 125 specs implemented.
 
 ## Key Findings
 

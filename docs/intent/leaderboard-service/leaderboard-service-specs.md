@@ -17,7 +17,7 @@ prefix: LBS
 
 - [ ] **LBS-005**: When `read(dataDir, fn)` is called, the service shall run `fn` on the in-memory database, return its result and write nothing.
 - [ ] **LBS-006**: When `update(dataDir, fn)` is called and `fn` returns undefined, the service shall save nothing and return undefined.
-- [ ] **LBS-007**: When `update(dataDir, fn)` is called and `fn` returns anything else, the service shall save the database (LBS-013) and return what `fn` returned.
+- [ ] **LBS-007**: When `update(dataDir, fn)` is called and `fn` returns anything else, the service shall save the database (LBS-014) and return what `fn` returned.
 - [ ] **LBS-008**: The service shall run each call's `fn` to completion before running another call's, and each call shall see every change made by earlier calls, saved or not.
 - [ ] **LBS-009**: If `read` or `update` is called with a `dataDir` other than the one the service owns, then the service shall throw an error and change nothing.
 
@@ -58,7 +58,7 @@ prefix: LBS
 
 - [ ] **LBS-028**: When the top 5 view is requested, the service shall show two lists side by side, all-time and this month, each of at most 5 viewers with rank, name and points.
 - [ ] **LBS-029**: The top 5 view shall head the month list with the name of the current month.
-- [ ] **LBS-030**: While no records exist, the all-time list on either view shall say exactly `No points yet`, and while no records fall in the current month, the month list on either view shall say exactly `No points yet in <month name>`.
+- [ ] **LBS-030**: While no records exist, the top 5 view's all-time list and the detailed view's all-time table shall say exactly `No points yet`, and while no records fall in the current month, the top 5 view's month list and the detailed view's month table shall say exactly `No points yet in <month name>`.
 - [ ] **LBS-031**: The top 5 view shall link to the detailed view.
 
 ## Detailed view

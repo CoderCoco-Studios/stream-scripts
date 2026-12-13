@@ -4,7 +4,7 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 
 ## Status
 
-**MAPPED** — sampled 2026-12-13. Design and specs drafted; no tests or code.
+**MAPPED** — sampled 2026-12-13. Specs reviewed; failing tests written; no code.
 
 ## References
 
@@ -19,10 +19,11 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 - docs/intent/leaderboard/leaderboard-specs.md (LB-124, LB-125: the leaderboard script's side of the calls)
 
 ### Tests
-- None yet
+- firebot/leaderboard/test/service.test.ts (`LBS-*`)
+- firebot/leaderboard/test/service-calls.test.ts (LB-124, LB-125)
 
 ### Code
-- None yet (planned: firebot/leaderboard/src/service.ts, built to `leaderboard-service.js`)
+- firebot/leaderboard/src/service.ts (a stub that throws; built to `leaderboard-service.js` once written)
 
 ## Architecture
 
@@ -55,5 +56,5 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 ## Work Required
 
 ### Must Fix
-1. Write failing tests for LBS-001 to LBS-040 and LB-124, LB-125, then the code
+1. Write the code for LBS-001 to LBS-040 and LB-124, LB-125
 2. Run in a live Firebot: the startup script, the web routes and the page in a browser

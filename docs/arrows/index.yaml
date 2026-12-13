@@ -3,7 +3,7 @@ last_updated: 2026-12-13
 
 taxonomy:
   scripts: [countdown, leaderboard, leaderboard-service]
-  delivery: [release, installer, site]
+  delivery: [release, installer, site, mintlify]
   repository: [generic]
 
 arrows:
@@ -83,6 +83,17 @@ arrows:
     blockedBy: []
     detail: site.md
     next: "Turn on GitHub Pages and check the first publish"
+    drift: null
+  mintlify:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-13
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: []
+    detail: mintlify.md
+    next: "Check the first aggregation on the parent docs site"
     drift: null
 
 unmapped:

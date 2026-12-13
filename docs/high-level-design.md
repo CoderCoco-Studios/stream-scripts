@@ -18,6 +18,9 @@ A documentation site, built from pages in the repository and published to GitHub
 change to `main`, holds the install and setup guides. Each guide lives there once; a README
 gives a summary and links to it.
 
+The same guides are published as MDX pages in `mintlify/`, which the CoderCoco Studios docs site
+gathers in as this repository's product; a push that changes them asks that site to rebuild.
+
 A script that has to remember things between streams keeps them in a data file in the Firebot
 profile, separate from the installed scripts, so installing an update leaves it alone.
 
@@ -59,6 +62,8 @@ flowchart LR
     generic[generic check] -.guards.-> release
     generic -.guards.-> site[documentation site]
     site -.guides.-> firebot
+    mintlify[Mintlify docs] -.guides.-> firebot
+    generic -.guards.-> mintlify
 ```
 
 | Component | Design | Specs |
@@ -70,6 +75,7 @@ flowchart LR
 | release | [design](intent/release/release-design.md) | [`REL-*`](intent/release/release-specs.md) |
 | generic | [design](intent/generic/generic-design.md) | [`GEN-*`](intent/generic/generic-specs.md) |
 | site | [design](intent/site/site-design.md) | [`SITE-*`](intent/site/site-specs.md) |
+| mintlify | [design](intent/mintlify/mintlify-design.md) | [`MINT-*`](intent/mintlify/mintlify-specs.md) |
 
 ## Key Design Decisions
 

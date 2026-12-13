@@ -24,6 +24,7 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 
 ### Docs
 - site/leaderboard/standings-page.md
+- mintlify/leaderboard/standings-page.mdx
 
 ### Code
 - firebot/leaderboard/src/service.ts (built to `leaderboard-service.js`)

@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "test": "vitest run",
-    "check:generic": "node tools/check-generic.mjs"
+    "check:generic": "node tools/check-generic.mjs",
+    "docs:preview": "node bin/mint-preview.mjs"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

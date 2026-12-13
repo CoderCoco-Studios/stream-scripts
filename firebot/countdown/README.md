@@ -3,7 +3,7 @@
 Counts down to stream start ("Stream starts in 04:32") in an OBS text source, updating every
 second, and ends on "Starting now!". Both texts can be changed. Requires Firebot v5 with its OBS integration connected.
 
-Setup guide: [https://codercoco-studios.github.io/stream-scripts/countdown](https://codercoco-studios.github.io/stream-scripts/countdown)
+Setup guide: [https://coder-coco.mintlify.app/stream-scripts/countdown](https://coder-coco.mintlify.app/stream-scripts/countdown) (legacy site: [https://codercoco-studios.github.io/stream-scripts/countdown](https://codercoco-studios.github.io/stream-scripts/countdown))
 
 ## Build
 

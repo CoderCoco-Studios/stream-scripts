@@ -253,14 +253,16 @@ function Register-StartupScripts($profileDir, $shippedNames) {
     catch {
         $reason = $_.Exception.Message
         # Put back what was written, so that a later run can complete both files.
+        $stuck = @()
         foreach ($file in $written) {
             try {
                 if ($null -eq $file.Read.Text) { Remove-Item -LiteralPath $file.Path -Force }
                 else { [System.IO.File]::WriteAllText($file.Path, $file.Read.Text, $utf8) }
             }
-            catch { }
+            catch { $stuck += "$($file.Path) ($($_.Exception.Message))" }
         }
         Write-Host "Could not write the startup script files: $reason $byHand"
+        foreach ($item in $stuck) { Write-Host "Could not put back $item. Check that file: it now lists $list, and the installer will not add it again." }
     }
 }
 

@@ -10,11 +10,13 @@
 
 ## Storage
 
-- [x] **LB-006**: The leaderboard script shall keep point records in the SQLite database `points.sqlite` in its Firebot script data folder, creating the folder and database when the first record is written.
+- [x] **LB-006**: While the leaderboard script opens the file itself (LB-125), it shall keep point records in the SQLite database `points.sqlite` in its Firebot script data folder, creating the folder and database when the first record is written.
 - [x] **LB-007**: If `points.sqlite` exists but cannot be read as a version 1 points database, including when any record in it is malformed, then the leaderboard script shall report an error, leave the file unchanged and return no effects.
 - [x] **LB-017**: When `points.sqlite` does not exist and `points.json` does, the leaderboard script shall copy every record from `points.json` into `points.sqlite` and rename the file to `points.json.imported`.
 - [x] **LB-018**: If `points.json` is due for import but cannot be read in full as a version 1 record file, then the leaderboard script shall report an error, leave it unchanged, create no database and return no effects.
-- [x] **LB-111**: While `points.sqlite` holds what the leaderboard script last checked or wrote, the leaderboard script shall award points and show the leaderboard without reading every record again; only the giveaway reads them all.
+- [x] **LB-111**: While the leaderboard script opens the file itself (LB-125) and `points.sqlite` holds what the leaderboard script last checked or wrote, the leaderboard script shall award points and show the leaderboard without reading every record again; only the giveaway reads them all.
+- [ ] **LB-124**: While the leaderboard service object (LBS-002) is on `globalThis` with `contract` 1 and a `dataDir` equal to the script's `scriptDataDir`, the leaderboard script shall make every read and write of the history through that object's `read` and `update`, and shall not open `points.sqlite` itself.
+- [ ] **LB-125**: If the leaderboard service object is absent, or its `dataDir` is not the script's `scriptDataDir`, or its `contract` is not 1, then the leaderboard script shall open `points.sqlite` itself, and for a `contract` other than 1 shall log once until Firebot restarts that it is ignoring the service.
 
 ## Ranking
 

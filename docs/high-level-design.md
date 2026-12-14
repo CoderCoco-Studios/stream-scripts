@@ -27,7 +27,8 @@ profile, separate from the installed scripts, so installing an update leaves it 
 A startup script, which Firebot starts once and keeps running, owns that data file while Firebot
 runs: the stream script reads and writes through it, so there is one copy to keep consistent and
 a save that cannot happen yet is kept and retried. The same script serves a read-only web page of
-the data from Firebot's own web server, for the streamer to open in a browser.
+the data from Firebot's own web server, for the streamer to open in a browser. The installer
+registers that script as a Firebot startup script, so the streamer has nothing to add by hand.
 
 ## Target Users
 

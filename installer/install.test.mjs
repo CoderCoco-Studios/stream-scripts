@@ -248,6 +248,109 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     });
   });
 
+  describe("startup scripts", () => {
+    const ID = "8f6e9af4-6aa0-4635-9ae6-d0481e1351e6";
+    const legacyPath = () => join(scripts, "..", "startup-scripts-config.json");
+    const pluginsPath = () => join(scripts, "..", "plugins.json");
+    // The profile folder exists before an install; the test setup only makes the Firebot folder.
+    const seed = (path, text) => {
+      mkdirSync(join(scripts, ".."), { recursive: true });
+      writeFileSync(path, text);
+    };
+    const read = (path) => JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
+    const shipped = () => release("v1", ["a.js", "leaderboard-service.js"]);
+    const run = (extraEnv = {}, zip = shipped()) => install(zip, { STREAM_SCRIPTS_FIREBOT_RUNNING: "0", ...extraEnv });
+    const legacyEntry = { id: ID, name: "Leaderboard Service", scriptName: "leaderboard-service.js", parameters: {} };
+    const pluginEntry = { id: ID, fileName: "leaderboard-service.js", enabled: true, legacyImport: true, parameters: {} };
+
+    // @spec INST-016, INST-017
+    it("INST-016, INST-017: creates both files with the entry when neither exists", () => {
+      const result = run();
+      expect(result.status, result.stderr).toBe(0);
+      expect(read(legacyPath())).toEqual({ [ID]: legacyEntry });
+      expect(read(pluginsPath())).toEqual({ [ID]: pluginEntry });
+    });
+
+    // @spec INST-016
+    it("INST-016: registers nothing when the release does not ship the script", () => {
+      expect(run({}, release("v1", ["a.js"])).status).toBe(0);
+      expect(existsSync(legacyPath())).toBe(false);
+      expect(existsSync(pluginsPath())).toBe(false);
+    });
+
+    // @spec INST-016
+    it("INST-016: changes nothing when run again", () => {
+      const zip = shipped();
+      expect(run({}, zip).status).toBe(0);
+      const before = [readFileSync(legacyPath(), "utf8"), readFileSync(pluginsPath(), "utf8")];
+      expect(run({}, zip).status).toBe(0);
+      expect([readFileSync(legacyPath(), "utf8"), readFileSync(pluginsPath(), "utf8")]).toEqual(before);
+    });
+
+    // @spec INST-016
+    it("INST-016: leaves both files alone when either already names the script", () => {
+      const own = JSON.stringify({ other: { id: "other", name: "Mine", scriptName: "leaderboard-service.js", parameters: {} } });
+      seed(legacyPath(), own);
+      expect(run().status).toBe(0);
+      expect(readFileSync(legacyPath(), "utf8")).toBe(own);
+      expect(existsSync(pluginsPath())).toBe(false);
+    });
+
+    // @spec INST-017
+    it("INST-017: keeps every other entry and the file's own text", () => {
+      const text = '{\n    "x": {\n        "id": "x",\n        "n": 1.50,\n        "s": "<&>\\u00e9"\n    }\n}\n';
+      seed(legacyPath(), text);
+      seed(pluginsPath(), "{}");
+      expect(run().status).toBe(0);
+      const updated = readFileSync(legacyPath(), "utf8");
+      expect(updated.startsWith(text.slice(0, text.lastIndexOf("}") - 1))).toBe(true);
+      expect(read(legacyPath())).toEqual({ x: { id: "x", n: 1.5, s: "<&>\u00e9" }, [ID]: legacyEntry });
+      expect(read(pluginsPath())).toEqual({ [ID]: pluginEntry });
+    });
+
+    // @spec INST-018
+    it("INST-018: leaves both files alone and says so while Firebot is running", () => {
+      seed(pluginsPath(), "{}");
+      const result = run({ STREAM_SCRIPTS_FIREBOT_RUNNING: "1" });
+      expect(result.status, result.stderr).toBe(0);
+      expect(existsSync(legacyPath())).toBe(false);
+      expect(readFileSync(pluginsPath(), "utf8")).toBe("{}");
+      expect(result.stdout).toContain("Firebot is running");
+      expect(result.stdout).toContain("leaderboard-service.js");
+    });
+
+    // @spec INST-018
+    it("INST-018: changes neither file when one cannot be read", () => {
+      seed(legacyPath(), "{ not json");
+      seed(pluginsPath(), "[1]");
+      const result = run();
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(legacyPath(), "utf8")).toBe("{ not json");
+      expect(readFileSync(pluginsPath(), "utf8")).toBe("[1]");
+      expect(result.stdout).toContain("add leaderboard-service.js");
+    });
+
+    // @spec INST-019
+    it("INST-019: puts the first file back when the second cannot be written", () => {
+      const own = JSON.stringify({ x: { id: "x" } });
+      seed(legacyPath(), own);
+      mkdirSync(pluginsPath() + ".tmp");
+      const result = run();
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(legacyPath(), "utf8")).toBe(own);
+      expect(existsSync(pluginsPath())).toBe(false);
+      expect(result.stdout).toContain("add leaderboard-service.js");
+    });
+
+    // @spec INST-018
+    it("INST-018: does not write the readable file when the other cannot be read", () => {
+      seed(pluginsPath(), "{ not json");
+      const result = run();
+      expect(result.status, result.stderr).toBe(0);
+      expect(existsSync(legacyPath())).toBe(false);
+    });
+  });
+
   describe("launching Firebot", () => {
     let fake, log;
     beforeEach(() => {

@@ -3,10 +3,11 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
 // Builds each script the way the release does and reads the version its Firebot manifest reports.
-const firebot = new URL("../firebot/", import.meta.url).pathname;
+const firebot = fileURLToPath(new URL("../firebot/", import.meta.url));
 const scripts = readdirSync(firebot, { withFileTypes: true }).filter((entry) => entry.isDirectory());
 const out = mkdtempSync(join(tmpdir(), "version-stamp-"));
 afterAll(() => rmSync(out, { recursive: true, force: true }));

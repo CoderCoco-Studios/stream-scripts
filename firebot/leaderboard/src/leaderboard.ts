@@ -25,7 +25,7 @@ import {
   savedGiveaway,
   winnersMessage,
 } from "./giveaway";
-import { awardLurk, isLurkDue } from "./lurk";
+import { anyLurkSeen, awardLurk, forgetLurkSeen } from "./lurk";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
 import { VERSION } from "./version";
 import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
@@ -679,20 +679,22 @@ async function performGiveaway(
 }
 
 // Awards everyone in chat. Only a timer may: nobody watching can set one off.
-// @spec LB-091, LB-092, LB-094, LB-096, LB-098
+// @spec LB-091, LB-092, LB-094, LB-096, LB-098, LB-129
 async function performLurk(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters, scriptDataDir, modules } = runRequest;
   if (trigger.type !== "timer" && trigger.type !== "scheduled_task") return nothing();
   const arrivedAt = new Date();
 
   const sqlite = await openTimed(measurements);
-  // Asked before Twitch is, so that an early run needs no network call.
-  if (!timed(measurements, () => readStore(sqlite, scriptDataDir, (db) => isLurkDue(db, arrivedAt.getTime())))) {
-    return nothing();
-  }
   // Together, so that two slow answers still fit in the 10 seconds Firebot waits.
   const [stream, chatters] = await Promise.all([liveStream(modules), chattersNow(modules)]);
-  if (!stream) return nothing();
+  if (!stream) {
+    // A viewer seen before the stream ended is not paid for the time until the next one.
+    if (timed(measurements, () => readStore(sqlite, scriptDataDir, anyLurkSeen))) {
+      updateStore(sqlite, scriptDataDir, forgetLurkSeen);
+    }
+    return nothing();
+  }
 
   const present = new Map<string, Chatter>();
   for (const { userId, userName, userDisplayName } of chatters) {
@@ -701,13 +703,16 @@ async function performLurk(runRequest: RunRequest, measurements: Measurements): 
     present.set(userId, { userId, name: userDisplayName || userName });
   }
   // The database is read afresh here, and nothing yields between that and the write.
-  const awarded = timed(measurements, () =>
-    updateStore(sqlite, scriptDataDir, (db) =>
-      awardLurk(db, [...present.values()], arrivedAt) ? { records: countRecords(db) } : undefined,
-    ),
+  const run = timed(measurements, () =>
+    updateStore(sqlite, scriptDataDir, (db) => {
+      const result = awardLurk(db, [...present.values()], arrivedAt);
+      return result ? { ...result, records: countRecords(db) } : undefined;
+    }),
   );
-  if (!awarded) return nothing();
-  measurements.records = awarded.records;
+  if (!run) return nothing();
+  measurements.records = run.records;
+  // Only time that was paid for changes the leaderboard.
+  if (run.awarded === 0) return nothing();
   return { success: true, effects: showAward(sqlite, runRequest, measurements) };
 }
 

@@ -309,7 +309,7 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
       expect(run({}, zip).status).toBe(0);
       const record = join(scripts, "stream-scripts.startup.json");
       expect(JSON.parse(readFileSync(record, "utf8"))).toEqual(["leaderboard-service.js"]);
-      expect(JSON.parse(readFileSync(join(scripts, "stream-scripts.manifest.json"), "utf8")).files).not.toContain("stream-scripts.startup.json");
+      expect(JSON.parse(readFileSync(join(scripts, "stream-scripts.manifest.json"), "utf8").replace(/^\uFEFF/, "")).files).not.toContain("stream-scripts.startup.json");
       writeFileSync(pluginsPath(), "{}");
       expect(run({}, zip).status).toBe(0);
       expect(readFileSync(pluginsPath(), "utf8")).toBe("{}");

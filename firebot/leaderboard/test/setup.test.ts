@@ -318,12 +318,12 @@ describe("Firebot setup file", () => {
 
   // Field names are Firebot 5.67.0's Timer type; the interval is in seconds.
   // @spec LB-101
-  it("LB-101: has a timer that awards lurk points every 10 minutes while live", () => {
+  it("LB-101: has a timer that awards lurk points every minute while live", () => {
     expect(timers).toHaveLength(1);
     expect(timers[0]).toMatchObject({
       name: expect.any(String),
       active: true,
-      interval: 600,
+      interval: 60,
       requiredChatLines: 0,
       onlyWhenLive: true,
       sortTags: [],

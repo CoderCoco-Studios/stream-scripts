@@ -1,4 +1,4 @@
-// Lurk points: a timer awards everyone in chat while the stream is live.
+// Lurk points: a timer pays everyone in chat for the minutes they were there while the stream is live.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -33,6 +33,20 @@ function awards(): any[] {
 }
 
 const names = () => awards().map((award) => award.user);
+
+// The last-seen times the script keeps, by user ID.
+function seen(): Record<string, string> {
+  if (!fs.existsSync(databaseFile())) return {};
+  const db = new SQL.Database(fs.readFileSync(databaseFile()));
+  try {
+    const rows = db.exec("SELECT user_id, seen_at FROM lurk_seen")[0]?.values ?? [];
+    return Object.fromEntries(rows as [string, string][]);
+  } catch {
+    return {};
+  } finally {
+    db.close();
+  }
+}
 
 // A chatter as Twitch lists one.
 const viewer = (userName: string, userDisplayName = userName, userId = `id-${userName}`) => ({
@@ -87,18 +101,36 @@ afterEach(() => {
 
 describe("lurk points", () => {
   // @spec LB-091
-  it.each(["timer", "scheduled_task"] as const)("LB-091: awards 50 points to everyone in chat from a %s", async (type) => {
+  it.each(["timer", "scheduled_task"] as const)("LB-091: pays 5 points a minute to everyone in chat from a %s", async (type) => {
+    await lurk({}, type);
+    after(MINUTE);
     expect(await lurk({}, type)).toMatchObject({ success: true });
-    const at = new Date(START).toISOString();
+    const at = new Date(START + MINUTE).toISOString();
     expect(awards()).toEqual([
-      { userId: "id-amy", user: "Amy", at, points: 50, data: { type: "lurk" } },
-      { userId: "id-bob", user: "bob", at, points: 50, data: { type: "lurk" } },
+      { userId: "id-amy", user: "Amy", at, points: 5, data: { type: "lurk" } },
+      { userId: "id-bob", user: "bob", at, points: 5, data: { type: "lurk" } },
     ]);
   });
 
   // @spec LB-091
-  it("LB-091: awards a viewer listed twice once", async () => {
+  it.each([
+    [30 * SECOND, 3],
+    [45 * SECOND, 4],
+    [MINUTE, 5],
+    [MINUTE + 12 * SECOND, 6],
+    [2 * MINUTE, 10],
+  ])("LB-091: pays for the %i ms since the viewer was last seen", async (wait, points) => {
+    await lurk();
+    after(wait);
+    await lurk();
+    expect(awards().map((award) => award.points)).toEqual([points, points]);
+  });
+
+  // @spec LB-091
+  it("LB-091: pays a viewer listed twice once", async () => {
     getChatters = vi.fn(async () => [viewer("amy"), viewer("amy")]);
+    await lurk();
+    after(MINUTE);
     await lurk();
     expect(names()).toEqual(["amy"]);
   });
@@ -106,7 +138,28 @@ describe("lurk points", () => {
   // @spec LB-091
   it("LB-091: accepts the parameter saved as text", async () => {
     await lurk({ lurk: "true" });
+    after(MINUTE);
+    await lurk({ lurk: "true" });
     expect(awards()).toHaveLength(2);
+  });
+
+  // @spec LB-091
+  it("LB-091: pays a viewer for each of their minutes, sets each last-seen time to now", async () => {
+    for (let minute = 0; minute < 5; minute += 1) {
+      await lurk();
+      after(MINUTE);
+    }
+    expect(awards().filter((award) => award.userId === "id-amy").map((award) => award.points)).toEqual([5, 5, 5, 5]);
+    expect(seen()["id-amy"]).toBe(new Date(START + 4 * MINUTE).toISOString());
+  });
+
+  // @spec LB-091
+  it("LB-091: saves the records and the last-seen times together", async () => {
+    await lurk();
+    after(MINUTE);
+    await lurk();
+    expect(awards()).toHaveLength(2);
+    expect(Object.keys(seen()).sort()).toEqual(["id-amy", "id-bob"]);
   });
 
   // @spec LB-092
@@ -120,51 +173,50 @@ describe("lurk points", () => {
       viewer("amy"),
     ]);
     await lurk({ excludedUsers: " @NightBot, excluded name" });
+    after(MINUTE);
+    await lurk({ excludedUsers: " @NightBot, excluded name" });
     expect(names()).toEqual(["amy"]);
+    expect(Object.keys(seen())).toEqual(["id-amy"]);
   });
 
   // @spec LB-093
-  it.each([0, SECOND, 5 * MINUTE, 9 * MINUTE + 29 * SECOND])(
-    "LB-093: awards nothing again %i ms after an award",
+  it.each([0, SECOND, 10 * SECOND, 29 * SECOND + 999])(
+    "LB-093: pays nothing and keeps the last-seen time %i ms after a run",
     async (wait) => {
       await lurk();
       after(wait);
       expect(await lurk()).toEqual({ success: true, effects: [] });
-      expect(awards()).toHaveLength(2);
+      expect(awards()).toHaveLength(0);
+      expect(seen()["id-amy"]).toBe(new Date(START).toISOString());
     },
   );
 
   // @spec LB-093
-  it.each([9 * MINUTE + 30 * SECOND, 10 * MINUTE - 5, 10 * MINUTE])(
-    "LB-093: awards again %i ms after an award",
-    async (wait) => {
-      await lurk();
-      after(wait);
-      await lurk();
-      expect(awards()).toHaveLength(4);
-    },
-  );
-
-  // @spec LB-093
-  it("LB-093: awards once per 10 minutes when run every minute", async () => {
-    for (let minute = 0; minute < 30; minute += 1) {
-      await lurk();
-      after(MINUTE);
-    }
-    expect(awards()).toHaveLength(6);
+  it("LB-093: pays the whole time once, when a run skipped for being early is followed by a later one", async () => {
+    await lurk();
+    after(20 * SECOND);
+    await lurk();
+    after(40 * SECOND);
+    await lurk();
+    expect(awards().map((award) => award.points)).toEqual([5, 5]);
   });
 
   // @spec LB-093
-  it("LB-093: remembers the last award after Firebot restarts", async () => {
+  it("LB-093: remembers the last-seen time after Firebot restarts", async () => {
     await lurk();
     restartFirebot();
-    after(MINUTE);
+    after(10 * SECOND);
+    await lurk();
+    expect(awards()).toHaveLength(0);
+    after(50 * SECOND);
     await lurk();
     expect(awards()).toHaveLength(2);
   });
 
   // @spec LB-093
-  it("LB-093: awards once when two runs overlap", async () => {
+  it("LB-093: pays once when two runs overlap", async () => {
+    await lurk();
+    after(MINUTE);
     await Promise.all([lurk(), lurk()]);
     expect(awards()).toHaveLength(2);
   });
@@ -203,14 +255,25 @@ describe("lurk points", () => {
       },
     ],
     ["only excluded accounts", async () => [viewer("thebot", "TheBot", "901")]],
-  ])("LB-095: writes nothing when the chatter list is %s, and a later run awards", async (_, answer) => {
+  ])("LB-095: writes nothing when the chatter list is %s, and a later run still pays", async (_, answer) => {
+    await lurk();
+    const before = seen();
     getChatters = vi.fn(answer);
+    after(MINUTE);
     expect(await lurk()).toEqual({ success: true, effects: [] });
-    expect(fs.existsSync(databaseFile())).toBe(false);
+    expect(seen()).toEqual(before);
     getChatters = vi.fn(async () => [viewer("amy")]);
     after(MINUTE);
     await lurk();
     expect(names()).toEqual(["amy"]);
+    expect(awards()[0].points).toBe(10);
+  });
+
+  // @spec LB-095
+  it("LB-095: writes nothing when the first chatter list is empty", async () => {
+    getChatters = vi.fn(async () => []);
+    expect(await lurk()).toEqual({ success: true, effects: [] });
+    expect(fs.existsSync(databaseFile())).toBe(false);
   });
 
   // @spec LB-095
@@ -245,14 +308,96 @@ describe("lurk points", () => {
 
   // @spec LB-098
   it("LB-098: updates OBS and posts no chat message", async () => {
+    await lurk();
+    after(MINUTE);
     const result = await lurk();
     expect(result.effects.map((effect) => effect.type)).toEqual([OBS]);
-    expect(result.effects[0].text).toBe("🏆 Leaderboard\n1. Amy - 50 pts\n2. bob - 50 pts");
+    expect(result.effects[0].text).toBe("🏆 Leaderboard\n1. Amy - 5 pts\n2. bob - 5 pts");
   });
 
   // @spec LB-098
   it("LB-098: returns no effects without a text source name", async () => {
+    await lurk({ sourceName: "" });
+    after(MINUTE);
     expect(await lurk({ sourceName: "" })).toEqual({ success: true, effects: [] });
     expect(awards()).toHaveLength(2);
+  });
+
+  // @spec LB-126
+  it("LB-126: keeps last-seen times in the database's lurk_seen table", async () => {
+    await lurk();
+    expect(seen()).toEqual({
+      "id-amy": new Date(START).toISOString(),
+      "id-bob": new Date(START).toISOString(),
+    });
+  });
+
+  // @spec LB-127
+  it("LB-127: pays a first sighting nothing and starts the clock", async () => {
+    expect(await lurk()).toEqual({ success: true, effects: [] });
+    expect(awards()).toHaveLength(0);
+    expect(Object.keys(seen()).sort()).toEqual(["id-amy", "id-bob"]);
+  });
+
+  // @spec LB-127
+  it.each([2 * MINUTE + SECOND, 5 * MINUTE, 60 * MINUTE])(
+    "LB-127: pays nothing after a gap of %i ms and restarts the clock",
+    async (gap) => {
+      await lurk();
+      after(gap);
+      await lurk();
+      expect(awards()).toHaveLength(0);
+      expect(seen()["id-amy"]).toBe(new Date(START + gap).toISOString());
+      after(MINUTE);
+      await lurk();
+      expect(awards().map((award) => award.points)).toEqual([5, 5]);
+    },
+  );
+
+  // @spec LB-127
+  it("LB-127: pays only for the minutes of a stay, not for a gap between two stays", async () => {
+    await lurk();
+    after(MINUTE);
+    await lurk();
+    getChatters = vi.fn(async () => [viewer("bob")]);
+    after(MINUTE);
+    await lurk();
+    getChatters = vi.fn(async () => [viewer("amy"), viewer("bob")]);
+    after(MINUTE);
+    await lurk();
+    after(MINUTE);
+    await lurk();
+    const amy = awards().filter((award) => award.userId === "id-amy");
+    expect(amy.map((award) => award.points)).toEqual([5, 5]);
+  });
+
+  // @spec LB-128
+  it("LB-128: removes the last-seen time of a viewer who is no longer listed", async () => {
+    await lurk();
+    getChatters = vi.fn(async () => [viewer("amy")]);
+    after(MINUTE);
+    await lurk();
+    expect(Object.keys(seen())).toEqual(["id-amy"]);
+  });
+
+  // @spec LB-128
+  it("LB-128: removes the last-seen time of a listed viewer who may not be awarded", async () => {
+    await lurk();
+    after(MINUTE);
+    await lurk({ excludedUsers: "bob" });
+    expect(Object.keys(seen())).toEqual(["id-amy"]);
+  });
+
+  // @spec LB-129
+  it("LB-129: removes every last-seen time when the stream is found offline", async () => {
+    await lurk();
+    getStream = vi.fn(async () => null);
+    after(MINUTE);
+    expect(await lurk()).toEqual({ success: true, effects: [] });
+    expect(seen()).toEqual({});
+    getStream = vi.fn(async () => ({ startDate: new Date(START - MINUTE) }));
+    after(MINUTE);
+    await lurk();
+    expect(awards()).toHaveLength(0);
   });
 });

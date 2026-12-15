@@ -17,7 +17,9 @@ function manifests(folder, version) {
   const env = { ...process.env };
   if (version === undefined) delete env.STREAM_SCRIPTS_VERSION;
   else env.STREAM_SCRIPTS_VERSION = version;
-  execFileSync("npm", ["run", "build", "--", `--outdir=${outdir}`], { cwd: join(firebot, folder), env, stdio: "pipe", shell: process.platform === "win32" });
+  // With a shell, Windows does not escape arguments, so a temporary path with spaces needs quotes.
+  const outArg = process.platform === "win32" ? `--outdir="${outdir}"` : `--outdir=${outdir}`;
+  execFileSync("npm", ["run", "build", "--", outArg], { cwd: join(firebot, folder), env, stdio: "pipe", shell: process.platform === "win32" });
   const require = createRequire(import.meta.url);
   return readdirSync(outdir)
     .filter((file) => file.endsWith(".js"))

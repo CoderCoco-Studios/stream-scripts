@@ -11,7 +11,8 @@ import { pathToFileURL } from "node:url";
 const { build } = await import(pathToFileURL(createRequire(join(process.cwd(), "package.json")).resolve("esbuild")).href);
 
 const options = { entryPoints: [], outdir: "dist", loader: {}, logLevel: "info" };
-for (const arg of process.argv.slice(2)) {
+for (const raw of process.argv.slice(2)) {
+  const arg = raw.replace(/^(--[a-z]+=)"(.*)"$/, "$1$2"); // cmd.exe passes the quotes of a quoted value on
   const flag = /^--([a-z]+)(?:=(.*))?$/.exec(arg);
   const loader = /^--loader:(\.[^=]+)=(.+)$/.exec(arg);
   if (loader) options.loader[loader[1]] = loader[2];

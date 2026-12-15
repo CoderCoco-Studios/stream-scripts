@@ -35,6 +35,16 @@ The first release, when no `v*` tag exists, is always `v0.1.0`, whatever bump is
 `tools/release.mjs` holds the version choice and note assembly so they can be tested directly.
 `cliff.toml` configures grouping and version bumps from Conventional Commit messages.
 
+## Version stamping
+
+The release version is the one number behind a release. `release.yml` strips the leading `v` from
+the chosen tag and builds every script with it in `STREAM_SCRIPTS_VERSION`. Each script's `build`
+script turns that variable into an esbuild `--define`, and the script's Firebot manifest reports
+the constant as its `version`, so what Firebot lists equals the tag the script was built for
+(`0.1.0` for `v0.1.0`). A build without the variable, as in CI and local work, reports `0.0.0-dev`.
+The zip's `VERSION` file keeps the full tag; the installer prints it and records it in its
+manifest, so the installer and the scripts it installs agree on the release.
+
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
@@ -46,6 +56,8 @@ The first release, when no `v*` tag exists, is always `v0.1.0`, whatever bump is
 | Action token | The job's read-only `github.token` | The action's default app token | The default can write to the repository |
 | Assets | Zip plus `install.cmd`, and each setup file | One asset per script | [inferred] The installer downloads one file and gets a consistent set |
 | Setup files | In the zip and as their own assets | Only one of the two | The installer puts them beside the scripts they match; someone who built or copied the scripts by hand can still download them |
+| Script version | Build-time constant from the release tag | A `version` field edited in each package by hand; a version-bump commit | No bump commit, and a script cannot drift from its tag |
+| Version form | Tag without the `v` | The tag exactly | Plain semantic version, the form Firebot lists |
 | Finding the scripts | Every folder under `firebot/` | A list of folders in each workflow | A script cannot be left out of CI or a release by forgetting to list it |
 
 ## Open Questions & Future Decisions

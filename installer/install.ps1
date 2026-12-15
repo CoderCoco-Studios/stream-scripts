@@ -225,7 +225,8 @@ function Register-StartupScripts($profileDir, $scriptsDir, $shippedNames) {
     $recordPath = Join-Path $scriptsDir 'stream-scripts.startup.json'
     $recorded = @()
     if (Test-Path -LiteralPath $recordPath) {
-        try { $recorded = @([System.IO.File]::ReadAllText($recordPath, $utf8).TrimStart([char]0xFEFF) | ConvertFrom-Json) }
+        # Windows PowerShell 5.1 hands a JSON array back as one object, so it is piped to be unrolled.
+        try { $recorded = @(([System.IO.File]::ReadAllText($recordPath, $utf8).TrimStart([char]0xFEFF) | ConvertFrom-Json) | ForEach-Object { $_ }) }
         catch { }
     }
 

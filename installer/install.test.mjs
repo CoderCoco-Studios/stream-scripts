@@ -303,6 +303,27 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
       expect(readFileSync(legacyPath, "utf8")).toBe(legacy);
     });
 
+    // @spec INST-016, INST-019
+    it("INST-016, INST-019: does not add a plugin back after it was removed from a fresh profile", () => {
+      const zip = shipped();
+      expect(run({}, zip).status).toBe(0);
+      const record = join(scripts, "stream-scripts.startup.json");
+      expect(JSON.parse(readFileSync(record, "utf8"))).toEqual(["leaderboard-service.js"]);
+      expect(JSON.parse(readFileSync(join(scripts, "stream-scripts.manifest.json"), "utf8")).files).not.toContain("stream-scripts.startup.json");
+      writeFileSync(pluginsPath(), "{}");
+      expect(run({}, zip).status).toBe(0);
+      expect(readFileSync(pluginsPath(), "utf8")).toBe("{}");
+    });
+
+    // @spec INST-019
+    it("INST-019: records nothing when registration was skipped, so it is tried again", () => {
+      const zip = shipped();
+      expect(run({ STREAM_SCRIPTS_FIREBOT_RUNNING: "1" }, zip).status).toBe(0);
+      expect(existsSync(join(scripts, "stream-scripts.startup.json"))).toBe(false);
+      expect(run({}, zip).status).toBe(0);
+      expect(read()).toEqual({ [ID]: entry });
+    });
+
     // @spec INST-016
     it("INST-016: still registers when the older file does not name the script or cannot be read", () => {
       const legacyPath = join(scripts, "..", "startup-scripts-config.json");

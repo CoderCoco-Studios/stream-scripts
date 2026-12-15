@@ -178,8 +178,8 @@ function Format-StartupEntry($script) {
 # Registers each shipped script that Firebot has to start. Firebot keeps plugins.json in memory and
 # rewrites it, so it is left alone while Firebot runs, and a file that cannot be read is never
 # overwritten. Either way the install carries on and says how to add the script by hand.
-# @spec INST-016, INST-017, INST-018
-function Register-StartupScripts($profileDir, $shippedNames) {
+# @spec INST-016, INST-017, INST-018, INST-019
+function Register-StartupScripts($profileDir, $scriptsDir, $shippedNames) {
     $wanted = @($startupScripts | Where-Object { $shippedNames -contains $_.File })
     if ($wanted.Count -eq 0) { return }
     $list = ($wanted | ForEach-Object { $_.File }) -join ', '
@@ -221,11 +221,22 @@ function Register-StartupScripts($profileDir, $shippedNames) {
         catch { }
     }
 
+    # What this installer registered before. A name is added only once its entry has been written.
+    $recordPath = Join-Path $scriptsDir 'stream-scripts.startup.json'
+    $recorded = @()
+    if (Test-Path -LiteralPath $recordPath) {
+        try { $recorded = @([System.IO.File]::ReadAllText($recordPath, $utf8).TrimStart([char]0xFEFF) | ConvertFrom-Json) }
+        catch { }
+    }
+
+    $added = @()
     $changed = $false
     foreach ($script in $wanted) {
+        if ($recorded -contains $script.File) { continue }
         if ($earlier | Where-Object { $_.scriptName -eq $script.File }) { continue }
         if ($entries | Where-Object { $_.id -eq $script.Id -or $_.fileName -eq $script.File }) { continue }
         $text = Add-StartupEntry $text (Format-StartupEntry $script)
+        $added += $script.File
         $changed = $true
     }
     if (-not $changed) { return }
@@ -234,6 +245,7 @@ function Register-StartupScripts($profileDir, $shippedNames) {
         $temporary = $path + '.tmp'
         [System.IO.File]::WriteAllText($temporary, $text, $utf8)
         Move-Item -LiteralPath $temporary -Destination $path -Force
+        [System.IO.File]::WriteAllText($recordPath, (ConvertTo-Json -InputObject @($recorded + $added) -Compress), $utf8)
         Write-Host "Registered $list as a startup script. Restart Firebot to start it."
     }
     catch { Write-Host "Could not write ${path}: $($_.Exception.Message) $byHand" }
@@ -255,7 +267,7 @@ function Find-Firebot {
     return $null
 }
 
-# @spec INST-002, INST-003, INST-004, INST-006, INST-009, INST-010, INST-011, INST-014, INST-015, INST-016, INST-017, INST-018
+# @spec INST-002, INST-003, INST-004, INST-006, INST-009, INST-010, INST-011, INST-014, INST-015, INST-016, INST-017, INST-018, INST-019
 try {
     $target = Get-ScriptsDir
     $scripts = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.js' -File)
@@ -309,7 +321,7 @@ try {
     }
     Write-Host "Installed stream-scripts $version to $target"
     foreach ($listed in $tags) { Merge-SortTags (Split-Path $target -Parent) $listed }
-    Register-StartupScripts (Split-Path $target -Parent) $names
+    Register-StartupScripts (Split-Path $target -Parent) $target $names
 
     $firebot = $null
     if (-not $env:STREAM_SCRIPTS_NO_LAUNCH -and $setups.Count -gt 0) { $firebot = Find-Firebot }

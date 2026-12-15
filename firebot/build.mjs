@@ -1,7 +1,7 @@
 // Bundles a script folder with esbuild and stamps the release version into it.
 // Usage, from a script folder: node ../build.mjs <entry>... [--bundle] [--platform=<p>] [--format=<f>]
 //   [--target=<t>] [--loader:.<ext>=<loader>] [--outdir=<dir>]
-// An entry is a file, or `<name>=<file>` to name the output. Output goes to dist unless --outdir is given.
+// An entry is a file, or `<name>=<file>` to name the output. Output goes to --outdir, else $STREAM_SCRIPTS_OUTDIR, else dist.
 // The esbuild API is used, not its command line, because a quoted define does not survive cmd.exe.
 // @spec REL-014, REL-015
 import { createRequire } from "node:module";
@@ -10,9 +10,8 @@ import { pathToFileURL } from "node:url";
 
 const { build } = await import(pathToFileURL(createRequire(join(process.cwd(), "package.json")).resolve("esbuild")).href);
 
-const options = { entryPoints: [], outdir: "dist", loader: {}, logLevel: "info" };
-for (const raw of process.argv.slice(2)) {
-  const arg = raw.replace(/^(--[a-z]+=)"(.*)"$/, "$1$2"); // cmd.exe passes the quotes of a quoted value on
+const options = { entryPoints: [], outdir: process.env.STREAM_SCRIPTS_OUTDIR || "dist", loader: {}, logLevel: "info" };
+for (const arg of process.argv.slice(2)) {
   const flag = /^--([a-z]+)(?:=(.*))?$/.exec(arg);
   const loader = /^--loader:(\.[^=]+)=(.+)$/.exec(arg);
   if (loader) options.loader[loader[1]] = loader[2];

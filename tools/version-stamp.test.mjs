@@ -14,12 +14,11 @@ afterAll(() => rmSync(out, { recursive: true, force: true }));
 
 function manifests(folder, version) {
   const outdir = join(out, `${folder}-${version ?? "unset"}`);
-  const env = { ...process.env };
+  // The folder goes in the environment, not an argument, so a path with spaces needs no shell quoting.
+  const env = { ...process.env, STREAM_SCRIPTS_OUTDIR: outdir };
   if (version === undefined) delete env.STREAM_SCRIPTS_VERSION;
   else env.STREAM_SCRIPTS_VERSION = version;
-  // With a shell, Windows does not escape arguments, so a temporary path with spaces needs quotes.
-  const outArg = process.platform === "win32" ? `--outdir="${outdir}"` : `--outdir=${outdir}`;
-  execFileSync("npm", ["run", "build", "--", outArg], { cwd: join(firebot, folder), env, stdio: "pipe", shell: process.platform === "win32" });
+  execFileSync("npm", ["run", "build"], { cwd: join(firebot, folder), env, stdio: "pipe", shell: process.platform === "win32" });
   const require = createRequire(import.meta.url);
   return readdirSync(outdir)
     .filter((file) => file.endsWith(".js"))

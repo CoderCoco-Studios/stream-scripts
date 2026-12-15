@@ -6,15 +6,15 @@ and it shows the standings as a web page you can open in a browser on the stream
 
 ## The startup script
 
-The [installer](/install#startup-scripts) adds `leaderboard-service.js` to Firebot's startup
-scripts when Firebot is closed. Restart Firebot after installing, and the service runs. If it does not, check that Firebot lists
-`leaderboard-service.js` (under **Plugins** in later versions); if it is missing, add it yourself as below.
+On Firebot 5.67 and later, the [installer](/install#startup-scripts) adds `leaderboard-service.js`
+to Firebot's plugins when Firebot is closed. Restart Firebot after installing, and the service runs. If it does not, check that Firebot lists
+`leaderboard-service.js` (under **Plugins** in later versions); if it is missing, add it yourself as below, and if it is listed but switched off, switch it on.
 
 The page and its address appear only once the startup script is running. It is added once. Updates replace the file, and Firebot keeps it as a startup script.
 
 ## Add the startup script yourself
 
-Do this if the installer told you it could not add the script, for example because Firebot was
+Do this if you use Firebot 5.66 or earlier, if the installer told you it could not add the script, for example because Firebot was
 running and you would rather not close it, or if you did not use the installer (download
 `leaderboard-service.js` from the latest release and put it in the profile's `scripts` folder first).
 

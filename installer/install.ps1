@@ -148,25 +148,11 @@ function Merge-SortTags($profileDir, $wanted) {
     }
 }
 
-# Scripts Firebot has to start itself. Firebot lists them in the profile folder: Firebot 5.66 and
-# earlier read startup-scripts-config.json, later versions read plugins.json (and move the older
-# file's entries into it once). Both files get an entry with the same id.
+# Scripts Firebot has to start itself. From Firebot 5.67 they are plugins, listed in plugins.json in
+# the profile folder: a JSON object keyed by entry id.
 $startupScripts = @(
-    @{ File = 'leaderboard-service.js'; Id = '8f6e9af4-6aa0-4635-9ae6-d0481e1351e6'; Name = 'Leaderboard Service' }
+    @{ File = 'leaderboard-service.js'; Id = '8f6e9af4-6aa0-4635-9ae6-d0481e1351e6' }
 )
-
-# Reads one of those files: Ok is false when it exists but is not a JSON object, Text is $null when
-# it does not exist, and Entries are the objects it holds.
-function Read-StartupFile($path) {
-    if (-not (Test-Path -LiteralPath $path)) { return @{ Ok = $true; Text = $null; Entries = @() } }
-    try {
-        $text = [System.IO.File]::ReadAllText($path, $utf8).TrimStart([char]0xFEFF)
-        $data = $text | ConvertFrom-Json
-    }
-    catch { return @{ Ok = $false } }
-    if ($data -isnot [System.Management.Automation.PSCustomObject]) { return @{ Ok = $false } }
-    return @{ Ok = $true; Text = $text; Entries = @($data.PSObject.Properties | ForEach-Object { $_.Value }) }
-}
 
 # Puts an entry's text before the closing brace of the file's own text, so nothing else in it changes.
 function Add-StartupEntry($text, $entry) {
@@ -178,92 +164,92 @@ function Add-StartupEntry($text, $entry) {
     return $head + $separator + "`n" + $entry + "`n" + $text.Substring($close)
 }
 
-function Format-StartupEntry($script, $fields) {
-    $lines = @()
-    foreach ($field in $fields) { $lines += ('        "' + $field[0] + '": ' + $field[1]) }
+function Format-StartupEntry($script) {
+    $lines = @(
+        ('        "id": "' + $script.Id + '"'),
+        ('        "fileName": "' + $script.File + '"'),
+        '        "enabled": true',
+        '        "legacyImport": true',
+        '        "parameters": {}'
+    )
     return ('    "' + $script.Id + '": {' + "`n" + ($lines -join ",`n") + "`n" + '    }')
 }
 
-# Registers each shipped script that Firebot has to start. Firebot keeps these files in memory and
-# rewrites them, so they are left alone while it runs, and a file that cannot be read is never
+# Registers each shipped script that Firebot has to start. Firebot keeps plugins.json in memory and
+# rewrites it, so it is left alone while Firebot runs, and a file that cannot be read is never
 # overwritten. Either way the install carries on and says how to add the script by hand.
-# @spec INST-016, INST-017, INST-018
-function Register-StartupScripts($profileDir, $shippedNames) {
+# @spec INST-016, INST-017, INST-018, INST-019
+function Register-StartupScripts($profileDir, $scriptsDir, $shippedNames) {
     $wanted = @($startupScripts | Where-Object { $shippedNames -contains $_.File })
     if ($wanted.Count -eq 0) { return }
     $list = ($wanted | ForEach-Object { $_.File }) -join ', '
-    $byHand = "In Firebot, add $list by hand: Settings > Scripts > Startup Scripts, or Plugins in later versions."
+    $byHand = "In Firebot, add $list by hand: Settings > Scripts > Startup Scripts, or Plugins in Firebot 5.67 and later."
 
     if (Test-FirebotRunning) {
         Write-Host "Firebot is running, so $list was not registered as a startup script. Close Firebot and run the installer again. $byHand"
         return
     }
 
-    $files = @(
-        @{ Path = (Join-Path $profileDir 'startup-scripts-config.json'); Legacy = $true },
-        @{ Path = (Join-Path $profileDir 'plugins.json'); Legacy = $false }
-    )
-    foreach ($file in $files) {
-        $file.Read = Read-StartupFile $file.Path
-        if (-not $file.Read.Ok) {
-            Write-Host "Could not read $($file.Path), so $list was not registered as a startup script. $byHand"
+    $path = Join-Path $profileDir 'plugins.json'
+    $text = $null
+    $entries = @()
+    if (Test-Path -LiteralPath $path) {
+        try {
+            $text = [System.IO.File]::ReadAllText($path, $utf8).TrimStart([char]0xFEFF)
+            $data = $text | ConvertFrom-Json
+        }
+        catch { $data = $null }
+        if ($data -isnot [System.Management.Automation.PSCustomObject]) {
+            Write-Host "Could not read $path, so $list was not registered as a startup script. $byHand"
             return
         }
-        $file.Text = $file.Read.Text
+        $entries = @($data.PSObject.Properties | ForEach-Object { $_.Value })
     }
 
+    # Firebot 5.67 moves startup-scripts-config.json into plugins.json once and leaves it behind, and
+    # deleting a plugin does not delete the older entry. A script named there was registered before, so
+    # its missing plugin entry was removed on purpose. The file is only read, and not being able to is fine.
+    $earlier = @()
+    $earlierPath = Join-Path $profileDir 'startup-scripts-config.json'
+    if (Test-Path -LiteralPath $earlierPath) {
+        try {
+            $older = [System.IO.File]::ReadAllText($earlierPath, $utf8).TrimStart([char]0xFEFF) | ConvertFrom-Json
+            if ($older -is [System.Management.Automation.PSCustomObject]) {
+                $earlier = @($older.PSObject.Properties | ForEach-Object { $_.Value })
+            }
+        }
+        catch { }
+    }
+
+    # What this installer registered before. A name is added only once its entry has been written.
+    $recordPath = Join-Path $scriptsDir 'stream-scripts.startup.json'
+    $recorded = @()
+    if (Test-Path -LiteralPath $recordPath) {
+        # Windows PowerShell 5.1 hands a JSON array back as one object, so it is piped to be unrolled.
+        try { $recorded = @(([System.IO.File]::ReadAllText($recordPath, $utf8).TrimStart([char]0xFEFF) | ConvertFrom-Json) | ForEach-Object { $_ }) }
+        catch { }
+    }
+
+    $added = @()
     $changed = $false
     foreach ($script in $wanted) {
-        $present = $false
-        foreach ($file in $files) {
-            foreach ($entry in $file.Read.Entries) {
-                if ($entry.id -eq $script.Id -or $entry.scriptName -eq $script.File -or $entry.fileName -eq $script.File) { $present = $true }
-            }
-        }
-        if ($present) { continue }
-        foreach ($file in $files) {
-            if ($file.Legacy) {
-                $fields = @(
-                    @('id', "`"$($script.Id)`""), @('name', "`"$($script.Name)`""),
-                    @('scriptName', "`"$($script.File)`""), @('parameters', '{}')
-                )
-            }
-            else {
-                $fields = @(
-                    @('id', "`"$($script.Id)`""), @('fileName', "`"$($script.File)`""),
-                    @('enabled', 'true'), @('legacyImport', 'true'), @('parameters', '{}')
-                )
-            }
-            $file.Text = Add-StartupEntry $file.Text (Format-StartupEntry $script $fields)
-        }
+        if ($recorded -contains $script.File) { continue }
+        if ($earlier | Where-Object { $_.scriptName -eq $script.File }) { continue }
+        if ($entries | Where-Object { $_.id -eq $script.Id -or $_.fileName -eq $script.File }) { continue }
+        $text = Add-StartupEntry $text (Format-StartupEntry $script)
+        $added += $script.File
         $changed = $true
     }
     if (-not $changed) { return }
 
-    $written = @()
     try {
-        foreach ($file in $files) {
-            $temporary = $file.Path + '.tmp'
-            [System.IO.File]::WriteAllText($temporary, $file.Text, $utf8)
-            Move-Item -LiteralPath $temporary -Destination $file.Path -Force
-            $written += $file
-        }
+        $temporary = $path + '.tmp'
+        [System.IO.File]::WriteAllText($temporary, $text, $utf8)
+        Move-Item -LiteralPath $temporary -Destination $path -Force
+        [System.IO.File]::WriteAllText($recordPath, (ConvertTo-Json -InputObject @($recorded + $added) -Compress), $utf8)
         Write-Host "Registered $list as a startup script. Restart Firebot to start it."
     }
-    catch {
-        $reason = $_.Exception.Message
-        # Put back what was written, so that a later run can complete both files.
-        $stuck = @()
-        foreach ($file in $written) {
-            try {
-                if ($null -eq $file.Read.Text) { Remove-Item -LiteralPath $file.Path -Force }
-                else { [System.IO.File]::WriteAllText($file.Path, $file.Read.Text, $utf8) }
-            }
-            catch { $stuck += "$($file.Path) ($($_.Exception.Message))" }
-        }
-        Write-Host "Could not write the startup script files: $reason $byHand"
-        foreach ($item in $stuck) { Write-Host "Could not put back $item. Check that file: it now lists $list, and the installer will not add it again." }
-    }
+    catch { Write-Host "Could not write ${path}: $($_.Exception.Message) $byHand" }
 }
 
 # @spec INST-010, INST-011
@@ -282,7 +268,7 @@ function Find-Firebot {
     return $null
 }
 
-# @spec INST-002, INST-003, INST-004, INST-006, INST-009, INST-010, INST-011, INST-014, INST-015, INST-016, INST-017, INST-018
+# @spec INST-002, INST-003, INST-004, INST-006, INST-009, INST-010, INST-011, INST-014, INST-015, INST-016, INST-017, INST-018, INST-019
 try {
     $target = Get-ScriptsDir
     $scripts = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.js' -File)
@@ -336,7 +322,7 @@ try {
     }
     Write-Host "Installed stream-scripts $version to $target"
     foreach ($listed in $tags) { Merge-SortTags (Split-Path $target -Parent) $listed }
-    Register-StartupScripts (Split-Path $target -Parent) $names
+    Register-StartupScripts (Split-Path $target -Parent) $target $names
 
     $firebot = $null
     if (-not $env:STREAM_SCRIPTS_NO_LAUNCH -and $setups.Count -gt 0) { $firebot = Find-Firebot }

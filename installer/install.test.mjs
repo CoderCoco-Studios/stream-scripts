@@ -250,31 +250,28 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
 
   describe("startup scripts", () => {
     const ID = "8f6e9af4-6aa0-4635-9ae6-d0481e1351e6";
-    const legacyPath = () => join(scripts, "..", "startup-scripts-config.json");
     const pluginsPath = () => join(scripts, "..", "plugins.json");
     // The profile folder exists before an install; the test setup only makes the Firebot folder.
-    const seed = (path, text) => {
+    const seed = (text) => {
       mkdirSync(join(scripts, ".."), { recursive: true });
-      writeFileSync(path, text);
+      writeFileSync(pluginsPath(), text);
     };
-    const read = (path) => JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
+    const read = () => JSON.parse(readFileSync(pluginsPath(), "utf8").replace(/^\uFEFF/, ""));
     const shipped = () => release("v1", ["a.js", "leaderboard-service.js"]);
     const run = (extraEnv = {}, zip = shipped()) => install(zip, { STREAM_SCRIPTS_FIREBOT_RUNNING: "0", ...extraEnv });
-    const legacyEntry = { id: ID, name: "Leaderboard Service", scriptName: "leaderboard-service.js", parameters: {} };
-    const pluginEntry = { id: ID, fileName: "leaderboard-service.js", enabled: true, legacyImport: true, parameters: {} };
+    const entry = { id: ID, fileName: "leaderboard-service.js", enabled: true, legacyImport: true, parameters: {} };
 
     // @spec INST-016, INST-017
-    it("INST-016, INST-017: creates both files with the entry when neither exists", () => {
+    it("INST-016, INST-017: creates plugins.json with the entry when it does not exist", () => {
       const result = run();
       expect(result.status, result.stderr).toBe(0);
-      expect(read(legacyPath())).toEqual({ [ID]: legacyEntry });
-      expect(read(pluginsPath())).toEqual({ [ID]: pluginEntry });
+      expect(read()).toEqual({ [ID]: entry });
+      expect(existsSync(join(scripts, "..", "startup-scripts-config.json"))).toBe(false);
     });
 
     // @spec INST-016
     it("INST-016: registers nothing when the release does not ship the script", () => {
       expect(run({}, release("v1", ["a.js"])).status).toBe(0);
-      expect(existsSync(legacyPath())).toBe(false);
       expect(existsSync(pluginsPath())).toBe(false);
     });
 
@@ -282,72 +279,90 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     it("INST-016: changes nothing when run again", () => {
       const zip = shipped();
       expect(run({}, zip).status).toBe(0);
-      const before = [readFileSync(legacyPath(), "utf8"), readFileSync(pluginsPath(), "utf8")];
+      const before = readFileSync(pluginsPath(), "utf8");
       expect(run({}, zip).status).toBe(0);
-      expect([readFileSync(legacyPath(), "utf8"), readFileSync(pluginsPath(), "utf8")]).toEqual(before);
+      expect(readFileSync(pluginsPath(), "utf8")).toBe(before);
     });
 
     // @spec INST-016
-    it("INST-016: leaves both files alone when either already names the script", () => {
-      const own = JSON.stringify({ other: { id: "other", name: "Mine", scriptName: "leaderboard-service.js", parameters: {} } });
-      seed(legacyPath(), own);
+    it("INST-016: leaves the file alone when it already names the script", () => {
+      const own = JSON.stringify({ other: { id: "other", fileName: "leaderboard-service.js", enabled: false, parameters: {} } });
+      seed(own);
       expect(run().status).toBe(0);
-      expect(readFileSync(legacyPath(), "utf8")).toBe(own);
+      expect(readFileSync(pluginsPath(), "utf8")).toBe(own);
+    });
+
+    // @spec INST-016
+    it("INST-016: adds nothing when the older startup script file names the script, and never writes it", () => {
+      const legacy = JSON.stringify({ gone: { id: "gone", name: "Mine", scriptName: "leaderboard-service.js", parameters: {} } });
+      const legacyPath = join(scripts, "..", "startup-scripts-config.json");
+      mkdirSync(join(scripts, ".."), { recursive: true });
+      writeFileSync(legacyPath, legacy);
+      expect(run().status).toBe(0);
       expect(existsSync(pluginsPath())).toBe(false);
+      expect(readFileSync(legacyPath, "utf8")).toBe(legacy);
+    });
+
+    // @spec INST-016, INST-019
+    it("INST-016, INST-019: does not add a plugin back after it was removed from a fresh profile", () => {
+      const zip = shipped();
+      expect(run({}, zip).status).toBe(0);
+      const record = join(scripts, "stream-scripts.startup.json");
+      expect(JSON.parse(readFileSync(record, "utf8"))).toEqual(["leaderboard-service.js"]);
+      expect(JSON.parse(readFileSync(join(scripts, "stream-scripts.manifest.json"), "utf8").replace(/^\uFEFF/, "")).files).not.toContain("stream-scripts.startup.json");
+      writeFileSync(pluginsPath(), "{}");
+      expect(run({}, zip).status).toBe(0);
+      expect(readFileSync(pluginsPath(), "utf8")).toBe("{}");
+    });
+
+    // @spec INST-019
+    it("INST-019: records nothing when registration was skipped, so it is tried again", () => {
+      const zip = shipped();
+      expect(run({ STREAM_SCRIPTS_FIREBOT_RUNNING: "1" }, zip).status).toBe(0);
+      expect(existsSync(join(scripts, "stream-scripts.startup.json"))).toBe(false);
+      expect(run({}, zip).status).toBe(0);
+      expect(read()).toEqual({ [ID]: entry });
+    });
+
+    // @spec INST-016
+    it("INST-016: still registers when the older file does not name the script or cannot be read", () => {
+      const legacyPath = join(scripts, "..", "startup-scripts-config.json");
+      mkdirSync(join(scripts, ".."), { recursive: true });
+      writeFileSync(legacyPath, "{ not json");
+      expect(run().status).toBe(0);
+      expect(read()).toEqual({ [ID]: entry });
     });
 
     // @spec INST-017
     it("INST-017: keeps every other entry and the file's own text", () => {
       const text = '{\n    "x": {\n        "id": "x",\n        "n": 1.50,\n        "s": "<&>\\u00e9"\n    }\n}\n';
-      seed(legacyPath(), text);
-      seed(pluginsPath(), "{}");
+      seed(text);
       expect(run().status).toBe(0);
-      const updated = readFileSync(legacyPath(), "utf8");
+      const updated = readFileSync(pluginsPath(), "utf8");
       expect(updated.startsWith(text.slice(0, text.lastIndexOf("}") - 1))).toBe(true);
-      expect(read(legacyPath())).toEqual({ x: { id: "x", n: 1.5, s: "<&>\u00e9" }, [ID]: legacyEntry });
-      expect(read(pluginsPath())).toEqual({ [ID]: pluginEntry });
+      expect(read()).toEqual({ x: { id: "x", n: 1.5, s: "<&>\u00e9" }, [ID]: entry });
     });
 
     // @spec INST-018
-    it("INST-018: leaves both files alone and says so while Firebot is running", () => {
-      seed(pluginsPath(), "{}");
+    it("INST-018: leaves the file alone and says so while Firebot is running", () => {
+      seed("{}");
       const result = run({ STREAM_SCRIPTS_FIREBOT_RUNNING: "1" });
       expect(result.status, result.stderr).toBe(0);
-      expect(existsSync(legacyPath())).toBe(false);
       expect(readFileSync(pluginsPath(), "utf8")).toBe("{}");
       expect(result.stdout).toContain("Firebot is running");
       expect(result.stdout).toContain("leaderboard-service.js");
     });
 
     // @spec INST-018
-    it("INST-018: changes neither file when one cannot be read", () => {
-      seed(legacyPath(), "{ not json");
-      seed(pluginsPath(), "[1]");
-      const result = run();
-      expect(result.status, result.stderr).toBe(0);
-      expect(readFileSync(legacyPath(), "utf8")).toBe("{ not json");
-      expect(readFileSync(pluginsPath(), "utf8")).toBe("[1]");
-      expect(result.stdout).toContain("add leaderboard-service.js");
-    });
-
-    // @spec INST-019
-    it("INST-019: puts the first file back when the second cannot be written", () => {
-      const own = JSON.stringify({ x: { id: "x" } });
-      seed(legacyPath(), own);
-      mkdirSync(pluginsPath() + ".tmp");
-      const result = run();
-      expect(result.status, result.stderr).toBe(0);
-      expect(readFileSync(legacyPath(), "utf8")).toBe(own);
-      expect(existsSync(pluginsPath())).toBe(false);
-      expect(result.stdout).toContain("add leaderboard-service.js");
-    });
-
-    // @spec INST-018
-    it("INST-018: does not write the readable file when the other cannot be read", () => {
-      seed(pluginsPath(), "{ not json");
-      const result = run();
-      expect(result.status, result.stderr).toBe(0);
-      expect(existsSync(legacyPath())).toBe(false);
+    it("INST-018: never overwrites a file it cannot read as a JSON object", () => {
+      const zip = shipped();
+      for (const text of ["{ not json", "[1]"]) {
+        seed(text);
+        const result = run({}, zip);
+        expect(result.status, result.stderr).toBe(0);
+        expect(readFileSync(pluginsPath(), "utf8")).toBe(text);
+        expect(result.stdout).toContain("add leaderboard-service.js");
+      }
     });
   });
 

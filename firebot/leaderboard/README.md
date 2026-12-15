@@ -22,4 +22,4 @@ npm run build
 
 The output is `dist/leaderboard.js` and `dist/leaderboard-service.js`, the startup script behind the
 [standings page](https://coder-coco.mintlify.app/stream-scripts/leaderboard/standings-page) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page](https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page)).
-The installer registers `leaderboard-service.js` as a Firebot startup script; the page above also covers adding it by hand.
+On Firebot 5.67 and later the installer registers `leaderboard-service.js` as a startup script. On 5.66 and earlier, add it by hand; the page above covers that too.

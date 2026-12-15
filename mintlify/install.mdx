@@ -41,9 +41,9 @@ The leaderboard commands carry a **Leaderboard** tag. Firebot keeps tag names in
 
 ### Startup scripts
 
-Firebot has to start `leaderboard-service.js` itself, so the installer adds it to the profile's startup scripts (a **Leaderboard Service** entry with no settings). Close Firebot before running the installer: Firebot rewrites its own files while it runs, so with Firebot open the installer skips this step and says so; run it again with Firebot closed. It adds the entry once, leaves everything else in those files as it was, and does nothing if the script is already there. Restart Firebot afterwards.
+Firebot has to start `leaderboard-service.js` itself, so on Firebot 5.67 and later the installer adds it to the profile's plugins (a **Leaderboard Service** entry with no settings). Close Firebot before running the installer: Firebot rewrites its own files while it runs, so with Firebot open the installer skips this step and says so; run it again with Firebot closed. It adds the entry once, leaves everything else in `plugins.json` as it was, and does nothing if the script is already there. Restart Firebot afterwards.
 
-If the installer cannot read the profile's startup script files, it leaves them untouched and tells you to add the script yourself; see [Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
+If the installer cannot read the profile's `plugins.json`, it leaves the file untouched and tells you to add the script yourself. On Firebot 5.66 or earlier the installer does not know the difference and reports success, but Firebot ignores the file, so add the script yourself. If you delete the **Leaderboard Service** plugin on purpose, the installer does not add it back; see [Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
 
 ### Remove an import
 

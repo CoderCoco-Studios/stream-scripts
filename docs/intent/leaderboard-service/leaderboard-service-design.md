@@ -38,7 +38,7 @@ The installer registers it as a startup script in the Firebot profile (see the i
 [startup scripts](../installer/installer-design.md#startup-scripts)). The setup file does not,
 because the setup file creates events, commands and timers, not startup scripts. When the
 installer could not register it, the streamer adds it once by hand in Firebot's Settings >
-Scripts > Startup Scripts (Firebot 5.66 and earlier) or under Plugins (later versions).
+Scripts > Startup Scripts (Firebot 5.66 and earlier) or under Plugins (Firebot 5.67 and later). The installer registers it for Firebot 5.67 and later only.
 
 The service does two things: it [owns the history](#owning-the-history), and it
 [serves the page](#the-page).

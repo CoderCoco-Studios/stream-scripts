@@ -97,6 +97,12 @@ describe("release workflow", () => {
     expect(release).toContain('echo "$TAG" > package/VERSION');
   });
 
+  // @spec REL-013
+  it("REL-013: builds every script with the tag, without its v, as STREAM_SCRIPTS_VERSION", () => {
+    const publish = job("publish");
+    expect(publish).toMatch(/- name: Build every script\n(?:.*\n)*?\s+run: \|\n\s+export STREAM_SCRIPTS_VERSION="\$\{TAG#v\}"/);
+  });
+
   // @spec REL-003
   it("REL-003: publishes and tags the verified commit with the zip, install.cmd and setup files", () => {
     expect(release).toContain('gh release create "$TAG" stream-scripts.zip installer/install.cmd firebot/*/*.firebotsetup --target');

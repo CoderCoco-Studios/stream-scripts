@@ -12,6 +12,6 @@
 - [x] **REL-010**: If the AI summary cannot be produced, then the release workflow shall publish with a placeholder in place of the summary.
 - [x] **REL-011**: The job that runs the AI summary shall hold no token that can write to the repository.
 - [x] **REL-012**: The release workflow shall run only when started by hand.
-- [ ] **REL-013**: When the release workflow builds the scripts, it shall pass the release version without its leading `v` to every build as `STREAM_SCRIPTS_VERSION`.
-- [ ] **REL-014**: When a script is built with `STREAM_SCRIPTS_VERSION` set, the bundled script shall report that value as the `version` in its Firebot script manifest.
-- [ ] **REL-015**: When a script is built without `STREAM_SCRIPTS_VERSION`, the bundled script shall report `0.0.0-dev` as its manifest version.
+- [x] **REL-013**: When the release workflow builds the scripts, it shall pass the release version without its leading `v` to every build as `STREAM_SCRIPTS_VERSION`.
+- [x] **REL-014**: When a script is built with `STREAM_SCRIPTS_VERSION` set, the bundled script shall report that value as the `version` in its Firebot script manifest.
+- [x] **REL-015**: When a script is built without `STREAM_SCRIPTS_VERSION`, the bundled script shall report `0.0.0-dev` as its manifest version.

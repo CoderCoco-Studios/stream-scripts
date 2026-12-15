@@ -60,6 +60,10 @@ difference and reports success, but Firebot ignores the file, so add the script 
 delete the **Leaderboard Service** plugin on purpose, the installer does not add it back; see
 [Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
 
+### Check the installed version
+
+The installer prints the release it installed, and the version Firebot reports for each script is that same release number without the `v`: `0.1.0` for release `v0.1.0`. A script you built yourself shows `0.0.0-dev`.
+
 ### Remove an import
 
 In Firebot, use **File > Firebot Setups > Remove Firebot Setup** and choose the installed

@@ -39,7 +39,7 @@ The first release, when no `v*` tag exists, is always `v0.1.0`, whatever bump is
 
 The release version is the one number behind a release. `release.yml` strips the leading `v` from
 the chosen tag and builds every script with it in `STREAM_SCRIPTS_VERSION`. Each script's `build`
-script turns that variable into an esbuild `--define`, and the script's Firebot manifest reports
+script runs `firebot/build.mjs`, which turns that variable into an esbuild `--define`, and the script's Firebot manifest reports
 the constant as its `version`, so what Firebot lists equals the tag the script was built for
 (`0.1.0` for `v0.1.0`). A build without the variable, as in CI and local work, reports `0.0.0-dev`.
 The zip's `VERSION` file keeps the full tag; the installer prints it and records it in its

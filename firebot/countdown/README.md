@@ -15,6 +15,8 @@ npm install
 npm run build
 ```
 
+Set `STREAM_SCRIPTS_VERSION` to stamp a version on the scripts, as a release does; without it they report `0.0.0-dev`.
+
 The output is `dist/countdown-tick.js` and `dist/countdown-start.js`.
 
 ## Notes

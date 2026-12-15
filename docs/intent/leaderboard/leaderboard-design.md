@@ -36,12 +36,12 @@ One Firebot custom script, `leaderboard.js`, with nine parameters:
 | Leaderboard period | `all-time` (default) or `month`: which leaderboard OBS and chat show |
 | Giveaway | `off` (default), `current` or `previous`: on a hotkey or command, draws that month's winners |
 | Support points count for giveaway | Off by default. On, subs, sub streaks, gifts, bits and raids count towards prizes |
-| Lurk points | On a timer, awards points to everyone in chat while the stream is live |
+| Lurk points | On a timer, pays everyone in chat for the minutes they were present while the stream is live |
 | Fishing bot account | The account whose catch announcements earn points. Empty, the default, leaves fishing points off |
 
 It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
 with Place `0`, once on each Firebot event that awards points, on the Chat Message, Stream
-Started, Stream Ended and Outgoing Raid Complete events, on a 10-minute timer with Lurk points on, on a hotkey or command
+Started, Stream Ended and Outgoing Raid Complete events, on a 60-second timer with Lurk points on, on a hotkey or command
 with End stream on, and on a hotkey or command with Giveaway set. It also runs on the channel
 point redemption events, to know who is [eligible for a giveaway](#who-can-win).
 
@@ -50,7 +50,7 @@ point redemption events, to know who is [eligible for a giveaway](#who-can-win).
 | Place 1 to 3 | Yes, for a real viewer redemption | Yes | No |
 | Place 0 | No | Yes | Yes |
 | From a support or watch streak event | Yes, for a real event | Yes | No |
-| Lurk points, from a timer | One award per viewer in chat | Only when points are awarded | No |
+| Lurk points, from a timer | One award per viewer in chat, for the time since they were last seen | Only when points are awarded | No |
 | From the chat message event | Chat activity, or a fishing catch | Only when points are awarded | No |
 | From a channel point redemption event | That the viewer was active that month | No | No |
 | From the stream started event | That the stream went live | No | No |
@@ -128,10 +128,28 @@ a support event: only a real event records anything.
 
 ## Lurk points
 
-A viewer present in chat earns 50 points for every 10 minutes of a live stream, whether or not
-they type. A Firebot timer runs the script with Lurk points on; the script asks Twitch who is in
-chat (`runRequest.modules.twitchApi.chat.getAllChatters()`) and gives each of them one record with
-`data` of type `lurk`. The award goes to whoever is there at that moment.
+A viewer present in chat earns 5 points for every minute of a live stream, whether or not they
+type. A Firebot timer runs the script with Lurk points on every 60 seconds. Twitch offers no
+dependable join or leave signal (its chat membership messages are missing in chats of over 1,000
+and may arrive late, twice or out of order), so presence is read from the chatter list:
+`runRequest.modules.twitchApi.chat.getAllChatters()`. Each run pays every listed viewer for the
+time since that viewer was last seen, so a viewer who leaves and returns is paid for each stay and
+nothing for the time away.
+
+The last time each viewer was seen is kept in the `lurk_seen` table of the database (`user_id`,
+`seen_at`), so a Firebot restart forgets nothing. A run does this for each viewer it may award:
+
+- Seen at most 2 minutes ago: pay the seconds since `seen_at` at 5 points a minute, rounded to
+  whole points, as one record with `data` of type `lurk`, and set `seen_at` to now. The 2 minutes
+  let one missed run pass without loss; they also cap what any run can pay at 10 points.
+- Seen longer ago, or never: pay nothing and set `seen_at` to now. Time without a reading is not
+  paid, so a stay of n minutes earns about n-1 minutes of points.
+- Seen less than 30 seconds ago: change nothing. Two runs close together, such as a timer that
+  fires early or two timers, cannot pay twice for the same time.
+
+Rows of viewers who are not listed in a run, or who may not be awarded, are removed in that run,
+so a later return starts a new stay. Every record of one run, and the `lurk_seen` changes, are
+saved together.
 
 The streamer account, the bot account, the Fishing bot account and the Excluded usernames of the
 timer's effect earn nothing, matched as for [chat points](#chat-points).
@@ -140,16 +158,12 @@ Only a timer or a scheduled effect list awards lurk points. A command, hotkey, r
 button with Lurk points on changes nothing, so no viewer can trigger an award. Lurk points on the
 same effect as End stream or Giveaway is an error. Twitch events ignore the parameter.
 
-At most one award is made in 10 minutes, however often the script is run. The time of the last
-award is read from the saved `lurk` records, so a Firebot restart does not reset it. A run is due
-once 9 minutes 30 seconds have passed: a timer set to exactly 10 minutes can fire a few
-milliseconds early by the script's clock, and would otherwise skip every other award. All records
-of one award are saved together.
-
-Nothing is awarded unless Twitch reports the stream live. Both the stream status and the chatter
+Nothing is awarded unless Twitch reports the stream live; a run that finds it offline clears
+`lurk_seen`, so the next stream starts every viewer afresh. Both the stream status and the chatter
 list must arrive within 5 seconds; they are asked for together, which keeps the run inside
-Firebot's 10 seconds. Firebot returns an empty chatter list when its request fails. A run that
-finds nobody to award writes nothing, so the next run can try again.
+Firebot's 10 seconds. Firebot returns an empty chatter list when its request fails, and a run
+that reads no chatters changes nothing, so a failed lookup neither pays nor forgets: the next
+run pays the elapsed time if it lands within 2 minutes.
 
 ## Fishing points
 
@@ -612,7 +626,7 @@ as written, and tested against the script's parameter definitions. It keeps its 
 |---|---|
 | Event set | One active set named `Leaderboard` holds every event below; none sit on the main list |
 | Events | One per Twitch event the script reads: Chat Message, Stream Started, Stream Ended, Outgoing Raid Complete, Sub, Sub Gifted, Community Subs Gifted, Cheer, the three bits power-ups, Incoming Raid, Watch Streak, and the six channel point redemption events |
-| Lurk points timer | Every 10 minutes while live, with Lurk points on; needs no chat activity |
+| Lurk points timer | Every 60 seconds while live, with Lurk points on; needs no chat activity |
 | Tag | The four commands carry a `Leaderboard` tag |
 | `!leaderboard` command | All-time leaderboard in chat, and updates OBS |
 | `!monthly` command | This month's leaderboard in chat only |
@@ -726,11 +740,14 @@ release carries every script under `firebot/`, and the setup file.
 | Hotkeys | Left out | Imported with no key | Importing again would wipe the chosen key |
 | Who triggers a lurk award | A Firebot timer, imported by the setup file | An interval inside the script | Firebot reloads the script on every run and only runs it from a trigger, and a timer is visible and can be switched off |
 | How a lurk run is recognised | A Lurk points parameter, accepted from timers | Any timer run | A timer that posts the leaderboard in chat keeps doing that |
-| Time of the last lurk award | Read from the `lurk` records | A table of its own; memory | The records already say it, and survive a restart |
-| Lurk award spacing | At least 9 minutes 30 seconds | Fixed clock windows; exactly 10 minutes | Clock windows let two awards land seconds apart, and an exact limit rejects a timer that fires slightly early |
+| How presence is known | The chatter list, read every minute | Twitch join and leave messages; Firebot's own online list | Twitch drops join and leave messages in large chats and delivers them late or twice, and Firebot's list only follows Twitch's list every 5 minutes |
+| What a run pays | Time since the viewer was last seen, at 5 points a minute | A flat 5 points per run | A late or missed timer run neither overpays nor loses time |
+| Last time a viewer was seen | A `lurk_seen` table | The `lurk` records; memory | A viewer's first sighting has no record to read it from, and memory is lost on restart |
+| Gaps in readings | Over 2 minutes pays nothing and restarts the clock | Pay the whole gap | A restart or failed lookup is indistinguishable from the viewer having left |
+| Runs close together | Under 30 seconds since last seen changes nothing | A fixed time between runs for everyone | It is checked per viewer, so a timer that fires slightly early loses nothing and the same minute is never paid twice |
 | Totals | Added up by SQL when shown | Reading every record into the script; stored running totals | Reading every record takes most of a run on a long history, and stored totals could disagree with the records |
 | Extra indexes | None | Indexes on `user_id`, `type` or `at` | Each write saves the whole file, so a larger file costs every counted message more than an index saves when the leaderboard is shown |
-| Lurk records | One per viewer per award | One per viewer per stream, updated | Every award is a record, so month views and corrections need nothing special |
+| Lurk records | One per viewer per run | One per viewer per stream, updated | Every award is a record, so month views and corrections need nothing special |
 | After the streamer ends a stream that is still live | Lurk points continue | Stop with the session | Lurk points follow the broadcast, not chat activity |
 | A resub streak of 1 | Earns 100 | Bonus only from 2 | It is a shared streak, and the rate is per month |
 | Naming the fishing bot | An import question, empty by default | A default account name | The account differs for every streamer |
@@ -753,7 +770,7 @@ release carries every script under `firebot/`, and the setup file.
    stream fallback closes the session.
 5. The giveaway does not check for an open stream session, so a draw made before the stream is
    ended leaves out that stream's top chatter award.
-6. Lurk points add a record per viewer every 10 minutes. Each run that writes saves the whole
+6. Lurk points add a record per viewer every minute. Each run that writes saves the whole
    file, so its cost still grows with the history, and at some size a burst of chat would need the
    records moved or summarised.
 7. Excluding someone after a draw takes effect only on a redraw, which also picks the random

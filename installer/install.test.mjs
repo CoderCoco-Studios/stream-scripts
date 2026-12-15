@@ -292,6 +292,26 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
       expect(readFileSync(pluginsPath(), "utf8")).toBe(own);
     });
 
+    // @spec INST-016
+    it("INST-016: adds nothing when the older startup script file names the script, and never writes it", () => {
+      const legacy = JSON.stringify({ gone: { id: "gone", name: "Mine", scriptName: "leaderboard-service.js", parameters: {} } });
+      const legacyPath = join(scripts, "..", "startup-scripts-config.json");
+      mkdirSync(join(scripts, ".."), { recursive: true });
+      writeFileSync(legacyPath, legacy);
+      expect(run().status).toBe(0);
+      expect(existsSync(pluginsPath())).toBe(false);
+      expect(readFileSync(legacyPath, "utf8")).toBe(legacy);
+    });
+
+    // @spec INST-016
+    it("INST-016: still registers when the older file does not name the script or cannot be read", () => {
+      const legacyPath = join(scripts, "..", "startup-scripts-config.json");
+      mkdirSync(join(scripts, ".."), { recursive: true });
+      writeFileSync(legacyPath, "{ not json");
+      expect(run().status).toBe(0);
+      expect(read()).toEqual({ [ID]: entry });
+    });
+
     // @spec INST-017
     it("INST-017: keeps every other entry and the file's own text", () => {
       const text = '{\n    "x": {\n        "id": "x",\n        "n": 1.50,\n        "s": "<&>\\u00e9"\n    }\n}\n';

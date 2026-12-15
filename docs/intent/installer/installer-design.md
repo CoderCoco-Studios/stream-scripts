@@ -58,14 +58,19 @@ rewrites a file it could not parse; either way it carries on and says how to add
 A startup script runs when Firebot launches. From Firebot 5.67 these are plugins, and Firebot
 records them in `plugins.json` in the profile folder, not in the scripts folder: a JSON object
 keyed by an entry id, each entry holding `id`, `fileName`, `enabled`, `legacyImport` and
-`parameters`. The installer targets Firebot 5.67 and later; on an earlier Firebot the file is
-ignored and the script is added by hand.
+`parameters`. The installer targets Firebot 5.67 and later. It does not check Firebot's version, so
+on an earlier Firebot it writes a file that Firebot ignores and the script is added by hand.
 
 The release names the scripts that need it (today `leaderboard-service.js`, a script that takes
 no parameters), and the installer registers each one that the release ships, with a fixed id for
 each script. An entry is only added when the file does not already name the script, which makes a
-repeat run change nothing and respects a script the streamer added by hand, or removed on
-purpose.
+repeat run change nothing and respects a script the streamer added by hand.
+
+Firebot 5.67 moves the older `startup-scripts-config.json` entries into `plugins.json` once and
+leaves that file in place, and deleting a plugin does not delete the older entry. The installer
+reads the older file, never writes it, and treats an entry there that names the script as a
+reason to add nothing: the script was registered before, so a plugin entry that is now missing was
+removed on purpose. An older file that cannot be read is ignored.
 
 The new entry is spliced into the file's own text, so every other entry, and the file's
 formatting, stay as they were. A file that does not exist is created, since Firebot creates it
@@ -103,6 +108,7 @@ folder.
 | Asking | In the installer's console, suggesting the saved or default value | In Firebot's import dialog, which saves nothing | The installer already owns the answers; asking there lets an update offer the last ones, and the import stays a single click |
 | Tag definitions | The installer merges them into `sort-tags.json` while Firebot is closed | Asking the user to create the tags; editing the file while Firebot runs | A setup cannot define tags. Firebot rewrites its files while it runs, which would drop the edit |
 | Registering startup scripts | The installer adds the entry to the profile's `plugins.json` while Firebot is closed | Telling the streamer to add each script by hand in Firebot's settings; a setup file that creates it | Firebot's setup import does not create startup scripts, and the by-hand steps are easy to skip, leaving the service not running without a sign of it |
+| Removed on purpose | A script named in the older `startup-scripts-config.json` is never added again | Adding it whenever `plugins.json` lacks it | Deleting a plugin leaves the older entry, which is the only trace that the script was registered once, and the streamer's removal must stand |
 | Firebot versions | 5.67 and later only | Also writing `startup-scripts-config.json`, which Firebot 5.66 and earlier read, with a restore when one of two writes fails | The streamer runs 5.67, which moves plugin-era scripts into `plugins.json`; supporting the older file doubled the files to keep consistent for a version nobody here runs |
 | Editing the file | Splice the entry into the existing text | Parse and rewrite the whole file | A rewrite can change numbers, escapes and layout of entries the installer does not own |
 | Missing file | Create it | Treat it as an error and ask for the by-hand steps | A profile with no startup scripts has no file, and treating that as an error would leave the common case unregistered |

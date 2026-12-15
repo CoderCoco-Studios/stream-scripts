@@ -206,8 +206,24 @@ function Register-StartupScripts($profileDir, $shippedNames) {
         $entries = @($data.PSObject.Properties | ForEach-Object { $_.Value })
     }
 
+    # Firebot 5.67 moves startup-scripts-config.json into plugins.json once and leaves it behind, and
+    # deleting a plugin does not delete the older entry. A script named there was registered before, so
+    # its missing plugin entry was removed on purpose. The file is only read, and not being able to is fine.
+    $earlier = @()
+    $earlierPath = Join-Path $profileDir 'startup-scripts-config.json'
+    if (Test-Path -LiteralPath $earlierPath) {
+        try {
+            $older = [System.IO.File]::ReadAllText($earlierPath, $utf8).TrimStart([char]0xFEFF) | ConvertFrom-Json
+            if ($older -is [System.Management.Automation.PSCustomObject]) {
+                $earlier = @($older.PSObject.Properties | ForEach-Object { $_.Value })
+            }
+        }
+        catch { }
+    }
+
     $changed = $false
     foreach ($script in $wanted) {
+        if ($earlier | Where-Object { $_.scriptName -eq $script.File }) { continue }
         if ($entries | Where-Object { $_.id -eq $script.Id -or $_.fileName -eq $script.File }) { continue }
         $text = Add-StartupEntry $text (Format-StartupEntry $script)
         $changed = $true

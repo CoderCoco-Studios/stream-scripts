@@ -54,8 +54,10 @@ skips this step and says so; run it again with Firebot closed. It adds the entry
 everything else in `plugins.json` as it was, and does nothing if the script is already there.
 Restart Firebot afterwards.
 
-If the installer cannot read the profile's `plugins.json`, or you use Firebot 5.66 or earlier, it
-leaves the file untouched and tells you to add the script yourself; see
+If the installer cannot read the profile's `plugins.json`, it leaves the file untouched and tells
+you to add the script yourself. On Firebot 5.66 or earlier the installer does not know the
+difference and reports success, but Firebot ignores the file, so add the script yourself. If you
+delete the **Leaderboard Service** plugin on purpose, the installer does not add it back; see
 [Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
 
 ### Remove an import

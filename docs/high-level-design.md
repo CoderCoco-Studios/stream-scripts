@@ -72,7 +72,7 @@ flowchart LR
 | countdown | [design](intent/countdown/countdown-design.md) | [`CD-*`](intent/countdown/countdown-specs.md) |
 | leaderboard | [design](intent/leaderboard/leaderboard-design.md) | [`LB-*`](intent/leaderboard/leaderboard-specs.md) |
 | leaderboard service | [design](intent/leaderboard-service/leaderboard-service-design.md) | [`LBS-*`](intent/leaderboard-service/leaderboard-service-specs.md) |
-| web UI | [design](intent/web-ui/web-ui-design.md) | none yet |
+| web UI | [design](intent/web-ui/web-ui-design.md) | [`WUI-*`](intent/web-ui/web-ui-specs.md) |
 | installer | [design](intent/installer/installer-design.md) | [`INST-*`](intent/installer/installer-specs.md) |
 | release | [design](intent/release/release-design.md) | [`REL-*`](intent/release/release-specs.md) |
 | generic | [design](intent/generic/generic-design.md) | [`GEN-*`](intent/generic/generic-specs.md) |

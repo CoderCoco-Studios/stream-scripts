@@ -176,11 +176,13 @@ export async function applyChange(route: string, form: Form, actions: PageAction
       break;
     }
     case "reward-delete": {
-      const index = data.settings.rewards.findIndex(({ key }) => key === form.key);
-      if (index === -1) return "That reward is not there any more.";
+      const reward = data.settings.rewards.find(({ key }) => key === form.key);
+      if (!reward) return "That reward is not there any more.";
       // The setting stays until Twitch confirms the reward is gone, so the removal can be tried again.
-      if (!(await actions.removeReward(data.settings.rewards[index].id))) return "Twitch did not delete the reward, so it was kept. Try again.";
-      data.settings.rewards.splice(index, 1);
+      if (!(await actions.removeReward(reward.id))) return "Twitch did not delete the reward, so it was kept. Try again.";
+      // Another removal may have finished while Twitch was asked, so the place is found again.
+      const index = data.settings.rewards.findIndex(({ key }) => key === form.key);
+      if (index !== -1) data.settings.rewards.splice(index, 1);
       break;
     }
     default:

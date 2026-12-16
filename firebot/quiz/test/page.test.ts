@@ -100,6 +100,21 @@ describe("changes", () => {
     expect(quiz.data.settings.rewards.map(({ name }) => name)).toEqual(["C"]);
   });
 
+  // @spec QZ-042
+  it("removes the right rewards when two removals overlap", async () => {
+    const rewards = ["A", "B", "C"].map((name) => ({ key: `k${name}`, id: `id${name}`, name, cost: 1, stars: 1 }));
+    const { a, quiz } = actions({ settings: { ...structuredClone(DEFAULT_SETTINGS), rewards } });
+    const releases: (() => void)[] = [];
+    a.removeReward = (id) => new Promise((resolve) => releases.push(() => resolve(id !== undefined)));
+    const first = applyChange("reward-delete", { key: "kA" }, a);
+    const second = applyChange("reward-delete", { key: "kB" }, a);
+    releases[0]();
+    await first;
+    releases[1]();
+    await second;
+    expect(quiz.data.settings.rewards.map(({ name }) => name)).toEqual(["C"]);
+  });
+
   // @spec QZ-042, QZ-046
   it("keeps a reward when Twitch does not delete it, so the removal can be tried again", async () => {
     const rewards = [{ key: "k1", id: "r1", name: "A", cost: 1, stars: 1 }];

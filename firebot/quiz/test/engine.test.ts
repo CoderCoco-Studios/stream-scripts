@@ -398,6 +398,29 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
+  // @spec QZ-035
+  it("falls back to the streamer's nearest star level when the trivia service has nothing", async () => {
+    const r = rig([own("a", "Beatles", { category: "Science", stars: 4 })], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "science");
+    expect(r.said.join("\n")).toContain("Question a?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-026
+  it("starts nothing from a redemption whose check finishes after the quiz stopped", async () => {
+    const r = rig([own("a", "Beatles")]);
+    let release!: (barred: boolean) => void;
+    r.deps.isBarred = () => new Promise((resolve) => (release = resolve));
+    await r.quiz.start();
+    const pending = redeem(r, "music");
+    r.quiz.stop();
+    release(false);
+    await pending;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said).toHaveLength(0);
+  });
+
   // @spec QZ-026
   it("does nothing more once stopped, even if a lookup was still waiting", async () => {
     const r = rig([], { serviceOn: true });

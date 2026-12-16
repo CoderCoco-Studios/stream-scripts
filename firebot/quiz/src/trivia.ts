@@ -7,6 +7,7 @@ const CATEGORIES = "https://opentdb.com/api_category.php";
 const DIFFICULTY: Record<number, string> = { 1: "easy", 2: "medium", 3: "hard" };
 const STARS: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
 const TIMEOUT_MS = 8 * 1000;
+const RETRY_AFTER_MS = 5 * 1000;
 
 type Fetcher = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
@@ -36,6 +37,8 @@ export class Trivia {
     private readonly get: Fetcher = (url, init) => fetch(url, init) as ReturnType<Fetcher>,
     private readonly random: () => number = Math.random,
     private readonly log: (message: string) => void = () => undefined,
+    // The service allows one request every 5 seconds.
+    private readonly wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   ) {}
 
   private async json(url: string): Promise<unknown> {
@@ -88,6 +91,7 @@ export class Trivia {
         let body = (await this.json(`${API}?${query}`)) as { response_code?: number; results?: Raw[] };
         // Code 1: fewer questions match than were asked for. Ask for one.
         if (body.response_code === 1 && query.get("amount") !== "1") {
+          await this.wait(RETRY_AFTER_MS);
           query.set("amount", "1");
           body = (await this.json(`${API}?${query}`)) as { response_code?: number; results?: Raw[] };
         }

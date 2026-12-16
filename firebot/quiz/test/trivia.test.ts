@@ -60,8 +60,10 @@ describe("the trivia service", () => {
       const amount = new URL(url).searchParams.get("amount");
       return { ok: true, json: async () => (amount === "10" ? { response_code: 1, results: [] } : batch([{ q: "Only?", a: "1" }])) };
     });
-    const trivia = new Trivia(fn as never, () => 0);
+    const waits: number[] = [];
+    const trivia = new Trivia(fn as never, () => 0, undefined, async (ms) => void waits.push(ms));
     expect((await trivia.question({}, new Set()))?.question).toBe("Only?");
+    expect(waits).toEqual([5000]);
     expect(urls.filter((url) => url.includes("api.php"))).toHaveLength(2);
   });
 

@@ -107,7 +107,9 @@ export class Quiz {
     const reward = this.data.settings.rewards.find(({ id }) => id !== undefined && id === redeemed.rewardId);
     if (!reward || !this.data.settings.enabled) return;
     const who: Chatter = { ...redeemed };
-    if (await this.deps.isBarred(who)) return;
+    const lifecycle = this.lifecycle;
+    const barred = await this.deps.isBarred(who);
+    if (barred || lifecycle !== this.lifecycle) return;
     const category = matchCategory(redeemed.text, this.categories());
     if (!category) {
       this.deps.say(`I don't know that category. Try one of: ${this.categories().join(", ")}.`);
@@ -176,8 +178,9 @@ export class Quiz {
     const { settings } = this.data;
     let stars = wanted.stars;
     let note: string | undefined;
+    let ownStars: number[] = [];
     if (stars !== undefined) {
-      const ownStars = this.data.questions
+      ownStars = this.data.questions
         .filter((q) => !this.asked.has(q.id) && pickOwn([q], { category: wanted.category }, this.asked))
         .map((q) => q.stars);
       const serviceHasCategory = wanted.category === undefined || this.deps.serviceCategories().includes(wanted.category);
@@ -198,6 +201,12 @@ export class Quiz {
     for (const kind of tries) {
       const question = kind === "own" ? ownPick() : serviceOk ? await this.deps.serviceQuestion(target, this.asked) : undefined;
       if (question) return { question, note };
+    }
+    // The service had nothing, so the nearest star level the streamer has a question for will do.
+    const own = stars === undefined ? undefined : nearestStars(stars, ownStars);
+    if (stars !== undefined && own !== undefined && own !== stars) {
+      const question = pickOwn(this.data.questions, { stars: own, category: wanted.category }, this.asked);
+      if (question) return { question, note: `No ${stars}★ question in ${wanted.category}, so here is a ${own}★ one.` };
     }
     return undefined;
   }

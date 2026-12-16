@@ -156,14 +156,29 @@ timer's effect earn nothing, matched as for [chat points](#chat-points).
 
 ### Known bots
 
-Accounts Firebot shows with its Known Bot role earn no lurk points. A script cannot ask Firebot
-for a viewer's roles, and Firebot takes the role from a public list of bots, so the script
-downloads that list itself from `https://api.twitchinsights.net/v1/bots/all` and matches
-usernames against it, ignoring case. The list is kept in the script's shared memory and
-fetched again when it is more than 24 hours old; a failed download is tried again after 10
-minutes and the old list stays in use. A run never waits for the download, which has 5 seconds:
-it uses the list it has, and the first run after Firebot starts has none and skips nobody. A viewer who is a known
-bot is treated like any account that may not be awarded: their last-seen time is removed.
+An account Firebot shows with its Known Bot role earns nothing and cannot win: no chat points,
+placement, lurk points, fishing points or activity, and no place in a giveaway draw. Support
+events (subs, gifted subs, bits, raids and streaks) still count, because they are paid for.
+
+A script is not told a viewer's roles, but it is given Firebot's restriction manager
+(`runRequest.modules.restrictionManager`). Its Roles & Ranks restriction, set to the Known Bot role
+(`viewerlistbot`) and run for a viewer's user ID, asks Firebot's own role lookup, which matches the
+public bot list Firebot keeps. A viewer is a known bot when that restriction succeeds.
+
+Each answer is kept in memory shared between runs for 24 hours, by user ID, so a viewer is looked
+up once a day and a chat message from someone already checked needs no lookup. An answer that
+fails or takes more than 3 seconds is not kept. What a run does with a viewer whose answer is
+missing depends on what is at stake:
+
+| Run | Viewers it checks | If the check cannot be made |
+|---|---|---|
+| Chat message, redemption, fishing catch | The one viewer, in 3 seconds | Treated as not a bot: a bot earns a few points |
+| Lurk points | Up to 50 new viewers, together, in 4 seconds | The viewer earns nothing and gets no last-seen time this run, and is tried again next run |
+| Giveaway draw or practice | Every candidate, in 5 seconds | Nothing is drawn, as when excluded usernames cannot be looked up |
+
+A Firebot that offers no restriction manager has no lookup, so nobody is treated as a bot there.
+A lurk viewer who is a known bot is treated like any account that may not be awarded: their
+last-seen time is removed.
 
 Only a timer or a scheduled effect list awards lurk points. A command, hotkey, reward or test
 button with Lurk points on changes nothing, so no viewer can trigger an award. Lurk points on the
@@ -755,8 +770,9 @@ release carries every script under `firebot/`, and the setup file.
 | How presence is known | The chatter list, read every minute | Twitch join and leave messages; Firebot's own online list | Twitch drops join and leave messages in large chats and delivers them late or twice, and Firebot's list only follows Twitch's list every 5 minutes |
 | What a run pays | Time since the viewer was last seen, at 5 points a minute | A flat 5 points per run | A late or missed timer run neither overpays nor loses time |
 | Last time a viewer was seen | A `lurk_seen` table | The `lurk` records; memory | A viewer's first sighting has no record to read it from, and memory is lost on restart |
-| Where Known Bot comes from | The list Firebot itself downloads, fetched by the script | Reading the role from Firebot; learning flags from chat messages | Scripts are given no way to resolve roles, and chat messages come only from bots that talk |
-| Waiting for the bot list | Never; a run uses what it has | Waiting for the first download | The 10 second limit of a run is spent on Twitch, and a missing list only means nobody is skipped yet |
+| Where Known Bot comes from | Firebot's own role check, through the restriction manager | Downloading the same bot list in the script; learning flags from chat messages | The verdict is Firebot's, with no second list or outside call, and it covers viewers who never chat |
+| Keeping Known Bot answers | 24 hours in shared memory, by user ID | Asking on every run | A lookup may cost a Twitch call, and roles of a viewer rarely change within a day |
+| A viewer whose check cannot be made | Depends on the run: counted, skipped for now, or no draw | One rule for all | A chat message is cheap to over-award, a lurk clock can wait a minute, and a giveaway prize cannot be taken back |
 | Gaps in readings | Over 2 minutes pays nothing and restarts the clock | Pay the whole gap | A restart or failed lookup is indistinguishable from the viewer having left |
 | Runs close together | Under 30 seconds since last seen changes nothing | A fixed time between runs for everyone | It is checked per viewer, so a timer that fires slightly early loses nothing and the same minute is never paid twice |
 | Totals | Added up by SQL when shown | Reading every record into the script; stored running totals | Reading every record takes most of a run on a long history, and stored totals could disagree with the records |

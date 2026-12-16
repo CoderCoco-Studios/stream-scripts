@@ -164,9 +164,12 @@
 - [x] **LB-128**: When a lurk run reads the chatter list, the leaderboard script shall remove the last-seen time of every viewer Twitch no longer lists and of every listed viewer who may not be awarded (LB-092).
 - [x] **LB-129**: If Twitch reports the stream offline when a lurk run reads the stream status, then the leaderboard script shall remove every last-seen time.
 - [ ] **LB-130**: When the Twitch stream started event or the stream ended event runs the script, the leaderboard script shall remove every last-seen lurk time.
-- [ ] **LB-131**: The leaderboard script shall award no lurk points to a chatter whose username, ignoring case, is on the known bot list (LB-132), and shall remove that chatter's last-seen time as LB-128 does.
-- [ ] **LB-132**: While the known bot list is missing or more than 24 hours old, and no download has failed in the last 10 minutes, a lurk run shall start a download of `https://api.twitchinsights.net/v1/bots/all` without waiting for it, give up on it after 5 seconds, and keep the list it received in memory shared between runs.
-- [ ] **LB-133**: If the known bot list cannot be downloaded, is not valid, or has not arrived yet, then the leaderboard script shall keep any list it already has, skip nobody as a known bot when it has none, and not delay or fail the lurk run.
+- [ ] **LB-131**: The leaderboard script shall treat a viewer as a known bot when Firebot's Roles & Ranks restriction for the Known Bot role (`viewerlistbot`), run through the restriction manager the script is given for that viewer's Twitch user ID, succeeds.
+- [ ] **LB-132**: The leaderboard script shall keep each known bot answer in memory shared between runs for 24 hours, by Twitch user ID, and shall not keep an answer that failed or was not given within 3 seconds.
+- [ ] **LB-133**: If a viewer is a known bot, then the leaderboard script shall award no chat points, record no placement and no activity, and award no points for a fishing catch for them, and shall still count their subs, gifted subs, bits, raids and watch streaks. If the answer cannot be had within 3 seconds, the script shall treat the viewer as not a known bot.
+- [ ] **LB-134**: When a lurk run finds listed viewers with no kept known bot answer, it shall ask for up to 50 of them together, within 4 seconds, and shall award a viewer whose answer is missing nothing and give them no last-seen time that run; a viewer who is a known bot shall earn no lurk points and lose their last-seen time as LB-128 says.
+- [ ] **LB-135**: If a giveaway draw or practice run finds a candidate with no kept known bot answer, then the leaderboard script shall ask for them within 5 seconds, leave every known bot out of the draw, and, when any answer is still missing, save nothing and post a message that the draw did not happen because Twitch or Firebot could not be asked.
+- [ ] **LB-136**: Where Firebot offers the script no restriction manager, the leaderboard script shall treat no viewer as a known bot.
 
 ## Fishing points
 

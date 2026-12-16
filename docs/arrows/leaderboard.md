@@ -23,6 +23,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/test/monthly.test.ts
 - firebot/leaderboard/test/setup.test.ts
 - firebot/leaderboard/test/lurk.test.ts
+- firebot/leaderboard/test/knownbots.test.ts
 - firebot/leaderboard/test/fishing.test.ts
 - firebot/leaderboard/test/history.test.ts
 - firebot/leaderboard/test/activity.test.ts
@@ -39,6 +40,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - firebot/leaderboard/src/store.ts
 - firebot/leaderboard/src/support.ts
 - firebot/leaderboard/src/lurk.ts
+- firebot/leaderboard/src/knownbots.ts
 - firebot/leaderboard/src/fishing.ts
 - firebot/leaderboard/src/activity.ts
 - firebot/leaderboard/src/names.ts
@@ -60,8 +62,9 @@ The Firebot script that awards points for first, second and third redemptions, f
 8. Firebot — asks whether the stream is live, who is in chat and who a display name belongs to, asks the streamer whether it is over and looks up user IDs for excluded usernames; keeps what must outlive a script reload on `globalThis`
 9. Setup file — creates the events, commands, lurk timer and reward effect lists in one Firebot import
 10. Lurk — pays everyone in chat each minute for the time since they were last seen, kept in the `lurk_seen` table
-11. Fishing — reads a LurkBaits catch from a chat message and values it
-12. Activity — notes who chatted or redeemed channel points each month, which a viewer must have done to win
+11. Known bots — asks Firebot's role check whether a viewer is a Known Bot, keeps each answer for a day, and lets chat, redemptions, fishing, lurk and the giveaway skip them
+12. Fishing — reads a LurkBaits catch from a chat message and values it
+13. Activity — notes who chatted or redeemed channel points each month, which a viewer must have done to win
 
 **Depends on:** release (ships `leaderboard.js` and `leaderboard.firebotsetup`); leaderboard-service (owns the history while it runs, LB-124, LB-125).
 
@@ -84,11 +87,11 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Giveaway | LB-059 to LB-077 | 19 | 0 | 0 |
 | Firebot setup file | LB-078 to LB-090, LB-101, LB-118 to LB-121 | 18 | 0 | 0 |
 | Streaks | LB-099, LB-100 | 2 | 0 | 0 |
-| Lurk points | LB-091 to LB-098, LB-126 to LB-128, LB-130 to LB-136 | 11 | 0 | 7 |
+| Lurk points | LB-091 to LB-098, LB-126 to LB-128, LB-130 to LB-136 | 18 | 0 | 0 |
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
 | Giveaway activity | LB-112 to LB-117 | 6 | 0 | 0 |
 
-**Summary:** 128 of 135 specs implemented, 7 gaps.
+**Summary:** 135 of 135 specs implemented.
 
 ## Key Findings
 
@@ -110,6 +113,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 15. **The chatter list has no error signal** — Firebot returns an empty list when the request fails, so a failed award is silent apart from Firebot's own log.
 16. **Fishing depends on LurkBaits' default wording** — taken from one sample message; a changed or customised message earns nothing, silently. A rarity of two words would be split into the fish name.
 17. **Activity is only as complete as the events** — a chat or redemption while Firebot is closed is not seen, and Firebot passes on a custom reward redemption only for a reward it knows about.
+18. **Known Bots rely on Firebot's internal restriction manager** — read from Firebot's source and never tried in a live Firebot. Scripts are not told it exists; if a Firebot update removes it, nobody is skipped as a bot; if it starts failing, lurk points wait for each viewer's check and the giveaway draw does not happen.
 
 ## Work Required
 

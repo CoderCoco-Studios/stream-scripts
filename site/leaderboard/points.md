@@ -28,6 +28,7 @@ What earns points, and how many.
   choose to show their streak.
 - A watch streak counts when Twitch announces it in chat.
 - Lurk points go to everyone Twitch lists in chat, so add other bots to **Excluded usernames**.
+- Accounts Firebot shows with its **Known Bot** role earn nothing and cannot win: no chat points, lurk points, fishing points or placement, and no place in a giveaway draw. Subs, gifted subs, bits, raids and streaks still count. The script asks Firebot about each viewer once a day. A bot is skipped from the moment it has been checked, so a viewer new to the script earns nothing on the first minute anyway. Bots that are not on Firebot's list still need adding to **Excluded usernames**.
 - The script checks the chat list every minute and pays each viewer for the time since it last saw them there. A viewer who leaves and comes back earns for each stay, and nothing for the time away. Their first minute in chat is not paid, and a gap of more than 2 minutes in the checks, such as a Firebot restart, counts as having left.
 - The Lurk points timer must run every 60 seconds. A timer left at the old 600 seconds pays nothing, so import the setup again after updating.
 - Anonymous gifts award nothing.

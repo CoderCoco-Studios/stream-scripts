@@ -74,7 +74,13 @@ function request(trigger: RunRequest["trigger"], parameters: Parameters = {}): R
   };
 }
 
-const event = (id: string, username: string, data: Record<string, unknown> = {}, userId = `id-${username}`) =>
+const event = (
+  id: string,
+  username: string,
+  data: Record<string, unknown> = {},
+  userId = `id-${username}`,
+  parameters: Parameters = {},
+) =>
   request(
     {
       type: "event",
@@ -86,7 +92,7 @@ const event = (id: string, username: string, data: Record<string, unknown> = {},
         eventData: { username, userId, userDisplayName: username, ...data },
       },
     },
-    id === "channel-reward-redemption" ? { place: 1 } : {},
+    parameters,
   );
 
 const chat = (username: string) => leaderboard.run(event("chat-message", username, { messageText: "hi" }));
@@ -97,6 +103,9 @@ const catches = (username: string) =>
       messageText: `@${username} you caught a common Salmon weighing 10.8kg worth 11 gold! You now have 68 gold`,
     }),
   );
+// A redemption that places the viewer, and one that only shows they were active.
+const place = (username: string) =>
+  leaderboard.run(event("channel-reward-redemption", username, { redemptionId: `r-${username}` }, undefined, { place: 1 }));
 const redeem = (username: string) => leaderboard.run(event("channel-reward-redemption", username, { redemptionId: `r-${username}` }));
 const viewer = (userName: string) => ({ userId: `id-${userName}`, userName, userDisplayName: userName });
 
@@ -237,10 +246,12 @@ describe("known bots", () => {
 
   // @spec LB-133
   it("LB-133: records no placement and no activity for a known bot's redemption", async () => {
+    await place("botty");
+    await place("amy");
     await redeem("botty");
-    await redeem("amy");
+    await redeem("ben");
     expect(typed("placement").map((award) => award.user)).toEqual(["amy"]);
-    expect(select("SELECT user_id FROM viewer_activity")).toEqual([["id-amy"]]);
+    expect(select("SELECT user_id FROM viewer_activity")).toEqual([["id-ben"]]);
   });
 
   // @spec LB-133

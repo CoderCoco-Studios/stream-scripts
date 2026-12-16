@@ -26,14 +26,11 @@ function lastSeen(db: Database): Map<string, number> {
   return new Map(rows.map(([userId, at]) => [userId as string, Date.parse(at as string)]));
 }
 
-// True while any viewer has a last-seen time.
-export function anyLurkSeen(db: Database): boolean {
-  return db.exec("SELECT 1 FROM lurk_seen LIMIT 1").length > 0;
-}
-
-// Forgets when everyone was last seen: the stream is over, so the next one starts afresh.
-// @spec LB-129
-export function forgetLurkSeen(db: Database): true {
+// Forgets when everyone was last seen: a stream is starting or ending, so the next one starts
+// every viewer afresh.
+// @spec LB-130
+export function forgetLurkSeen(db: Database): true | undefined {
+  if (db.exec("SELECT 1 FROM lurk_seen LIMIT 1").length === 0) return undefined;
   db.run("DELETE FROM lurk_seen");
   return true;
 }

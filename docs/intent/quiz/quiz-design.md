@@ -1,0 +1,145 @@
+---
+parent: high-level-design
+prefix: QZ
+---
+
+# Quiz
+
+## Context and Design Philosophy
+
+The streamer wants chat to have a reason to stay and talk, and a reason to know the streamer's
+own channel. At random, the stream posts a trivia question, and the first viewer to answer it
+correctly wins points on the [leaderboard](../leaderboard/leaderboard-design.md). Questions are
+rated in stars. A viewer can also spend channel points to trigger a question from a category of
+their choice, and the amount they spend sets the stars, and so what the question is worth.
+
+Questions come from two places: a free trivia service, so the quiz works with no setup, and the
+streamer's own questions about the channel, which can be worth more. The streamer manages their
+own questions and the quiz settings on a web page served from Firebot.
+
+Quiz points are worth more than chatting: a one-star question is worth 1,000 points, the same as
+the most a viewer can earn for chatting in a stream. They count towards the monthly giveaway,
+because a viewer can redeem for more questions and the streamer wants that to count as taking part.
+
+## The script
+
+One Firebot startup script, `quiz.js`, with no parameters. Firebot starts it once and keeps it
+running, so it holds the open question, runs the timer and listens for events itself. It needs no
+Firebot event or effect set up by the streamer, apart from the channel point reward below.
+
+It uses these things Firebot hands to a startup script:
+
+| Firebot provides | The quiz uses it to |
+|---|---|
+| `eventManager` | Hear chat messages and channel point redemptions |
+| `twitchApi.chat` | Post questions, hints and results in chat as the bot |
+| `httpServer` | Serve the [manage page](#the-page) |
+
+Points are written as ordinary leaderboard records through the
+[leaderboard service](../leaderboard-service/leaderboard-service-design.md)'s handle, so the
+service stays the one owner of the history. Without the service the quiz does not run, and it says
+so in Firebot's log.
+
+## A round
+
+A round is one question, from being posted to being won or timing out. Only one round is open at a
+time.
+
+1. **Start.** A round starts on a timer (every 40 minutes while the stream is live, and only if
+   someone chatted in the last 5 minutes), or from a redemption. The bot posts the question, its
+   stars and its category.
+2. **Hints.** Each minute the bot posts a hint: the answer with more of its letters shown each
+   time, such as `_ a r _ s`, then `M a r _ s`. Spaces and punctuation are always shown.
+3. **Answers.** Every chat message while a round is open is checked as an answer.
+4. **Win.** The first correct answer closes the round. The bot names the winner and their points,
+   and the points are recorded.
+5. **Time out.** After 5 minutes with no correct answer the bot reveals the answer and the round
+   closes.
+
+The streamer and bot accounts, Known Bots and the leaderboard's excluded usernames can neither
+win nor start a quiz by redemption. Their messages are never checked as answers.
+
+### Answers
+
+A message matches when, after both are normalised, they are equal. Normalising ignores capitals,
+punctuation and a leading "the", "a" or "an". A question can list extra accepted answers. A
+question marked as a quote is normalised for capitals and punctuation only, and then has to be
+exact in spelling. Short answers and numbers never accept a spelling mistake.
+
+### Points
+
+A question's worth is `1,000 × stars`, for any whole number of stars. The streamer can set a
+different worth for a particular star level on the page. The winner earns that worth scaled by
+speed: all of it for an answer in the first minute, falling in a straight line to half of it at
+the end of the round, rounded to a whole number.
+
+The record is a `quiz` point type holding the stars, the category, where the question came from
+and how many seconds the answer took. The leaderboard counts it as points earned by playing, so it
+counts towards the giveaway. The standings page lists quiz points as their own column.
+
+## Redemptions
+
+The streamer creates a channel point reward that asks the viewer for text, and tells the quiz which
+reward it is on the page. The viewer types a category. The amount they spent picks the stars from
+tiers the streamer sets on the page, such as "up to 500 channel points: 1 star, up to 1,000: 2 stars".
+A cost above the highest tier uses the highest tier's stars.
+
+| Situation | What happens |
+|---|---|
+| No round is open | The question starts at once |
+| A round is open | The redemption waits, in order, and starts when the round closes. At most 5 wait |
+| The category is not recognised | The bot says so and lists the categories. The redemption is not asked again |
+| No question has those stars in that category | The bot picks the nearest star level that has one and says so |
+| No question can be found at all | The bot says so in chat |
+
+Refunding a redemption is the streamer's to do in Twitch. The quiz does not cancel one.
+
+## Questions
+
+**Trivia service.** The quiz fetches questions from the Open Trivia Database, a free service
+that needs no key and sorts questions into categories and easy, medium and hard difficulties.
+These map to one, two and three stars. It is a request over the internet, so a failure to reach it
+is logged and the quiz uses the streamer's own questions instead.
+
+**The streamer's own.** Each has a question, an answer, optional extra accepted answers, a
+category, a star level (any whole number from one up, so the streamer can add a six-star question
+as they go) and whether it is a quote. They are kept in the quiz's script data folder, which
+installing an update leaves alone.
+
+A question the streamer's own set has is never repeated until all of them in that star level and
+category have been used. The trivia service is asked for a fresh batch each time it runs dry.
+
+## The page
+
+The quiz serves its own page on Firebot's web server, at `/integrations/quiz/`, answering only
+requests from the streaming machine, as the standings page does. On it the streamer:
+
+- adds, edits and deletes their own questions, with stars, category and quote;
+- sets how often questions come, how long a round lasts, the hint interval, the worth of each star
+  level, the redemption reward and its cost tiers;
+- turns the trivia service on or off, and the whole quiz on or off;
+- sees the open round and the last winners.
+
+Changes made on the page go through requests that change data, so the page accepts them only from
+the streaming machine and only from a page it served itself.
+
+The page is also the pattern for refreshing the [standings page](../leaderboard-service/leaderboard-service-design.md#the-page):
+both share one stylesheet and layout, so the two read as one site.
+
+## What the quiz does not do
+
+- A round open when Firebot closes is dropped. Nothing is awarded for it.
+- It does not run when the stream is not live, except for a redemption.
+- It does not refund redemptions, or pick the category for the viewer.
+
+## Decisions & Alternatives
+
+| Decision | Chosen | Rejected | Why |
+|---|---|---|---|
+| Where it runs | A startup script that hears events itself | A script run on each Firebot event, as the leaderboard script is; putting it in the leaderboard script | A round has a clock and an open question that must outlive any one event, and a startup script holds both without a setup the streamer has to repeat |
+| Where it lives | A script of its own | Inside the leaderboard service | The quiz changes for its own reasons, and the service owns the history and nothing else |
+| How points are stored | Leaderboard records, written through the service | Quiz's own history | The giveaway and standings then include them with no second tally |
+| Star scale | Open ended, 1,000 per star | A fixed five-level table | The streamer adds levels as they go, and points follow with no setup |
+| Hints | Letters of the answer revealed over time | Written hints per question | Works for any question, including trivia from the service |
+| Speed | Linear, from full to half | Fixed worth | Rewards quick answers without making a late correct one worthless |
+| Trivia source | Open Trivia Database plus the streamer's own | Only one of them | The service needs no setup, and the streamer's own are about the channel |

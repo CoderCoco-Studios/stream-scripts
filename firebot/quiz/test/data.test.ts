@@ -1,0 +1,53 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { loadData, saveData } from "../src/data";
+import { DEFAULT_SETTINGS } from "../src/model";
+
+let dir: string;
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-"));
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+describe("the quiz's data file", () => {
+  // @spec QZ-003
+  it("is saved by renaming a temporary file over it, and read back", () => {
+    const loaded = loadData(dir);
+    loaded.data.settings.intervalMinutes = 20;
+    saveData(dir, loaded);
+    expect(fs.readdirSync(dir)).toEqual(["quiz.json"]);
+    expect(loadData(dir).data.settings.intervalMinutes).toBe(20);
+  });
+
+  it("starts from the defaults when there is no file", () => {
+    const { data, faulty } = loadData(dir);
+    expect(data.settings).toEqual(DEFAULT_SETTINGS);
+    expect(data.questions).toEqual([]);
+    expect(faulty).toBe(false);
+  });
+
+  // @spec QZ-004
+  it("leaves a file that is not valid untouched, runs on the defaults and never overwrites it", () => {
+    fs.writeFileSync(path.join(dir, "quiz.json"), "{ not json");
+    const loaded = loadData(dir);
+    expect(loaded.faulty).toBe(true);
+    expect(loaded.data.settings).toEqual(DEFAULT_SETTINGS);
+    expect(saveData(dir, loaded)).toBe(false);
+    expect(fs.readFileSync(path.join(dir, "quiz.json"), "utf8")).toBe("{ not json");
+  });
+
+  it("mends fields that are missing or the wrong type", () => {
+    fs.writeFileSync(
+      path.join(dir, "quiz.json"),
+      JSON.stringify({ settings: { intervalMinutes: "soon", ownWeight: 5 }, questions: [{ id: "x", question: "Q", answer: "A", category: "C", stars: 2 }, { nope: 1 }] }),
+    );
+    const { data, faulty } = loadData(dir);
+    expect(faulty).toBe(false);
+    expect(data.settings.intervalMinutes).toBe(40);
+    expect(data.settings.ownWeight).toBe(5);
+    expect(data.questions).toHaveLength(1);
+    expect(data.questions[0]).toMatchObject({ extra: [], hints: [], quote: false, source: "own" });
+  });
+});

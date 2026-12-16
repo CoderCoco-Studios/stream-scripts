@@ -59,15 +59,15 @@ time.
 5. **Time out.** After 5 minutes with no correct answer the bot reveals the answer and the round
    closes.
 
-The streamer and bot accounts, Known Bots and the leaderboard's excluded usernames can neither
+The streamer and bot accounts, Known Bots and the usernames the streamer lists on the quiz page can neither
 win nor start a quiz by redemption. Their messages are never checked as answers.
 
 ### Answers
 
-A message matches when, after both are normalised, they are equal. Normalising ignores capitals,
+A message matches when, after both are normalised, they are equal, or differ by a slip as small as one letter in a longer answer. Normalising ignores capitals,
 punctuation and a leading "the", "a" or "an". A question can list extra accepted answers. A
 question marked as a quote is normalised for capitals and punctuation only, and then has to be
-exact in spelling. Short answers and numbers never accept a spelling mistake.
+exact in spelling. Short answers, answers with a digit in them and quotes never accept a spelling mistake.
 
 ### Points
 
@@ -147,14 +147,14 @@ requests from the streaming machine, as the standings page does. On it the strea
 - adds, edits and deletes their own questions, with stars, category, quote and hint phrases;
 - sets how often questions come, how long a round lasts, the hint interval, how much more often their own questions come up, the worth of each star
   level, the quiz rewards, each with its cost and stars;
-- turns the trivia service on or off, and the whole quiz on or off;
+- lists the usernames that cannot win or start a quiz, and turns the trivia service and the whole quiz on or off;
 - sees the open round and the last winners.
 
 Changes made on the page go through requests that change data, so the page accepts them only from
 the streaming machine and only from a page it served itself.
 
 The page is also the pattern for refreshing the [standings page](../leaderboard-service/leaderboard-service-design.md#the-page):
-both share one stylesheet and layout, so the two read as one site.
+both use the same look, so the two read as one site.
 
 ## What the quiz does not do
 

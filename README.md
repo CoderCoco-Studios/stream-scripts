@@ -1,6 +1,6 @@
 # stream-scripts
 
-Scripts for my streams (Firebot, OBS).
+Scripts for my streams (Firebot, OBS): a points leaderboard, a trivia quiz and a countdown.
 
 The guides live on the documentation site: <https://coder-coco.mintlify.app/stream-scripts/>. To install or update the scripts, see the
 [install guide](https://coder-coco.mintlify.app/stream-scripts/install).

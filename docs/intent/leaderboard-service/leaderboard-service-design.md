@@ -149,7 +149,7 @@ query parameter, `all-time` or `month`; a missing parameter or any other value m
 links on the page switch between the two. Each row shows:
 
 - rank, name and total points;
-- points by kind of event, in six columns, with the types of record each column adds up:
+- points by kind of event, in seven columns, with the types of record each column adds up:
 
 | Column | Types of record |
 |---|---|
@@ -157,6 +157,7 @@ links on the page switch between the two. Each row shows:
 | Chat | `first-chat`, `top-chatter` |
 | Lurk | `lurk` |
 | Fishing | `fishing` |
+| Quiz | `quiz` |
 | Streaks | `watch-streak`, `sub-streak` |
 | Support | `sub`, `gift`, `bits`, `raid` |
 

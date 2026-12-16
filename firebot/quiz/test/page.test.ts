@@ -1,0 +1,142 @@
+import { describe, expect, it, vi } from "vitest";
+import { Quiz } from "../src/engine";
+import { DEFAULT_SETTINGS, type Deps, type QuizData } from "../src/model";
+import { applyChange, fromOwnPage, isLocal, registerPage, render, type PageActions, type PageRequest, type PageResponse } from "../src/page";
+
+const deps = {} as Deps;
+function actions(data?: Partial<QuizData>) {
+  const quiz = new Quiz({ settings: structuredClone(DEFAULT_SETTINGS), questions: [], winners: [], ...data }, deps);
+  const calls = { persist: 0, sync: 0, removed: [] as (string | undefined)[] };
+  const a: PageActions = {
+    quiz,
+    persist: () => void (calls.persist += 1),
+    syncRewards: async () => void (calls.sync += 1),
+    removeReward: async (id) => void calls.removed.push(id),
+    log: vi.fn(),
+  };
+  return { a, quiz, calls };
+}
+
+const local = (extra: Partial<PageRequest> = {}): PageRequest => ({
+  socket: { remoteAddress: "127.0.0.1" },
+  headers: { host: "localhost:7472", origin: "http://localhost:7472" },
+  ...extra,
+});
+
+describe("who may use the page", () => {
+  // @spec QZ-052
+  it("answers only the streaming machine", () => {
+    expect(isLocal(local())).toBe(true);
+    expect(isLocal(local({ socket: { remoteAddress: "192.168.1.9" } }))).toBe(false);
+    expect(isLocal(local({ headers: { host: "example.com" } }))).toBe(false);
+    expect(isLocal({ headers: { host: "localhost" } })).toBe(false);
+  });
+
+  // @spec QZ-053
+  it("accepts a change only from a page it served", () => {
+    expect(fromOwnPage(local())).toBe(true);
+    expect(fromOwnPage(local({ headers: { host: "localhost:7472", origin: "https://evil.example" } }))).toBe(false);
+    expect(fromOwnPage(local({ headers: { host: "localhost:7472" } }))).toBe(false);
+    expect(fromOwnPage(local({ headers: { host: "localhost:7472", referer: "http://localhost:7472/integrations/quiz/" } }))).toBe(true);
+  });
+});
+
+describe("changes", () => {
+  // @spec QZ-054
+  it("adds, edits and deletes the streamer's own questions", async () => {
+    const { a, quiz } = actions();
+    const form = { question: "Who?", answer: "Me", extra: "Myself\nI", hints: "First hint\nSecond hint", category: "Stream", stars: "6", quote: "on" };
+    expect(await applyChange("question", form, a)).toBeUndefined();
+    const [q] = quiz.data.questions;
+    expect(q).toMatchObject({ stars: 6, quote: true, extra: ["Myself", "I"], hints: ["First hint", "Second hint"] });
+    expect(await applyChange("question", { ...form, id: q.id, answer: "You", stars: "7" }, a)).toBeUndefined();
+    expect(quiz.data.questions).toHaveLength(1);
+    expect(quiz.data.questions[0]).toMatchObject({ answer: "You", stars: 7 });
+    await applyChange("question-delete", { id: q.id }, a);
+    expect(quiz.data.questions).toHaveLength(0);
+  });
+
+  // @spec QZ-057
+  it("rejects what is not valid and says why", async () => {
+    const { a, quiz } = actions();
+    expect(await applyChange("question", { question: "Q", answer: "", category: "C", stars: "1" }, a)).toMatch(/answer/);
+    expect(await applyChange("question", { question: "Q", answer: "A", category: "C", stars: "0" }, a)).toMatch(/stars/i);
+    expect(await applyChange("question", { question: "Q", answer: "A", category: "C", stars: "1.5" }, a)).toMatch(/stars/i);
+    expect(await applyChange("settings", { intervalMinutes: "0", roundMinutes: "5", hintMinutes: "1", ownWeight: "3" }, a)).toMatch(/Time between/);
+    expect(await applyChange("reward", { name: "", cost: "5", stars: "1" }, a)).toMatch(/name/);
+    expect(quiz.data.questions).toHaveLength(0);
+  });
+
+  // @spec QZ-055
+  it("saves settings, star worth and the excluded accounts", async () => {
+    const { a, quiz } = actions();
+    const form = { intervalMinutes: "20", roundMinutes: "4", hintMinutes: "0.5", ownWeight: "5", worth: "3=2500\n6=9000", excluded: "Mod_One, other", enabled: "on" };
+    expect(await applyChange("settings", form, a)).toBeUndefined();
+    expect(quiz.data.settings).toMatchObject({ intervalMinutes: 20, roundMinutes: 4, hintMinutes: 0.5, ownWeight: 5, worth: { 3: 2500, 6: 9000 }, excluded: ["mod_one", "other"], enabled: true, serviceOn: false });
+    expect(await applyChange("settings", { ...form, worth: "three=lots" }, a)).toMatch(/stars=points/);
+  });
+
+  // @spec QZ-055
+  it("creates a reward when one is added and deletes it when it is removed", async () => {
+    const { a, quiz, calls } = actions();
+    await applyChange("reward", { name: "Quiz", cost: "500", stars: "2" }, a);
+    expect(quiz.data.settings.rewards).toEqual([{ name: "Quiz", cost: 500, stars: 2 }]);
+    expect(calls.sync).toBe(1);
+    quiz.data.settings.rewards[0].id = "r1";
+    await applyChange("reward-delete", { index: "0" }, a);
+    expect(calls.removed).toEqual(["r1"]);
+    expect(quiz.data.settings.rewards).toHaveLength(0);
+  });
+});
+
+describe("the page", () => {
+  // @spec QZ-056, QZ-058
+  it("shows the open round to the streamer and the last winners, without IDs", () => {
+    const { quiz } = actions({ winners: [{ user: "bob", points: 1500, stars: 2, at: "2026-07-15T12:00:00Z" }] });
+    const html = render(quiz, undefined);
+    expect(html).toContain("bob");
+    expect(html).toContain("No round is open");
+    expect(html).not.toMatch(/user[_ ]?id/i);
+  });
+
+  it("escapes what the streamer typed", () => {
+    const { quiz } = actions({
+      questions: [{ id: "1", question: "<script>x</script>", answer: "A", extra: [], hints: [], category: "C", stars: 1, quote: false, source: "own" }],
+    });
+    expect(render(quiz, undefined)).not.toContain("<script>x");
+  });
+
+  // @spec QZ-051, QZ-052, QZ-053
+  it("registers its routes, refusing other machines and other origins", async () => {
+    const { a } = actions();
+    const routes = new Map<string, (request: PageRequest, response: PageResponse) => unknown>();
+    registerPage(
+      { httpServer: { registerCustomRoute: (prefix, route, method, callback) => (routes.set(`${method} ${prefix}/${route}`, callback), true) } },
+      a,
+    );
+    expect([...routes.keys()]).toContain("GET quiz/");
+    expect([...routes.keys()]).toContain("POST quiz/settings");
+    const result = () => {
+      const out: { status?: number; headers?: Record<string, string>; body?: string } = {};
+      const response: PageResponse = {
+        status: (code) => ((out.status = code), response),
+        set: (headers) => ((out.headers = headers), response),
+        send: (body) => void (out.body = body),
+      };
+      return { out, response };
+    };
+    const refused = result();
+    await routes.get("GET quiz/")!({ ...local(), socket: { remoteAddress: "10.0.0.5" } }, refused.response);
+    expect(refused.out.status).toBe(403);
+    const crossSite = result();
+    await routes.get("POST quiz/question-delete")!({ ...local({ headers: { host: "localhost:7472", origin: "https://evil.example" } }), body: { id: "x" } }, crossSite.response);
+    expect(crossSite.out.status).toBe(403);
+    const fine = result();
+    await routes.get("POST quiz/question-delete")!({ ...local(), body: { id: "x" } }, fine.response);
+    expect(fine.out.status).toBe(303);
+    const page = result();
+    await routes.get("GET quiz/")!(local(), page.response);
+    expect(page.out.status).toBe(200);
+    expect(page.out.body).toContain("Quiz");
+  });
+});

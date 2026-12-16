@@ -19,6 +19,7 @@
               "leaderboard/data"
             ]
           },
+          { "group": "Quiz", "pages": ["quiz/index", "quiz/manage-page"] },
           { "group": "Countdown", "pages": ["countdown"] }
         ]
       }

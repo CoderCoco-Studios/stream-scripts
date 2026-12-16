@@ -8,91 +8,91 @@ prefix: QZ
 
 ## Script and handle
 
-- [ ] **QZ-001**: The quiz shall be a Firebot startup script named `Quiz`, with no parameters.
-- [ ] **QZ-002**: If the service's handle is not on `globalThis` or its contract is not the one the quiz knows, then the quiz shall log that it cannot run, without viewer names or IDs, and start no rounds.
-- [ ] **QZ-003**: The quiz shall keep its settings, own questions and rotation record in its Firebot script data folder, written by saving a temporary file and renaming it over the real one.
-- [ ] **QZ-004**: If the quiz's data file cannot be read or is not valid, then the quiz shall leave the file untouched, log the fault, and run with the default settings and no own questions until the streamer fixes it.
+- [x] **QZ-001**: The quiz shall be a Firebot startup script named `Quiz`, with no parameters.
+- [x] **QZ-002**: If the service's handle is not on `globalThis` or its contract is not the one the quiz knows, then the quiz shall log that it cannot record points, without viewer names or IDs, and start no round, from the timer or a redemption.
+- [x] **QZ-003**: The quiz shall keep its settings, own questions and rotation record in its Firebot script data folder, written by saving a temporary file and renaming it over the real one.
+- [x] **QZ-004**: If the quiz's data file cannot be read or is not valid, then the quiz shall leave the file untouched, log the fault, and run with the default settings and no own questions until the streamer fixes it.
 
 ## Starting a round
 
-- [ ] **QZ-005**: While the stream is live and the quiz is on, the quiz shall start a round every 40 minutes, a time the streamer can change on the page.
-- [ ] **QZ-006**: If nobody has chatted in the last 5 minutes when a timed round is due, then the quiz shall start no round and try again 5 minutes later.
-- [ ] **QZ-007**: While a round is open, the quiz shall start no other round: a due timed round is skipped, and a redemption waits (QZ-032).
-- [ ] **QZ-008**: When a round starts, the quiz shall post the question, its stars and its category in chat as the bot.
-- [ ] **QZ-009**: If the stream is not live, then the quiz shall start no timed round and shall still start rounds from redemptions.
+- [x] **QZ-005**: While the stream is live and the quiz is on, the quiz shall start a round every 40 minutes, a time the streamer can change on the page.
+- [x] **QZ-006**: If nobody has chatted in the last 5 minutes when a timed round is due, then the quiz shall start no round and try again 5 minutes later.
+- [x] **QZ-007**: While a round is open, the quiz shall start no other round: a due timed round is skipped, and a redemption waits (QZ-032).
+- [x] **QZ-008**: When a round starts, the quiz shall post the question, its stars and its category in chat as the bot.
+- [x] **QZ-009**: If the stream is not live, then the quiz shall start no timed round and shall still start rounds from redemptions.
 
 ## Hints and time out
 
-- [ ] **QZ-010**: While a round is open, the quiz shall post a hint every minute, a time the streamer can change on the page, until the round ends.
-- [ ] **QZ-011**: Where the open question has hint phrases left, the quiz shall post the next one in the order given.
-- [ ] **QZ-012**: Where the open question has no hint phrases left, the quiz shall post the answer with letters revealed, showing more each time, and always showing spaces and punctuation.
-- [ ] **QZ-013**: The quiz shall never reveal the whole answer in a letter hint.
-- [ ] **QZ-014**: When a round has been open for 5 minutes, a time the streamer can change on the page, with no correct answer, the quiz shall post the answer in chat and close the round.
+- [x] **QZ-010**: While a round is open, the quiz shall post a hint every minute, a time the streamer can change on the page, until the round ends.
+- [x] **QZ-011**: Where the open question has hint phrases left, the quiz shall post the next one in the order given.
+- [x] **QZ-012**: Where the open question has no hint phrases left, the quiz shall post the answer with letters revealed, showing more each time, and always showing spaces and punctuation.
+- [x] **QZ-013**: The quiz shall never reveal the whole answer in a letter hint.
+- [x] **QZ-014**: When a round has been open for 5 minutes, a time the streamer can change on the page, with no correct answer, the quiz shall post the answer in chat and close the round.
 
 ## Answers
 
-- [ ] **QZ-015**: While a round is open, the quiz shall check each chat message from a viewer who may win (QZ-018) against the answer.
-- [ ] **QZ-016**: When both are normalised, the quiz shall count a message as correct when it equals the answer or one of the question's extra accepted answers. Normalising ignores capitals and punctuation, ignores a leading "the", "a" or "an", and treats runs of spaces as one.
-- [ ] **QZ-017**: Where a question is marked as a quote, the quiz shall normalise only capitals and punctuation, so that spelling must match exactly.
-- [ ] **QZ-018**: The quiz shall not check as an answer a message from the streamer, the bot, a Known Bot or an account in the leaderboard's excluded usernames, and none of them shall win a round or start one by redemption.
-- [ ] **QZ-019**: Where the answer is a number, the quiz shall count only an equal number as correct. A misspelling is not accepted for it, or for any answer of 4 letters or fewer.
+- [x] **QZ-015**: While a round is open, the quiz shall check each chat message from a viewer who may win (QZ-018) against the answer.
+- [x] **QZ-016**: When both are normalised, the quiz shall count a message as correct when it equals the answer or one of the question's extra accepted answers, or differs from it by one letter in an answer of 5 to 8 letters or two letters in one of 9 or more. Normalising ignores capitals, accents and punctuation, ignores a leading "the", "a" or "an", and treats runs of spaces as one.
+- [x] **QZ-017**: Where a question is marked as a quote, the quiz shall normalise only capitals and punctuation, so that spelling must match exactly.
+- [x] **QZ-018**: The quiz shall not check as an answer a message from the streamer or the bot account, and a streamer, bot account, Known Bot or account in the quiz's own list of excluded usernames shall not win a round or start one by redemption.
+- [x] **QZ-019**: Where the answer contains a digit, is 4 letters or fewer, or the question is marked as a quote, the quiz shall count only an equal answer as correct, with no slip forgiven.
 
 ## Winning and points
 
-- [ ] **QZ-020**: When a correct answer arrives, the quiz shall close the round, post the winner's name and points in chat, and ignore every later message for that round.
-- [ ] **QZ-021**: If two correct answers arrive in the same instant, then the quiz shall give the win to the one Firebot delivered first.
-- [ ] **QZ-022**: The quiz shall set a question's worth to 1,000 points for each star, unless the streamer has set a different worth for that star level on the page.
-- [ ] **QZ-023**: The quiz shall award the winner the worth scaled by speed: all of it for an answer in the first minute, falling in a straight line to half of it at the end of the round, rounded to a whole number.
-- [ ] **QZ-024**: When a round is won, the quiz shall record the points through the service as one record of type `quiz`, holding the stars, the category, whether the question came from the trivia service or the streamer's own, and the seconds the answer took.
-- [ ] **QZ-025**: If the service cannot record the award, then the quiz shall log it without the viewer's name or ID and still announce the win.
-- [ ] **QZ-026**: A round open when Firebot closes shall be dropped, with nothing awarded.
+- [x] **QZ-020**: When a correct answer arrives, the quiz shall close the round, post the winner's name and points in chat, and ignore every later message for that round.
+- [x] **QZ-021**: If two correct answers arrive in the same instant, then the quiz shall give the win to the one Firebot delivered first.
+- [x] **QZ-022**: The quiz shall set a question's worth to 1,000 points for each star, unless the streamer has set a different worth for that star level on the page.
+- [x] **QZ-023**: The quiz shall award the winner the worth scaled by speed: all of it for an answer in the first minute, falling in a straight line to half of it at the end of the round, rounded to a whole number.
+- [x] **QZ-024**: When a round is won, the quiz shall record the points through the service as one record of type `quiz`, holding the stars, the category, whether the question came from the trivia service or the streamer's own, and the seconds the answer took.
+- [x] **QZ-025**: If the service cannot record the award, then the quiz shall log it without the viewer's name or ID and still announce the win.
+- [x] **QZ-026**: A round open when Firebot closes shall be dropped, with nothing awarded.
 
 ## Choosing a question
 
-- [ ] **QZ-027**: When a round starts, the quiz shall choose between the streamer's own questions and the trivia service at random, in the ratio set on the page, three own to one service by default, counting only sources that have a question that fits.
-- [ ] **QZ-028**: Within a star level and category, the quiz shall pick the own question asked longest ago, or never asked, and shall record when each was asked in its data folder, so that every one is used once before any is used again.
-- [ ] **QZ-029**: The quiz shall not ask a question more than once in a stream, from either source. A stream is from the stream going live to it going offline.
-- [ ] **QZ-030**: When the trivia service returns a question already asked this stream, the quiz shall skip it, and shall ask the service for a fresh batch when a batch runs dry.
-- [ ] **QZ-031**: If every question that fits has been asked this stream, then the quiz shall post that in chat and start no round.
+- [x] **QZ-027**: When a round starts, the quiz shall choose between the streamer's own questions and the trivia service at random, in the ratio set on the page, three own to one service by default, counting only sources that have a question that fits.
+- [x] **QZ-028**: Within a star level and category, the quiz shall pick the own question asked longest ago, or never asked, and shall record when each was asked in its data folder, so that every one is used once before any is used again.
+- [x] **QZ-029**: The quiz shall not ask a question more than once in a stream, from either source. A stream is from the stream going live to it going offline.
+- [x] **QZ-030**: When the trivia service returns a question already asked this stream, the quiz shall skip it, and shall ask the service for a fresh batch when a batch runs dry.
+- [x] **QZ-031**: If every question that fits has been asked this stream, then the quiz shall post that in chat and start no round.
 
 ## Redemptions
 
-- [ ] **QZ-032**: When a quiz reward is redeemed while a round is open, the quiz shall hold the redemption in a line of at most 5, and start the first when the round closes. A sixth shall be refused with a chat message.
-- [ ] **QZ-033**: When a quiz reward is redeemed with no round open and a category the quiz knows, the quiz shall start a round at that reward's stars from that category.
-- [ ] **QZ-034**: If the category a viewer typed is not one the quiz knows, then the quiz shall post the known categories in chat and start no round.
-- [ ] **QZ-035**: If no question has those stars in the requested category, then the quiz shall use the nearest star level that has one and say so in chat.
-- [ ] **QZ-036**: If no question can be found at all, then the quiz shall say so in chat.
-- [ ] **QZ-037**: The quiz shall start no round for a redemption by an account barred in QZ-018.
-- [ ] **QZ-038**: The quiz shall not cancel or refund a redemption.
+- [x] **QZ-032**: When a quiz reward is redeemed while a round is open, the quiz shall hold the redemption in a line of at most 5, and start the first when the round closes. A sixth shall be refused with a chat message.
+- [x] **QZ-033**: When a quiz reward is redeemed with no round open and a category the quiz knows, the quiz shall start a round at that reward's stars from that category.
+- [x] **QZ-034**: If the category a viewer typed is not one the quiz knows, then the quiz shall post the known categories in chat and start no round.
+- [x] **QZ-035**: If no question has those stars in the requested category, then the quiz shall use the nearest star level that has one and say so in chat.
+- [x] **QZ-036**: If no question can be found at all, then the quiz shall say so in chat.
+- [x] **QZ-037**: The quiz shall start no round for a redemption by an account barred in QZ-018.
+- [x] **QZ-038**: The quiz shall not cancel or refund a redemption.
 
 ## Quiz rewards
 
-- [ ] **QZ-039**: The quiz shall keep a list of quiz rewards set on the page, each with a name, a cost and the stars it buys.
-- [ ] **QZ-040**: When the quiz starts, or the streamer adds a quiz reward on the page, the quiz shall create each reward missing from Twitch as a reward that asks the viewer for text, and keep its ID with its settings.
-- [ ] **QZ-041**: When the streamer changes a quiz reward's name or cost on the page, the quiz shall update the reward in Twitch.
-- [ ] **QZ-042**: When the streamer removes a quiz reward on the page, the quiz shall delete the reward in Twitch.
-- [ ] **QZ-043**: The quiz shall change or delete only rewards it created.
-- [ ] **QZ-044**: When a round opens, the quiz shall pause every quiz reward, and when it closes, unpause them.
-- [ ] **QZ-045**: When the quiz starts, it shall unpause every quiz reward.
-- [ ] **QZ-046**: If Twitch refuses to create, update, delete or pause a reward, then the quiz shall log it once, without viewer names or IDs, and carry on.
+- [x] **QZ-039**: The quiz shall keep a list of quiz rewards set on the page, each with a name, a cost and the stars it buys.
+- [x] **QZ-040**: When the quiz starts, or the streamer adds a quiz reward on the page, the quiz shall create each reward missing from Twitch as a reward that asks the viewer for text, and keep its ID with its settings.
+- [x] **QZ-041**: When the streamer changes a quiz reward's name or cost on the page, the quiz shall update the reward in Twitch.
+- [x] **QZ-042**: When the streamer removes a quiz reward on the page, the quiz shall delete the reward in Twitch.
+- [x] **QZ-043**: The quiz shall change or delete only rewards it created.
+- [x] **QZ-044**: When a round opens, the quiz shall pause every quiz reward, and when it closes, unpause them.
+- [x] **QZ-045**: When the quiz starts, it shall unpause every quiz reward.
+- [x] **QZ-046**: If Twitch refuses to create, update, delete or pause a reward, then the quiz shall log it once, without viewer names or IDs, and carry on.
 
 ## Questions and the trivia service
 
-- [ ] **QZ-047**: The quiz shall support own questions, each with a question, an answer, extra accepted answers, hint phrases, a category, stars as any whole number from one, and whether it is a quote.
-- [ ] **QZ-048**: The quiz shall fetch trivia from the Open Trivia Database, mapping easy, medium and hard to one, two and three stars, and shall decode the HTML entities in what it receives.
-- [ ] **QZ-049**: If the trivia service cannot be reached, answers badly or is turned off on the page, then the quiz shall log it once and use own questions only.
-- [ ] **QZ-050**: The quiz shall send the trivia service nothing from the streamer's machine or channel.
+- [x] **QZ-047**: The quiz shall support own questions, each with a question, an answer, extra accepted answers, hint phrases, a category, stars as any whole number from one, and whether it is a quote.
+- [x] **QZ-048**: The quiz shall fetch trivia from the Open Trivia Database, mapping easy, medium and hard to one, two and three stars, decode what it receives, and show the question's choices in chat with it.
+- [x] **QZ-049**: If the trivia service cannot be reached, answers badly or is turned off on the page, then the quiz shall log it once and use own questions only.
+- [x] **QZ-050**: The quiz shall send the trivia service nothing from the streamer's machine or channel.
 
 ## The page
 
-- [ ] **QZ-051**: The quiz shall serve its page on Firebot's web server at `/integrations/quiz/`.
-- [ ] **QZ-052**: The quiz shall answer a request for the page, or one that changes data, only when it comes from the streaming machine itself.
-- [ ] **QZ-053**: The quiz shall accept a change made on the page only from a page it served, and shall reject one that carries any other origin.
-- [ ] **QZ-054**: The page shall let the streamer add, edit and delete own questions, with every field in QZ-047.
-- [ ] **QZ-055**: The page shall let the streamer set the time between rounds, the round length, the hint interval, the weight of own questions, the worth of a star level and the quiz rewards, and turn the trivia service and the whole quiz on or off.
-- [ ] **QZ-056**: The page shall show the open round and the last winners.
-- [ ] **QZ-057**: The quiz shall reject a change that is not valid, such as a question without an answer or a star level below one, and say why on the page.
-- [ ] **QZ-058**: The page shall not show viewer user IDs, and shall show a question's answer only to the streamer on the page itself, never in chat before the round ends.
+- [x] **QZ-051**: The quiz shall serve its page on Firebot's web server at `/integrations/quiz/`.
+- [x] **QZ-052**: The quiz shall answer a request for the page, or one that changes data, only when it comes from the streaming machine itself.
+- [x] **QZ-053**: The quiz shall accept a change made on the page only from a page it served, and shall reject one that carries any other origin.
+- [x] **QZ-054**: The page shall let the streamer add, edit and delete own questions, with every field in QZ-047.
+- [x] **QZ-055**: The page shall let the streamer set the time between rounds, the round length, the hint interval, the weight of own questions, the worth of a star level, the accounts that cannot win and the quiz rewards, and turn the trivia service and the whole quiz on or off.
+- [x] **QZ-056**: The page shall show the open round and the last winners.
+- [x] **QZ-057**: The quiz shall reject a change that is not valid, such as a question without an answer or a star level below one, and say why on the page.
+- [x] **QZ-058**: The page shall not show viewer user IDs, and shall show a question's answer only to the streamer on the page itself, never in chat before the round ends.
 
 ## Changes elsewhere
 

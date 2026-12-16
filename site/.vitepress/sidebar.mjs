@@ -14,5 +14,12 @@ export default [
       { text: "Data and troubleshooting", link: "/leaderboard/data" },
     ],
   },
+  {
+    text: "Quiz",
+    items: [
+      { text: "Setup", link: "/quiz/" },
+      { text: "Quiz page", link: "/quiz/manage-page" },
+    ],
+  },
   { text: "Countdown", link: "/countdown" },
 ];

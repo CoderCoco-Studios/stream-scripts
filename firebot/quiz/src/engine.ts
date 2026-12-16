@@ -1,0 +1,275 @@
+// The quiz: when a round starts, what it asks, and who wins. Everything outside it (chat, Twitch,
+// the points history) is reached through `Deps`.
+import { chooseSource, matchCategory, nearestStars, pickOwn, type Question } from "./choose";
+import type { Chatter, Deps, QuizData } from "./model";
+import { speedScaled, worth } from "./scoring";
+import { isCorrect, letterHint, shuffledOrder } from "./text";
+
+const MINUTE = 60 * 1000;
+const TICK_MS = 10 * 1000;
+const CHAT_WITHIN_MS = 5 * MINUTE;
+const LINE_LIMIT = 5;
+const SERVICE_STARS = [1, 2, 3];
+
+interface Round {
+  question: Question;
+  startedAt: number;
+  order: number[];
+  timers: ReturnType<typeof setTimeout>[];
+  over: boolean;
+}
+
+interface Redemption {
+  who: Chatter;
+  stars: number;
+  category: string;
+}
+
+export interface Redeemed {
+  userId: string;
+  username: string;
+  display: string;
+  text: string;
+  rewardId: string;
+}
+
+const starText = (stars: number): string => (stars <= 5 ? "★".repeat(stars) : `${stars}★`);
+
+export class Quiz {
+  private round: Round | undefined;
+  private line: Redemption[] = [];
+  private asked = new Set<string>();
+  private lastChat = 0;
+  private nextAt = 0;
+  private live = false;
+  private ticker: ReturnType<typeof setInterval> | undefined;
+  private starting = false;
+  // Answers are checked one at a time, in the order they arrived.
+  private checks: Promise<void> = Promise.resolve();
+
+  constructor(
+    readonly data: QuizData,
+    private readonly deps: Deps,
+  ) {}
+
+  // @spec QZ-045, QZ-005
+  async start(): Promise<void> {
+    this.deps.setRewardsPaused(false);
+    this.live = await this.deps.isLive();
+    this.nextAt = this.deps.now() + this.data.settings.intervalMinutes * MINUTE;
+    this.ticker = setInterval(() => void this.tick(), TICK_MS);
+  }
+
+  // @spec QZ-026
+  stop(): void {
+    if (this.ticker) clearInterval(this.ticker);
+    this.ticker = undefined;
+    this.round?.timers.forEach(clearTimeout);
+    this.round = undefined;
+  }
+
+  // What the page shows of the open round.
+  get open(): { question: Question; startedAt: number } | undefined {
+    return this.round && { question: this.round.question, startedAt: this.round.startedAt };
+  }
+
+  // A stream starts when it goes live and ends when it goes offline; either way what was asked is forgotten.
+  // @spec QZ-029
+  onStream(live: boolean): void {
+    this.live = live;
+    this.asked = new Set();
+  }
+
+  // @spec QZ-015, QZ-018, QZ-021
+  onChat(chatter: Chatter): void {
+    const at = this.deps.now();
+    this.lastChat = at;
+    const round = this.round;
+    if (!round || round.over || !isCorrect(chatter.text, round.question)) return;
+    this.checks = this.checks.then(async () => {
+      if (this.round !== round || round.over) return;
+      if (await this.deps.isBarred(chatter)) return;
+      if (this.round !== round || round.over) return;
+      this.win(round, chatter, at);
+    });
+  }
+
+  // The quiz never cancels or refunds a redemption: it only reads it.
+  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038
+  async onRedemption(redeemed: Redeemed): Promise<void> {
+    const reward = this.data.settings.rewards.find(({ id }) => id !== undefined && id === redeemed.rewardId);
+    if (!reward || !this.data.settings.enabled) return;
+    const who: Chatter = { ...redeemed };
+    if (await this.deps.isBarred(who)) return;
+    const category = matchCategory(redeemed.text, this.categories());
+    if (!category) {
+      this.deps.say(`I don't know that category. Try one of: ${this.categories().join(", ")}.`);
+      return;
+    }
+    const redemption = { who, stars: reward.stars, category };
+    if (this.round || this.starting) {
+      if (this.line.length >= LINE_LIMIT) {
+        this.deps.say("The quiz line is full, so that one couldn't join. Try again after this round.");
+        return;
+      }
+      this.line.push(redemption);
+      return;
+    }
+    await this.begin({ stars: reward.stars, category }, redemption);
+  }
+
+  private categories(): string[] {
+    const own = this.data.questions.map(({ category }) => category);
+    const service = this.data.settings.serviceOn ? this.deps.serviceCategories() : [];
+    return [...new Set([...own, ...service])];
+  }
+
+  // @spec QZ-005, QZ-006, QZ-009
+  private async tick(): Promise<void> {
+    const { settings } = this.data;
+    if (!settings.enabled || !this.live || this.round || this.starting) return;
+    if (this.deps.now() < this.nextAt) return;
+    if (this.deps.now() - this.lastChat > CHAT_WITHIN_MS) {
+      this.nextAt = this.deps.now() + CHAT_WITHIN_MS;
+      return;
+    }
+    await this.begin({});
+  }
+
+  // Finds a question and opens the round, or says why not.
+  // @spec QZ-002, QZ-027, QZ-031, QZ-035, QZ-036
+  private async begin(wanted: { stars?: number; category?: string }, redemption?: Redemption): Promise<void> {
+    if (!this.deps.ready()) {
+      this.nextAt = this.deps.now() + this.data.settings.intervalMinutes * MINUTE;
+      return;
+    }
+    this.starting = true;
+    try {
+      const found = await this.find(wanted);
+      if (!found) {
+        const everyOneAsked = this.data.questions.length > 0 || this.data.settings.serviceOn;
+        this.deps.say(
+          redemption || !everyOneAsked
+            ? "I have no question for that right now."
+            : "I've asked every question I have this stream, so no more quizzes until the next one.",
+        );
+        this.nextAt = this.deps.now() + this.data.settings.intervalMinutes * MINUTE;
+        return;
+      }
+      this.open_(found.question, found.note);
+    } finally {
+      this.starting = false;
+    }
+    if (!this.round) await this.next();
+  }
+
+  private async find(wanted: { stars?: number; category?: string }): Promise<{ question: Question; note?: string } | undefined> {
+    const { settings } = this.data;
+    let stars = wanted.stars;
+    let note: string | undefined;
+    if (stars !== undefined) {
+      const ownStars = this.data.questions
+        .filter((q) => !this.asked.has(q.id) && pickOwn([q], { category: wanted.category }, this.asked))
+        .map((q) => q.stars);
+      const available = [...new Set([...ownStars, ...(settings.serviceOn ? SERVICE_STARS : [])])];
+      const nearest = nearestStars(stars, available);
+      if (nearest === undefined) return undefined;
+      if (nearest !== stars) note = `No ${stars}★ question in ${wanted.category}, so here is a ${nearest}★ one.`;
+      stars = nearest;
+    }
+    const target = { stars, category: wanted.category };
+    const ownPick = () => pickOwn(this.data.questions, target, this.asked);
+    const serviceOk =
+      settings.serviceOn &&
+      (stars === undefined || SERVICE_STARS.includes(stars)) &&
+      (wanted.category === undefined || this.deps.serviceCategories().includes(wanted.category));
+    const source = chooseSource({ own: !!ownPick(), service: serviceOk, weight: settings.ownWeight, random: this.deps.random });
+    const tries = source === "own" ? ["own", "service"] : source === "service" ? ["service", "own"] : [];
+    for (const kind of tries) {
+      const question = kind === "own" ? ownPick() : serviceOk ? await this.deps.serviceQuestion(target, this.asked) : undefined;
+      if (question) return { question, note };
+    }
+    return undefined;
+  }
+
+  // @spec QZ-008, QZ-010, QZ-014, QZ-044
+  private open_(question: Question, note?: string): void {
+    const { settings } = this.data;
+    const roundMs = settings.roundMinutes * MINUTE;
+    const hintMs = Math.max(1000, settings.hintMinutes * MINUTE);
+    const round: Round = {
+      question,
+      startedAt: this.deps.now(),
+      order: shuffledOrder(question.answer, this.deps.random),
+      timers: [],
+      over: false,
+    };
+    this.round = round;
+    this.asked.add(question.id);
+    if (question.source === "own") {
+      const own = this.data.questions.find(({ id }) => id === question.id);
+      if (own) own.lastAsked = new Date(this.deps.now()).toISOString();
+      this.deps.save(this.data);
+    }
+    this.nextAt = this.deps.now() + settings.intervalMinutes * MINUTE;
+    this.deps.setRewardsPaused(true);
+    const choices = question.choices?.length ? ` (${question.choices.join(" / ")})` : "";
+    if (note) this.deps.say(note);
+    this.deps.say(`🧠 Trivia ${starText(question.stars)} [${question.category}]: ${question.question}${choices}`);
+    const levels = Math.max(1, Math.floor(roundMs / hintMs));
+    for (let level = 1; level * hintMs < roundMs; level += 1) {
+      round.timers.push(
+        setTimeout(() => {
+          if (round.over) return;
+          const phrase = question.hints[level - 1];
+          this.deps.say(`💡 Hint ${level}: ${phrase ?? letterHint(question.answer, round.order, level, levels)}`);
+        }, level * hintMs),
+      );
+    }
+    round.timers.push(
+      setTimeout(() => {
+        if (round.over) return;
+        this.deps.say(`⏰ Time's up! The answer was: ${question.answer}`);
+        void this.close(round);
+      }, roundMs),
+    );
+  }
+
+  // @spec QZ-020, QZ-022, QZ-023, QZ-024, QZ-025
+  private win(round: Round, chatter: Chatter, at: number): void {
+    const { question } = round;
+    const elapsed = Math.max(0, at - round.startedAt);
+    const points = speedScaled(worth(question.stars, this.data.settings.worth), elapsed, this.data.settings.roundMinutes * MINUTE);
+    round.over = true;
+    const saved = this.deps.award({ userId: chatter.userId, user: chatter.display }, points, {
+      type: "quiz",
+      stars: question.stars,
+      category: question.category,
+      source: question.source,
+      seconds: Math.round(elapsed / 1000),
+    });
+    if (!saved) this.deps.log("a quiz win could not be recorded in the points history");
+    this.data.winners = [
+      { user: chatter.display, points, stars: question.stars, at: new Date(this.deps.now()).toISOString() },
+      ...this.data.winners,
+    ].slice(0, 10);
+    this.deps.save(this.data);
+    this.deps.say(`🎉 ${chatter.display} got it in ${Math.round(elapsed / 1000)}s and wins ${points} points! The answer was: ${question.answer}`);
+    void this.close(round);
+  }
+
+  private async close(round: Round): Promise<void> {
+    round.over = true;
+    round.timers.forEach(clearTimeout);
+    if (this.round !== round) return;
+    this.round = undefined;
+    this.deps.setRewardsPaused(false);
+    await this.next();
+  }
+
+  // The next redemption waiting, if any.
+  private async next(): Promise<void> {
+    const waiting = this.line.shift();
+    if (waiting) await this.begin({ stars: waiting.stars, category: waiting.category }, waiting);
+  }
+}

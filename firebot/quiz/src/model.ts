@@ -1,0 +1,72 @@
+// What the quiz keeps and what it needs from Firebot.
+import type { Question } from "./choose";
+
+export interface RewardSetting {
+  id?: string; // the reward's ID in Twitch, once the quiz has created it
+  name: string;
+  cost: number;
+  stars: number;
+}
+
+export interface Settings {
+  enabled: boolean;
+  serviceOn: boolean;
+  intervalMinutes: number;
+  roundMinutes: number;
+  hintMinutes: number;
+  ownWeight: number;
+  worth: Record<string, number>; // star level -> points, overriding 1,000 for each star
+  excluded: string[]; // lower-case usernames that cannot win or start a round
+  rewards: RewardSetting[];
+}
+
+export interface Winner {
+  user: string;
+  points: number;
+  stars: number;
+  at: string;
+}
+
+export interface QuizData {
+  settings: Settings;
+  questions: Question[];
+  winners: Winner[];
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  enabled: true,
+  serviceOn: true,
+  intervalMinutes: 40,
+  roundMinutes: 5,
+  hintMinutes: 1,
+  ownWeight: 3,
+  worth: {},
+  excluded: [],
+  rewards: [],
+};
+
+export interface Chatter {
+  userId: string;
+  username: string;
+  display: string;
+  text: string;
+}
+
+export interface Deps {
+  now(): number;
+  random(): number;
+  say(message: string): void;
+  log(message: string): void;
+  // Whether the leaderboard service is there to record points.
+  ready(): boolean;
+  // Records the points; false when the service could not.
+  award(winner: { userId: string; user: string }, points: number, data: Record<string, unknown>): boolean;
+  setRewardsPaused(paused: boolean): void;
+  // A question from the trivia service, never one in `asked`.
+  serviceQuestion(wanted: { stars?: number; category?: string }, asked: Set<string>): Promise<Question | undefined>;
+  serviceCategories(): string[];
+  isLive(): Promise<boolean>;
+  // The streamer, the bot account, a Known Bot or someone the streamer excluded.
+  isBarred(who: { userId: string; username: string }): Promise<boolean>;
+  save(data: QuizData): void;
+}

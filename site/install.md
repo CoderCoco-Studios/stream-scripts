@@ -8,7 +8,7 @@ curl.exe -fsSL -o "$env:TEMP\install.cmd" https://github.com/CoderCoco-Studios/s
 
 The scripts go into the `scripts` folder of the logged-in Firebot profile. The installer
 overwrites files named like the ones it ships (`countdown-start.js`, `countdown-tick.js`,
-`leaderboard.js`, `leaderboard-service.js`, `leaderboard.firebotsetup`) and removes ones it shipped earlier; other files are left alone. The download
+`leaderboard.js`, `leaderboard-service.js`, `quiz.js`, `leaderboard.firebotsetup`) and removes ones it shipped earlier; other files are left alone. The download
 needs the repository to be public.
 
 ## Turn on custom scripts
@@ -47,8 +47,8 @@ installer says so and skips the tag; run it again with Firebot closed.
 
 ### Startup scripts
 
-Firebot has to start `leaderboard-service.js` itself, so on Firebot 5.67 and later the installer adds it to the profile's
-plugins (a **Leaderboard Service** entry with no settings). Close Firebot before running
+Firebot has to start `leaderboard-service.js` and `quiz.js` itself, so on Firebot 5.67 and later the installer adds each to the
+profile's plugins (a **Leaderboard Service** entry and a **Quiz** entry, with no settings). Close Firebot before running
 the installer: Firebot rewrites its own files while it runs, so with Firebot open the installer
 skips this step and says so; run it again with Firebot closed. It adds the entry once, leaves
 everything else in `plugins.json` as it was, and does nothing if the script is already there.
@@ -57,7 +57,7 @@ Restart Firebot afterwards.
 If the installer cannot read the profile's `plugins.json`, it leaves the file untouched and tells
 you to add the script yourself. On Firebot 5.66 or earlier the installer does not know the
 difference and reports success, but Firebot ignores the file, so add the script yourself. If you
-delete the **Leaderboard Service** plugin on purpose, the installer does not add it back; see
+delete the **Leaderboard Service** or **Quiz** plugin on purpose, the installer does not add it back; see
 [Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
 
 ### Remove an import

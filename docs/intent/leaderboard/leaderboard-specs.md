@@ -161,8 +161,7 @@
 - [x] **LB-098**: When lurk points are awarded, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
 - [x] **LB-126**: The leaderboard script shall keep each viewer's last-seen lurk time in the `lurk_seen` table of the database, so that it survives a Firebot restart.
 - [x] **LB-127**: If a viewer Twitch lists in chat has no last-seen time, or was last seen more than 2 minutes ago, then the leaderboard script shall award that viewer no lurk points and set their last-seen time to now.
-- [x] **LB-128**: When a lurk run reads the chatter list, the leaderboard script shall remove the last-seen time of every viewer Twitch no longer lists and of every listed viewer who may not be awarded (LB-092).
-- [x] **LB-129**: If Twitch reports the stream offline when a lurk run reads the stream status, then the leaderboard script shall remove every last-seen time.
+- [x] **LB-128**: When a lurk run reads a chatter list that holds anyone who can be awarded, the leaderboard script shall remove the last-seen time of every viewer Twitch no longer lists and of every listed viewer who may not be awarded (LB-092).
 - [ ] **LB-130**: When the Twitch stream started event or the stream ended event runs the script, the leaderboard script shall remove every last-seen lurk time.
 - [ ] **LB-131**: The leaderboard script shall treat a viewer as a known bot when Firebot's Roles & Ranks restriction for the Known Bot role (`viewerlistbot`), run through the restriction manager the script is given for that viewer's Twitch user ID, succeeds.
 - [ ] **LB-132**: The leaderboard script shall keep each known bot answer in memory shared between runs for 24 hours, by Twitch user ID, and shall not keep an answer that failed or was not given within 3 seconds.

@@ -185,8 +185,8 @@ button with Lurk points on changes nothing, so no viewer can trigger an award. L
 same effect as End stream or Giveaway is an error. Twitch events ignore the parameter.
 
 A Stream Started or Stream Ended event clears `lurk_seen`, so the next stream starts every viewer
-afresh; a run that finds the stream offline, as a scheduled effect list can, clears it too.
-Nothing is awarded unless Twitch reports the stream live. Both the stream status and the chatter
+afresh. A run that cannot confirm the stream is live leaves it alone, so a failed lookup in the
+middle of a stream loses nothing. Nothing is awarded unless Twitch reports the stream live. Both the stream status and the chatter
 list must arrive within 5 seconds; they are asked for together, which keeps the run inside
 Firebot's 10 seconds. Firebot returns an empty chatter list when its request fails, and a run
 that reads no chatters changes nothing, so a failed lookup neither pays nor forgets: the next

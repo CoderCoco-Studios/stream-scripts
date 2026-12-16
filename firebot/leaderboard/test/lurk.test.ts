@@ -388,16 +388,20 @@ describe("lurk points", () => {
     expect(Object.keys(seen())).toEqual(["id-amy"]);
   });
 
-  // @spec LB-129
-  it("LB-129: removes every last-seen time when the stream is found offline", async () => {
+  // @spec LB-094, LB-095
+  it.each([
+    ["offline", async () => null],
+    [
+      "unreadable",
+      async () => {
+        throw new Error("no");
+      },
+    ],
+  ])("LB-094: leaves every last-seen time alone when the stream is %s", async (_, answer) => {
     await lurk();
-    getStream = vi.fn(async () => null);
+    getStream = vi.fn(answer);
     after(MINUTE);
     expect(await lurk()).toEqual({ success: true, effects: [] });
-    expect(seen()).toEqual({});
-    getStream = vi.fn(async () => ({ startDate: new Date(START - MINUTE) }));
-    after(MINUTE);
-    await lurk();
-    expect(awards()).toHaveLength(0);
+    expect(Object.keys(seen()).sort()).toEqual(["id-amy", "id-bob"]);
   });
 });

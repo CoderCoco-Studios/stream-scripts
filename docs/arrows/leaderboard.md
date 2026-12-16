@@ -15,7 +15,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 - docs/intent/leaderboard/leaderboard-design.md
 
 ### EARS
-- docs/intent/leaderboard/leaderboard-specs.md (125 specs, `LB-*`)
+- docs/intent/leaderboard/leaderboard-specs.md (135 specs, `LB-*`)
 
 ### Tests
 - firebot/leaderboard/test/leaderboard.test.ts
@@ -82,13 +82,13 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Stream start and dialog failures | LB-051 to LB-054 | 4 | 0 | 0 |
 | Monthly leaderboard | LB-055 to LB-058 | 4 | 0 | 0 |
 | Giveaway | LB-059 to LB-077 | 19 | 0 | 0 |
-| Firebot setup file | LB-078 to LB-090, LB-101 | 14 | 0 | 0 |
+| Firebot setup file | LB-078 to LB-090, LB-101, LB-118 to LB-121 | 18 | 0 | 0 |
 | Streaks | LB-099, LB-100 | 2 | 0 | 0 |
-| Lurk points | LB-091 to LB-098, LB-126 to LB-136 | 12 | 0 | 7 |
+| Lurk points | LB-091 to LB-098, LB-126 to LB-128, LB-130 to LB-136 | 11 | 0 | 7 |
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
 | Giveaway activity | LB-112 to LB-117 | 6 | 0 | 0 |
 
-**Summary:** 125 of 125 specs implemented.
+**Summary:** 128 of 135 specs implemented, 7 gaps.
 
 ## Key Findings
 

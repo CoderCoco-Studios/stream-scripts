@@ -72,8 +72,30 @@ describe("quiz rewards", () => {
   it("pauses and unpauses every reward it made", async () => {
     const { full, updated } = api();
     pauseRewards(full, [{ key: "a", id: "a", name: "A", cost: 1, stars: 1 }, { key: "b", name: "B", cost: 1, stars: 1 }], true, vi.fn());
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(updated.map(({ id, isPaused }) => [id, isPaused])).toEqual([["a", true]]);
+  });
+
+  // @spec QZ-045
+  it("applies a pause after an earlier, slower sync, so the sync cannot unpause the rewards afterwards", async () => {
+    const applied: boolean[] = [];
+    let slow = true;
+    const { full } = api({
+      updateCustomChannelReward: async (reward) => {
+        if (slow) {
+          slow = false;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        applied.push(reward.isPaused);
+        return true;
+      },
+    });
+    const rewards: RewardSetting[] = [{ key: "a", id: "a", name: "A", cost: 1, stars: 1 }];
+    const sync = syncRewards(full, rewards, vi.fn(), false);
+    pauseRewards(full, rewards, true, vi.fn());
+    await sync;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(applied).toEqual([false, true]);
   });
 
   // @spec QZ-046

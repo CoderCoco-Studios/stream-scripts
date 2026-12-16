@@ -82,7 +82,7 @@ counts towards the giveaway. The standings page lists quiz points as their own c
 
 ## Redemptions
 
-The streamer creates a channel point reward that asks the viewer for text, and tells the quiz which
+The streamer creates a channel point reward in Firebot that asks the viewer for text, and tells the quiz which
 reward it is on the page. The viewer types a category. The amount they spent picks the stars from
 tiers the streamer sets on the page, such as "up to 500 channel points: 1 star, up to 1,000: 2 stars".
 A cost above the highest tier uses the highest tier's stars.
@@ -94,6 +94,14 @@ A cost above the highest tier uses the highest tier's stars.
 | The category is not recognised | The bot says so and lists the categories. The redemption is not asked again |
 | No question has those stars in that category | The bot picks the nearest star level that has one and says so |
 | No question can be found at all | The bot says so in chat |
+
+**Pausing the reward.** While a round is open the quiz pauses the quiz reward, so viewers see it
+as paused and cannot redeem it, and it unpauses the reward when the round closes. The reward is
+paused, not disabled, so it stays visible. It also unpauses the reward when it starts, so a Firebot
+that closed mid-round does not leave it paused. Twitch lets only the app that created a reward
+change it, so this works for a reward created in Firebot. For any other reward, or when Twitch
+refuses, the quiz logs it once and relies on the waiting line above. A redemption made in the moment
+before the pause still waits in the line.
 
 Refunding a redemption is the streamer's to do in Twitch. The quiz does not cancel one.
 
@@ -157,6 +165,7 @@ both share one stylesheet and layout, so the two read as one site.
 | Where it lives | A script of its own | Inside the leaderboard service | The quiz changes for its own reasons, and the service owns the history and nothing else |
 | How points are stored | Leaderboard records, written through the service | Quiz's own history | The giveaway and standings then include them with no second tally |
 | Star scale | Open ended, 1,000 per star | A fixed five-level table | The streamer adds levels as they go, and points follow with no setup |
+| Closing the reward | Pause it while a round is open, with the waiting line as the fallback | Only the waiting line; disabling the reward | Viewers can't spend points on a quiz that can't start, a paused reward stays visible, and the line covers rewards Firebot didn't create |
 | Hints | The streamer's hint phrases when a question has them, letters of the answer revealed over time otherwise | Letters only; written hints required on every question | Phrases let the streamer give clues without handing out the answer, and letters keep any question, including trivia from the service, playable |
 | Speed | Linear, from full to half | Fixed worth | Rewards quick answers without making a late correct one worthless |
 | Choosing | Weighted towards the streamer's own questions, which rotate; nothing repeats within a stream | Uniform random choice | The streamer's own questions are the point of the quiz, and rotating them keeps every one in play |

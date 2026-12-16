@@ -109,8 +109,22 @@ category, a star level (any whole number from one up, so the streamer can add a 
 as they go) and whether it is a quote. They are kept in the quiz's script data folder, which
 installing an update leaves alone.
 
-A question the streamer's own set has is never repeated until all of them in that star level and
-category have been used. The trivia service is asked for a fresh batch each time it runs dry.
+**Choosing a question.** When a round starts, the quiz first picks where the question comes from,
+the streamer's own questions or the trivia service, at random and weighted towards the streamer's
+own: by default three times as likely, a ratio the streamer can change on the page. The weight
+applies only when both have a question that fits, so a category the streamer has no question for
+comes from the trivia service.
+
+The streamer's own questions go on a rotation. Within a star level and category, the quiz picks
+the question asked longest ago, or never asked, so every question is used once before any is used
+again, across streams. When it was last asked is kept with the questions, in the quiz's script
+data folder.
+
+No question is asked twice in one stream, from either source. A stream starts when the stream goes
+live and ends when it goes offline, and the quiz keeps what it asked in that stream in memory. A
+question from the trivia service that was already asked is skipped for another, and the service is
+asked for a fresh batch when a batch runs dry. If every question that fits has already been asked
+this stream, the bot says so in chat and no round starts.
 
 ## The page
 
@@ -118,7 +132,7 @@ The quiz serves its own page on Firebot's web server, at `/integrations/quiz/`, 
 requests from the streaming machine, as the standings page does. On it the streamer:
 
 - adds, edits and deletes their own questions, with stars, category, quote and hint phrases;
-- sets how often questions come, how long a round lasts, the hint interval, the worth of each star
+- sets how often questions come, how long a round lasts, the hint interval, how much more often their own questions come up, the worth of each star
   level, the redemption reward and its cost tiers;
 - turns the trivia service on or off, and the whole quiz on or off;
 - sees the open round and the last winners.
@@ -145,4 +159,5 @@ both share one stylesheet and layout, so the two read as one site.
 | Star scale | Open ended, 1,000 per star | A fixed five-level table | The streamer adds levels as they go, and points follow with no setup |
 | Hints | The streamer's hint phrases when a question has them, letters of the answer revealed over time otherwise | Letters only; written hints required on every question | Phrases let the streamer give clues without handing out the answer, and letters keep any question, including trivia from the service, playable |
 | Speed | Linear, from full to half | Fixed worth | Rewards quick answers without making a late correct one worthless |
+| Choosing | Weighted towards the streamer's own questions, which rotate; nothing repeats within a stream | Uniform random choice | The streamer's own questions are the point of the quiz, and rotating them keeps every one in play |
 | Trivia source | Open Trivia Database plus the streamer's own | Only one of them | The service needs no setup, and the streamer's own are about the channel |

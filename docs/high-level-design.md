@@ -75,6 +75,7 @@ flowchart LR
 | countdown | [design](intent/countdown/countdown-design.md) | [`CD-*`](intent/countdown/countdown-specs.md) |
 | leaderboard | [design](intent/leaderboard/leaderboard-design.md) | [`LB-*`](intent/leaderboard/leaderboard-specs.md) |
 | leaderboard service | [design](intent/leaderboard-service/leaderboard-service-design.md) | [`LBS-*`](intent/leaderboard-service/leaderboard-service-specs.md) |
+| placement rewards | [design](intent/placement-rewards/placement-rewards-design.md) | [`LBR-*`](intent/placement-rewards/placement-rewards-specs.md) |
 | quiz | [design](intent/quiz/quiz-design.md) | [`QZ-*`](intent/quiz/quiz-specs.md) |
 | installer | [design](intent/installer/installer-design.md) | [`INST-*`](intent/installer/installer-specs.md) |
 | release | [design](intent/release/release-design.md) | [`REL-*`](intent/release/release-specs.md) |

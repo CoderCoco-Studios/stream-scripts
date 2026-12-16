@@ -1,5 +1,6 @@
 // The quiz: a Firebot startup script that hears chat and channel point redemptions, posts
 // questions and hints as the bot, and records each winner as leaderboard points.
+import { VERSION } from "./version";
 import { randomUUID } from "node:crypto";
 import { Quiz } from "./engine";
 import { loadData, saveData, type Loaded } from "./data";
@@ -56,7 +57,7 @@ export function getScriptManifest() {
     description:
       "Posts a trivia question every so often and gives leaderboard points to the first viewer to answer it. Manage it at http://localhost:7472/integrations/quiz/.",
     author: "me",
-    version: "1.0",
+    version: VERSION,
     startupOnly: true,
   };
 }

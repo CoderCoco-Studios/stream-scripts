@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "esbuild quiz=src/quiz.ts --bundle --platform=node --format=cjs --target=node18 --outdir=dist"
+    "build": "node ../build.mjs quiz=src/quiz.ts --bundle --platform=node --format=cjs --target=node18"
   },
   "devDependencies": {
     "@types/node": "^18.19.130",

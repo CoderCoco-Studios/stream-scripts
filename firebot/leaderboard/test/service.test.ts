@@ -960,4 +960,26 @@ describe("page behaviour", () => {
     expect(Object.keys(policy).filter((directive) => directive.endsWith("-src")).sort()).toEqual(["default-src", "style-src"]);
     expect(res.headers["cache-control"]).toMatch(/no-store/);
   });
+
+describe("placement rewards", () => {
+  // @spec LBR-020
+  it("starts managing the rewards without stopping the service when that fails", async () => {
+    const on = vi.fn(() => {
+      throw new Error("no events");
+    });
+    await service.run({
+      scriptDataDir: serviceDir,
+      modules: {
+        logger,
+        httpServer: { registerCustomRoute },
+        eventManager: { on },
+        twitchApi: { channelRewards: { getCustomChannelRewards: vi.fn(), updateCustomChannelReward: vi.fn() } },
+      },
+    } as never);
+    expect(on).toHaveBeenCalledWith("event-triggered", expect.any(Function));
+    expect(handle().contract).toBe(1);
+    expect(errorsLogged().join(" ")).toContain("placement rewards");
+  });
+});
+
 });

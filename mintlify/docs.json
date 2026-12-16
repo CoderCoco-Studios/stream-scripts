@@ -11,6 +11,7 @@
             "pages": [
               "leaderboard/index",
               "leaderboard/points",
+              "leaderboard/placement-rewards",
               "leaderboard/fishing",
               "leaderboard/giveaway",
               "leaderboard/ending-a-stream",

@@ -111,6 +111,13 @@ export function notDrawnMessage(practice: boolean): string {
   return practice ? `${PRACTICE} ${message}` : message;
 }
 
+// @spec LB-135
+export function botsNotCheckedMessage(practice: boolean): string {
+  const message =
+    "The giveaway draw did not happen: Firebot could not check which viewers are known bots. Try again in a moment.";
+  return practice ? `${PRACTICE} ${message}` : message;
+}
+
 // Names no random winner, so nobody is told they won something that was not saved.
 // @spec LB-073
 export function practiceMessage(month: Month, eligible: RankedViewer[]): string {

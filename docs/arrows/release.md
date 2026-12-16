@@ -15,14 +15,16 @@ Builds, tests and publishes the scripts as a GitHub release.
 - docs/intent/release/release-design.md
 
 ### EARS
-- docs/intent/release/release-specs.md (12 specs, `REL-*`)
+- docs/intent/release/release-specs.md (15 specs, `REL-*`)
 
 ### Tests
 - tools/release.test.mjs
+- tools/version-stamp.test.mjs
 
 ### Code
 - .github/workflows/release.yml
 - tools/release.mjs
+- firebot/build.mjs
 - cliff.toml
 - .github/workflows/ci.yml (`test` job)
 
@@ -38,9 +40,9 @@ Builds, tests and publishes the scripts as a GitHub release.
 
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
-| Publish | REL-001 to REL-012 | 12 | 0 | 0 |
+| Publish | REL-001 to REL-015 | 15 | 0 | 0 |
 
-**Summary:** 12 of 12 specs implemented.
+**Summary:** 15 of 15 specs implemented.
 
 ## Key Findings
 

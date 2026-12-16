@@ -6,6 +6,7 @@ export default [
     items: [
       { text: "Setup", link: "/leaderboard/" },
       { text: "Points", link: "/leaderboard/points" },
+      { text: "Placement rewards", link: "/leaderboard/placement-rewards" },
       { text: "Fishing points", link: "/leaderboard/fishing" },
       { text: "Giveaway", link: "/leaderboard/giveaway" },
       { text: "Ending a stream", link: "/leaderboard/ending-a-stream" },

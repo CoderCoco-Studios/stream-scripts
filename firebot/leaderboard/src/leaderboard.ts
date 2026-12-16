@@ -16,6 +16,7 @@ import {
 } from "./firebot";
 import { parseCatch, type Catch } from "./fishing";
 import {
+  botsNotCheckedMessage,
   drawWinners,
   eligibleViewers,
   nobodyMessage,
@@ -25,8 +26,18 @@ import {
   savedGiveaway,
   winnersMessage,
 } from "./giveaway";
-import { awardLurk, isLurkDue } from "./lurk";
+import {
+  DRAW_CHECK_MS,
+  LURK_CHECK_MS,
+  LURK_CHECKS_PER_RUN,
+  canCheckKnownBots,
+  isKnownBot,
+  keptAnswer,
+  knownBotAnswers,
+} from "./knownbots";
+import { awardLurk, forgetLurkSeen } from "./lurk";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
+import { VERSION } from "./version";
 import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
 import { standings, type Standing } from "./ranking";
 import {
@@ -117,7 +128,7 @@ export function getScriptManifest() {
     description:
       "Awards points for first, second and third redemptions, chatting, lurking, fishing, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
     author: "me",
-    version: "1.0",
+    version: VERSION,
   };
 }
 
@@ -177,7 +188,7 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       default: false,
       title: "Lurk points",
       description:
-        "On a timer: give everyone in chat 50 points while you are live, at most once every 10 minutes. Ignored on events",
+        "On a timer that runs every 60 seconds: give everyone in chat 5 points for each minute they are there while you are live. Known Bots earn nothing. Ignored on events",
     },
     fishingBot: {
       type: "string",
@@ -420,6 +431,8 @@ async function performCatch(
   const { id: userId, username, displayName } = viewer;
   if (isOwnAccount(runRequest, userId, username) || isFishingBot(runRequest, username)) return unchanged(measurements);
   if (isExcluded(parameters.excludedUsers, [username, displayName])) return unchanged(measurements);
+  const bot = isKnownBot(modules, { userId, username });
+  if (typeof bot === "boolean" ? bot : await bot) return unchanged(measurements);
 
   const sqlite = await openTimed(measurements);
   measurements.records = timed(measurements, () =>
@@ -432,9 +445,14 @@ async function performCatch(
 
 // The fishing bot's messages are read for catches. Anyone else's count as chat.
 // @spec LB-104, LB-105, LB-108
-async function performMessage(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+async function performMessage(
+  runRequest: RunRequest,
+  measurements: Measurements,
+  arrivedAt: Date,
+  bot: boolean | Promise<boolean>,
+): Promise<ScriptResult> {
   const { type, metadata } = runRequest.trigger;
-  if (!isFishingBot(runRequest, metadata.username)) return await performChat(runRequest, measurements);
+  if (!isFishingBot(runRequest, metadata.username)) return await performChat(runRequest, measurements, arrivedAt, bot);
   const caught = type === "event" ? parseCatch(metadata.eventData?.messageText) : undefined;
   return caught ? await performCatch(runRequest, caught, measurements) : unchanged(measurements);
 }
@@ -455,24 +473,46 @@ function noteActivity(
   return nothing();
 }
 
-// @spec LB-114, LB-116
-async function performRedemption(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+// @spec LB-114, LB-116, LB-137
+async function performRedemption(runRequest: RunRequest, measurements: Measurements, arrivedAt: Date): Promise<ScriptResult> {
   const viewer = chatterOf(runRequest);
   if (!viewer || isFishingBot(runRequest, runRequest.trigger.metadata.username)) return unchanged(measurements);
-  const arrivedAt = new Date();
   const sqlite = await openTimed(measurements);
   return noteActivity(sqlite, runRequest.scriptDataDir, viewer.userId, arrivedAt, measurements);
 }
 
-// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051, LB-113, LB-116
-async function performChat(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+// `arrivedAt` is taken before any wait: the message is timed from when it arrived, not from when it
+// is counted. A `bot` still being looked up takes the message's place in the queue at once.
+// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051, LB-113, LB-116, LB-137
+async function performChat(
+  runRequest: RunRequest,
+  measurements: Measurements,
+  arrivedAt: Date,
+  bot: boolean | Promise<boolean>,
+): Promise<ScriptResult> {
   const chatter = chatterOf(runRequest);
-  if (!chatter) return unchanged(measurements);
-  // Taken before any wait: the message is timed from when it arrived, not from when it is counted.
-  const arrivedAt = new Date();
+  if (!chatter || bot === true) return unchanged(measurements);
 
   const dataDir = runRequest.scriptDataDir;
   const sqlite = await openTimed(measurements);
+  const count = (stream: Awaited<ReturnType<typeof liveStream>>) =>
+    timed(measurements, () =>
+      updateStore(sqlite, dataDir, (db) => {
+        // Saved with whatever the message counts for, so that one write does both.
+        const noted = markActive(db, chatter.userId, arrivedAt);
+        const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
+        const result = startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
+        return noted || result ? { award: result?.award, records: countRecords(db) } : undefined;
+      }),
+    );
+  if (typeof bot !== "boolean") {
+    const waiting = await inArrivalOrder(Promise.all([bot, liveStream(runRequest.modules)]), ([isBot, stream]) =>
+      isBot ? undefined : count(stream),
+    );
+    if (!waiting) return unchanged(measurements);
+    measurements.records = waiting.records;
+    return { success: true, effects: waiting.award ? showAward(sqlite, runRequest, measurements) : [] };
+  }
   // Asked before Twitch is, so that most messages need no network call.
   const { due, active } = timed(measurements, () =>
     readStore(sqlite, dataDir, (db) => ({
@@ -484,17 +524,7 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
     return active ? unchanged(measurements) : noteActivity(sqlite, dataDir, chatter.userId, arrivedAt, measurements);
   }
   // The database is read afresh here, and nothing yields between that and the write.
-  const counted = await inArrivalOrder(liveStream(runRequest.modules), (stream) =>
-    timed(measurements, () =>
-      updateStore(sqlite, dataDir, (db) => {
-        // Saved with whatever the message counts for, so that one write does both.
-        const noted = markActive(db, chatter.userId, arrivedAt);
-        const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
-        const result = startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
-        return noted || result ? { award: result?.award, records: countRecords(db) } : undefined;
-      }),
-    ),
-  );
+  const counted = await inArrivalOrder(liveStream(runRequest.modules), count);
   if (!counted) return unchanged(measurements);
   measurements.records = counted.records;
   return { success: true, effects: counted.award ? showAward(sqlite, runRequest, measurements) : [] };
@@ -553,21 +583,32 @@ async function endAfterDialog(sqlite: SqlJsStatic, runRequest: RunRequest, sessi
   });
 }
 
-// @spec LB-052
+function nextLurkEpoch(): void {
+  const state = shared();
+  state.lurkEpoch = (state.lurkEpoch ?? 0) + 1;
+}
+
+// @spec LB-052, LB-130, LB-138
 async function performStreamStarted(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   if (runRequest.trigger.type !== "event") return nothing();
   forgetLiveStream();
+  nextLurkEpoch();
   const sqlite = await openTimed(measurements);
-  timed(measurements, () => updateStore(sqlite, runRequest.scriptDataDir, (db) => markStreamStarted(db, new Date())));
+  timed(measurements, () => {
+    updateStore(sqlite, runRequest.scriptDataDir, forgetLurkSeen);
+    return updateStore(sqlite, runRequest.scriptDataDir, (db) => markStreamStarted(db, new Date()));
+  });
   return nothing();
 }
 
-// @spec LB-041, LB-045, LB-046, LB-054
+// @spec LB-041, LB-045, LB-046, LB-054, LB-130, LB-138
 async function performStreamEnded(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   if (runRequest.trigger.type !== "event") return nothing();
   forgetLiveStream();
+  nextLurkEpoch();
   const sqlite = await openTimed(measurements);
   const session = timed(measurements, () => {
+    updateStore(sqlite, runRequest.scriptDataDir, forgetLurkSeen);
     updateStore(sqlite, runRequest.scriptDataDir, forgetStreamStarted);
     return readStore(sqlite, runRequest.scriptDataDir, currentSession);
   });
@@ -620,7 +661,7 @@ function parseGiveaway(value: unknown): GiveawayChoice | undefined {
 }
 
 // Draws a month's winners, or announces the ones already drawn. A manual trigger only practises.
-// @spec LB-059, LB-060, LB-069, LB-070, LB-072, LB-073, LB-074
+// @spec LB-059, LB-060, LB-069, LB-070, LB-072, LB-073, LB-074, LB-135
 async function performGiveaway(
   runRequest: RunRequest,
   choice: "current" | "previous",
@@ -638,33 +679,55 @@ async function performGiveaway(
   const barredNames = new Set([...excludedNames(parameters.excludedUsers), ...(fishingBot ? [fishingBot] : [])]);
   const excludedIds = await userIdsOf(runRequest.modules, [...barredNames]);
 
+  const modules = runRequest.modules;
+  const monthAt = (now: Date): Month => (choice === "current" ? monthOf(now) : monthBefore(monthOf(now)));
+  const rankedFor = (month: Month, records: ReturnType<typeof loadRecords>) =>
+    eligibleViewers(
+      records,
+      month,
+      countSupport,
+      readStore(sqlite, scriptDataDir, (db) => activeViewers(db, records, month)),
+      (userId, name) =>
+        !!excludedIds?.includes(userId) ||
+        isOwnAccount(runRequest, userId, name) ||
+        isFishingBot(runRequest, name) ||
+        isExcluded(parameters.excludedUsers, [name]),
+    );
+
+  // Known bots are asked about before the draw, as nothing may yield inside it. A result that is
+  // already saved is announced as it is, so it needs no check.
+  // @spec LB-135
+  let botsNotChecked = false;
+  if (excludedIds && canCheckKnownBots(modules)) {
+    const month = monthAt(new Date());
+    const saved = !practice && !redraw && readStore(sqlite, scriptDataDir, (db) => savedGiveaway(db, month));
+    if (!saved) {
+      const asked = rankedFor(month, loadRecords(sqlite, scriptDataDir)).map(({ userId, name }) => ({ userId, username: name }));
+      const answers = await knownBotAnswers(modules, asked, DRAW_CHECK_MS);
+      botsNotChecked = asked.some(({ userId }) => !answers.has(userId));
+    }
+  }
+
   // A viewer's first message of the month may still be waiting to be saved. Nothing yields inside
   // the draw, so two runs cannot draw the same month twice.
   // @spec LB-117
   const message = await afterWaitingChat(() =>
     timed(measurements, () => {
       const now = new Date();
-      const month: Month = choice === "current" ? monthOf(now) : monthBefore(monthOf(now));
+      const month = monthAt(now);
       const records = loadRecords(sqlite, scriptDataDir);
       measurements.records = records.length;
       const eligible = () =>
-        eligibleViewers(
-          records,
-          month,
-          countSupport,
-          readStore(sqlite, scriptDataDir, (db) => activeViewers(db, records, month)),
-          (userId, name) =>
-            !!excludedIds?.includes(userId) ||
-            isOwnAccount(runRequest, userId, name) ||
-            isFishingBot(runRequest, name) ||
-            isExcluded(parameters.excludedUsers, [name]),
-        );
+        rankedFor(month, records).filter(({ userId }) => !canCheckKnownBots(modules) || keptAnswer(userId) !== true);
       if (!practice && !redraw) {
         const saved = readStore(sqlite, scriptDataDir, (db) => savedGiveaway(db, month));
         if (saved) return winnersMessage(month, saved.winners, saved.drawnAt);
       }
       // Names alone could let an excluded viewer win.
       if (!excludedIds) return notDrawnMessage(practice);
+      // Also stops a viewer who became a candidate while the check ran and has no answer.
+      const unanswered = () => canCheckKnownBots(modules) && rankedFor(month, records).some(({ userId }) => keptAnswer(userId) === undefined);
+      if (botsNotChecked || unanswered()) return botsNotCheckedMessage(practice);
       if (practice) return practiceMessage(month, eligible());
 
       const candidates = eligible();
@@ -678,17 +741,14 @@ async function performGiveaway(
 }
 
 // Awards everyone in chat. Only a timer may: nobody watching can set one off.
-// @spec LB-091, LB-092, LB-094, LB-096, LB-098
+// @spec LB-091, LB-092, LB-094, LB-096, LB-098, LB-134, LB-138
 async function performLurk(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters, scriptDataDir, modules } = runRequest;
   if (trigger.type !== "timer" && trigger.type !== "scheduled_task") return nothing();
   const arrivedAt = new Date();
+  const epoch = shared().lurkEpoch ?? 0;
 
   const sqlite = await openTimed(measurements);
-  // Asked before Twitch is, so that an early run needs no network call.
-  if (!timed(measurements, () => readStore(sqlite, scriptDataDir, (db) => isLurkDue(db, arrivedAt.getTime())))) {
-    return nothing();
-  }
   // Together, so that two slow answers still fit in the 10 seconds Firebot waits.
   const [stream, chatters] = await Promise.all([liveStream(modules), chattersNow(modules)]);
   if (!stream) return nothing();
@@ -699,14 +759,27 @@ async function performLurk(runRequest: RunRequest, measurements: Measurements): 
     if (isExcluded(parameters.excludedUsers, [userName, userDisplayName])) continue;
     present.set(userId, { userId, name: userDisplayName || userName });
   }
-  // The database is read afresh here, and nothing yields between that and the write.
-  const awarded = timed(measurements, () =>
-    updateStore(sqlite, scriptDataDir, (db) =>
-      awardLurk(db, [...present.values()], arrivedAt) ? { records: countRecords(db) } : undefined,
-    ),
+  // A viewer whose answer is missing earns nothing yet, and a known bot never does.
+  const answers = await knownBotAnswers(
+    modules,
+    [...present.values()].map(({ userId, name }) => ({ userId, username: name })),
+    LURK_CHECK_MS,
+    LURK_CHECKS_PER_RUN,
   );
-  if (!awarded) return nothing();
-  measurements.records = awarded.records;
+  for (const userId of [...present.keys()]) if (answers.get(userId) !== false) present.delete(userId);
+  // A stream that started or ended during the checks makes what this run saw out of date.
+  if ((shared().lurkEpoch ?? 0) !== epoch) return nothing();
+  // The database is read afresh here, and nothing yields between that and the write.
+  const run = timed(measurements, () =>
+    updateStore(sqlite, scriptDataDir, (db) => {
+      const result = awardLurk(db, [...present.values()], arrivedAt);
+      return result ? { ...result, records: countRecords(db) } : undefined;
+    }),
+  );
+  if (!run) return nothing();
+  measurements.records = run.records;
+  // Only time that was paid for changes the leaderboard.
+  if (run.awarded === 0) return nothing();
   return { success: true, effects: showAward(sqlite, runRequest, measurements) };
 }
 
@@ -740,17 +813,41 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
   return { success: true, effects };
 }
 
+// A chat message or redemption from a known bot counts for nothing. The sender of a fishing bot's
+// catch announcement is not the viewer who caught, who is checked once found.
+// @spec LB-133
+function fromKnownBot(runRequest: RunRequest): boolean | Promise<boolean> {
+  const { type, metadata } = runRequest.trigger;
+  const event = metadata.event?.id;
+  const { userId, username } = metadata;
+  if (type !== "event" || !userId || !(event === "chat-message" || isRedemptionEvent(event))) return false;
+  if (isOwnAccount(runRequest, userId, username) || isFishingBot(runRequest, username)) return false;
+  const bot = isKnownBot(runRequest.modules, { userId, username });
+  return typeof bot === "boolean" ? bot : bot.catch(() => false);
+}
+
+// A channel reward effect list that places a viewer is not a Twitch event, so it is checked here.
+// @spec LB-133
+async function rewardFromKnownBot({ trigger, parameters, modules }: RunRequest): Promise<boolean> {
+  const { userId, username } = trigger.metadata;
+  if (trigger.type !== "channel_reward" || !userId || !((parsePlace(parameters.place) ?? 0) > 0)) return false;
+  return await isKnownBot(modules, { userId, username });
+}
+
 // @spec LB-019, LB-075, LB-076, LB-097
 async function perform(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters } = runRequest;
   try {
     if (isTwitchEvent(trigger)) {
       const event = trigger.metadata.event?.id;
-      if (event === "chat-message") return await performMessage(runRequest, measurements);
+      const arrivedAt = new Date();
+      const bot = fromKnownBot(runRequest);
+      if (event === "chat-message") return await performMessage(runRequest, measurements, arrivedAt, bot);
+      if (await bot) return unchanged(measurements);
       if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
       if (event === "raid-sent-off") return await performRaidOut(runRequest, measurements);
-      if (isRedemptionEvent(event) && !redemptionPlace(runRequest)) return await performRedemption(runRequest, measurements);
+      if (isRedemptionEvent(event) && !redemptionPlace(runRequest)) return await performRedemption(runRequest, measurements, arrivedAt);
     } else {
       const giveaway = parseGiveaway(parameters.giveaway);
       const endStream = isOn(parameters.endStream);
@@ -765,6 +862,7 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
       }
       if (endStream) return await performEndStream(runRequest, measurements);
       if (lurk) return await performLurk(runRequest, measurements);
+      if (await rewardFromKnownBot(runRequest)) return unchanged(measurements);
     }
     return await performLeaderboard(runRequest, measurements);
   } catch (error) {

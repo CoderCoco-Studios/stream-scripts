@@ -1,3 +1,4 @@
+import { VERSION } from "./version";
 // The leaderboard service: a Firebot startup script that owns the points history while Firebot
 // runs. It holds the database in memory, the leaderboard script reads and writes through it, and
 // it serves a read-only page of the standings on Firebot's web server.
@@ -6,6 +7,7 @@ import * as path from "node:path";
 import type { Database, SqlJsStatic } from "sql.js";
 import { monthName, monthOf, monthSpan } from "./month";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
+import { startPlacementRewards, type RewardModules } from "./rewards";
 import { rankedViewers, standings, type Standing } from "./ranking";
 import {
   DATABASE_NAME,
@@ -38,7 +40,7 @@ interface PageResponse {
   send(body: string): unknown;
 }
 
-export interface ServiceModules {
+export interface ServiceModules extends Pick<RewardModules, "eventManager" | "twitchApi"> {
   logger?: Logger;
   httpServer?: {
     registerCustomRoute?: (
@@ -68,7 +70,7 @@ export function getScriptManifest() {
     description:
       "Keeps the leaderboard's points history while Firebot runs, for the Leaderboard script to read and write, and shows the standings at http://localhost:7472/integrations/leaderboard/.",
     author: "me",
-    version: "1.0",
+    version: VERSION,
     startupOnly: true,
   };
 }
@@ -270,6 +272,12 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
   };
   (globalThis as unknown as Record<symbol, unknown>)[SERVICE_KEY] = handle;
   registerPages(runRequest.modules, owner, handle);
+  // @spec LBR-020
+  try {
+    startPlacementRewards(runRequest.modules, runRequest.scriptDataDir);
+  } catch (error) {
+    owner.log("error", `The placement rewards did not start: ${String(error)}`);
+  }
 }
 
 // @spec LBS-020, LBS-021

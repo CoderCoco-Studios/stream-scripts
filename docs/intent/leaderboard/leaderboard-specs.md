@@ -142,7 +142,7 @@
 - [x] **LB-088**: When the setup file is imported, it shall ask for excluded usernames and put the answer in the chat message event, the channel point redemption events, the lurk points timer and `!giveaway`.
 - [x] **LB-089**: Where the excluded usernames question is left empty, the setup file shall import with no excluded usernames.
 - [x] **LB-090**: Every command, event, event set and timer in the setup file shall have a unique ID that stays the same from one release to the next.
-- [x] **LB-101**: The setup file shall hold one active timer that runs the script with Lurk points on and the OBS text source, every 600 seconds, only while the stream is live, with no required chat lines.
+- [x] **LB-101**: The setup file shall hold one active timer that runs the script with Lurk points on and the OBS text source, every 60 seconds, only while the stream is live, with no required chat lines.
 
 ## Streaks
 
@@ -151,14 +151,26 @@
 
 ## Lurk points
 
-- [x] **LB-091**: When the script runs with Lurk points on from a timer or a scheduled effect list while Twitch reports the stream live, the leaderboard script shall award 50 points to each viewer Twitch lists in chat, once per Twitch user ID, with `data` of type `lurk`, saving all the records together.
+- [x] **LB-091**: When the script runs with Lurk points on from a timer or a scheduled effect list while Twitch reports the stream live, the leaderboard script shall, for each viewer Twitch lists in chat who was last seen between 30 seconds and 2 minutes ago, award `round(5 × seconds since last seen ÷ 60)` points, once per Twitch user ID, with `data` of type `lurk`, set that viewer's last-seen time to now, and save all the records and last-seen times together.
 - [x] **LB-092**: The leaderboard script shall award no lurk points to the streamer account, the bot account, an excluded username as in LB-030, or a chatter with no Twitch user ID.
-- [x] **LB-093**: If a `lurk` record is less than 9 minutes 30 seconds old, then the leaderboard script shall award no lurk points, including after Firebot restarts.
+- [x] **LB-093**: If a viewer was last seen less than 30 seconds ago, then the leaderboard script shall award that viewer no lurk points and leave their last-seen time unchanged, including after Firebot restarts.
 - [x] **LB-094**: If Twitch reports the stream offline, or the stream status cannot be read, including when it is not given within 5 seconds, then the leaderboard script shall award no lurk points.
-- [x] **LB-095**: If the chatter list cannot be read, is not given within 5 seconds, or holds nobody who can be awarded, then the leaderboard script shall write nothing, leaving a later run free to award.
+- [x] **LB-095**: If the chatter list cannot be read, is not given within 5 seconds, or holds nobody who can be awarded, then the leaderboard script shall write nothing, leaving every last-seen time as it was.
 - [x] **LB-096**: If the script runs with Lurk points on from a trigger that is not a timer, a scheduled effect list or a Twitch event, then the leaderboard script shall change nothing and return no effects.
 - [x] **LB-097**: If the script runs from anything other than a Twitch event with Lurk points on together with End stream on or Giveaway set, then the leaderboard script shall report an error, change nothing and return no effects.
 - [x] **LB-098**: When lurk points are awarded, the leaderboard script shall update the OBS text source when one is named, and post no chat message.
+- [x] **LB-126**: The leaderboard script shall keep each viewer's last-seen lurk time in the `lurk_seen` table of the database, so that it survives a Firebot restart.
+- [x] **LB-127**: If a viewer Twitch lists in chat has no last-seen time, or was last seen more than 2 minutes ago, then the leaderboard script shall award that viewer no lurk points and set their last-seen time to now.
+- [x] **LB-128**: When a lurk run reads a chatter list that holds anyone who can be awarded, the leaderboard script shall remove the last-seen time of every viewer Twitch no longer lists and of every listed viewer who may not be awarded (LB-092).
+- [x] **LB-130**: When the Twitch stream started event or the stream ended event runs the script, the leaderboard script shall remove every last-seen lurk time.
+- [x] **LB-131**: The leaderboard script shall treat a viewer as a known bot when Firebot's Roles & Ranks restriction for the Known Bot role (`viewerlistbot`), run through the restriction manager the script is given for that viewer's Twitch user ID, succeeds.
+- [x] **LB-132**: The leaderboard script shall keep each known bot answer in memory shared between runs for 24 hours, by Twitch user ID, and shall not keep an answer that failed or was not given within 3 seconds.
+- [x] **LB-133**: If a viewer is a known bot, then the leaderboard script shall award no chat points, record no placement and no activity, and award no points for a fishing catch for them, and shall still count their subs, gifted subs, bits, raids and watch streaks. If the answer cannot be had within 3 seconds, the script shall treat the viewer as not a known bot.
+- [x] **LB-134**: When a lurk run finds listed viewers with no kept known bot answer, it shall ask for up to 50 of them together, within 4 seconds, and shall award a viewer whose answer is missing nothing and give them no last-seen time that run; a viewer who is a known bot shall earn no lurk points and lose their last-seen time as LB-128 says.
+- [x] **LB-135**: If a giveaway draw or practice run finds a candidate with no kept known bot answer, then the leaderboard script shall ask for them within 5 seconds, leave every known bot out of the draw, and, when any candidate still has no kept answer at the moment of the draw, including a viewer who became a candidate while the check ran, save nothing and post a message that the draw did not happen because Twitch or Firebot could not be asked.
+- [x] **LB-136**: Where Firebot offers the script no restriction manager, the leaderboard script shall treat no viewer as a known bot.
+- [x] **LB-137**: When a chat message or redemption waits for a known bot answer, the leaderboard script shall time it from when it arrived, and shall count a chat message in arrival order with the other chat messages, so that a later message with a kept answer cannot overtake it.
+- [x] **LB-138**: When the Twitch stream started event or the stream ended event runs the script while a lurk run is waiting for known bot answers, that lurk run shall write nothing.
 
 ## Fishing points
 

@@ -18,5 +18,7 @@ npm install
 npm run build
 ```
 
+Set `STREAM_SCRIPTS_VERSION` to stamp a version on the script, as a release does; without it the script reports `0.0.0-dev`.
+
 The output is `dist/quiz.js`. On Firebot 5.67 and later the installer registers it as a startup
 script; the setup guide covers adding it by hand.

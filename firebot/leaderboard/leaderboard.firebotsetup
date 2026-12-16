@@ -969,7 +969,7 @@
         "id": "a7c1e5f9-2b4d-4c6e-8a0b-7d9f1c3e5a01",
         "name": "Leaderboard: Lurk points",
         "active": true,
-        "interval": 600,
+        "interval": 60,
         "requiredChatLines": 0,
         "onlyWhenLive": true,
         "effects": {

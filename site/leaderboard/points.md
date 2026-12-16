@@ -11,7 +11,7 @@ What earns points, and how many.
 | Chatting the most in a stream (one message per minute counts) | 1000, when you end the stream | Chatter |
 | Being in chat while you are live | 50 every 10 minutes | Everyone in chat |
 | LurkBaits catch | 10 per gold the catch is worth, at most 1000 | Viewer who caught it |
-| Winning a [quiz](/quiz) question | 1,000 per star, less for a slower answer | Viewer who answered first |
+| Winning a [quiz](/quiz/) question | 1,000 per star, less for a slower answer | Viewer who answered first |
 | Watch streak shared by Twitch | 100 per stream in a row, at most 1000 | Viewer |
 | Sub or resub | 500 | Subscriber |
 | Resub that shares a sub streak | 100 per month in a row, at most 1000, on top of the 500 | Subscriber |

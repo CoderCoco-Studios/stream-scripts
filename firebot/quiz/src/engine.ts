@@ -203,10 +203,11 @@ export class Quiz {
       if (question) return { question, note };
     }
     // The service had nothing, so the nearest star level the streamer has a question for will do.
-    const own = stars === undefined ? undefined : nearestStars(stars, ownStars);
-    if (stars !== undefined && own !== undefined && own !== stars) {
+    const asked = wanted.stars;
+    const own = asked === undefined ? undefined : nearestStars(asked, ownStars);
+    if (asked !== undefined && own !== undefined && own !== stars) {
       const question = pickOwn(this.data.questions, { stars: own, category: wanted.category }, this.asked);
-      if (question) return { question, note: `No ${stars}★ question in ${wanted.category}, so here is a ${own}★ one.` };
+      if (question) return { question, note: `No ${asked}★ question in ${wanted.category}, so here is a ${own}★ one.` };
     }
     return undefined;
   }

@@ -407,6 +407,19 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
+  // @spec QZ-035
+  it("falls back to the own star level nearest the requested stars, not the provisional ones", async () => {
+    const r = rig(
+      [own("low", "Beatles", { category: "Science", stars: 1 }), own("high", "Stones", { category: "Science", stars: 5 })],
+      { serviceOn: true, rewards: [{ key: "k4", id: "r4", name: "Quiz 4", cost: 2000, stars: 4 }] },
+    );
+    await r.quiz.start();
+    await redeem(r, "science", "dana", "r4");
+    expect(r.said.join("\n")).toContain("Question high?");
+    expect(r.said.join("\n")).toContain("4★");
+    r.quiz.stop();
+  });
+
   // @spec QZ-026
   it("starts nothing from a redemption whose check finishes after the quiz stopped", async () => {
     const r = rig([own("a", "Beatles")]);

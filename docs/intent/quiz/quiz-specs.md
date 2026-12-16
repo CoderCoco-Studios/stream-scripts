@@ -34,7 +34,7 @@ prefix: QZ
 - [x] **QZ-015**: While a round is open, the quiz shall check each chat message from a viewer who may win (QZ-018) against the answer.
 - [x] **QZ-016**: When both are normalised, the quiz shall count a message as correct when it equals the answer or one of the question's extra accepted answers, or differs from it by one letter in an answer of 5 to 8 letters or two letters in one of 9 or more. Normalising ignores capitals, accents and punctuation, ignores a leading "the", "a" or "an", and treats runs of spaces as one.
 - [x] **QZ-017**: Where a question is marked as a quote, the quiz shall normalise only capitals and punctuation, so that spelling must match exactly.
-- [x] **QZ-018**: The quiz shall not check as an answer a message from the streamer or the bot account, and a streamer, bot account, Known Bot or account in the quiz's own list of excluded usernames shall not win a round or start one by redemption.
+- [x] **QZ-018**: The quiz shall not check as an answer a message from the streamer or the bot account, and a streamer, bot account, Known Bot or account in the quiz's own list of excluded usernames shall not win a round or start one by redemption. When the Known Bot check cannot finish, the account shall count as barred.
 - [x] **QZ-019**: Where the answer contains a digit, is 4 letters or fewer, or the question is marked as a quote, the quiz shall count only an equal answer as correct, with no slip forgiven.
 
 ## Winning and points

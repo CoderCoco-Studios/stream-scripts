@@ -127,6 +127,41 @@ describe("the script", () => {
     expect(inserted).toHaveLength(0);
   });
 
+  // @spec QZ-018
+  it("treats a Known Bot check that fails or gives no result as barred", async () => {
+    for (const check of [async () => Promise.reject(new Error("down")), async () => undefined]) {
+      inserted.length = 0;
+      const mods = modules();
+      mods.restrictionManager!.runRestrictionPredicates = check as never;
+      await run({ scriptDataDir: dir, modules: mods });
+      await vi.advanceTimersByTimeAsync(39 * MINUTE);
+      handler(chat("alice", "hello"));
+      await vi.advanceTimersByTimeAsync(MINUTE + 10_000);
+      handler(chat("nightbot", "the beatles"));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(inserted).toHaveLength(0);
+      stop();
+    }
+  });
+
+  // @spec QZ-001
+  it("does not let a stopped run save over the data after its reward request finishes", async () => {
+    fs.writeFileSync(
+      path.join(dir, "quiz.json"),
+      JSON.stringify({ settings: { serviceOn: false, rewards: [{ key: "k1", name: "Quiz", cost: 500, stars: 2 }] }, questions: [] }),
+    );
+    const before = fs.readFileSync(path.join(dir, "quiz.json"), "utf8");
+    const mods = modules();
+    mods.twitchApi!.channelRewards!.createCustomChannelReward = async (reward) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return { ...reward, id: "made" };
+    };
+    await run({ scriptDataDir: dir, modules: mods });
+    stop();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fs.readFileSync(path.join(dir, "quiz.json"), "utf8")).toBe(before);
+  });
+
   // @spec QZ-033
   it("starts a round from a quiz reward redemption", async () => {
     await run({ scriptDataDir: dir, modules: modules() });

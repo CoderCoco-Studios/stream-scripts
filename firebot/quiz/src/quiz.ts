@@ -86,8 +86,13 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   const dir = runRequest.scriptDataDir;
   const loaded: Loaded = loadData(dir);
   if (loaded.faulty) log("quiz.json could not be read, so it is left as it is and the defaults are used. Fix or remove it, then restart Firebot.");
-  const persist = () => void saveData(dir, loaded);
+  // Only the current run may save: a stopped one still waiting on a request must not overwrite a newer one's data.
+  let active = true;
+  const persist = () => {
+    if (active) void saveData(dir, loaded);
+  };
   const syncNow = async () => {
+    if (!active) return;
     if (await syncRewards(rewardsApi, loaded.data.settings.rewards, log, !!quiz.open)) persist();
   };
   const streamerId = runRequest.firebot?.accounts?.streamer?.userId;
@@ -153,9 +158,11 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
           { type: null, metadata: { userId, username } },
           KNOWN_BOT_RESTRICTION,
         );
-        return result?.success === true;
-      } catch {
-        return false;
+        // A check that cannot finish is not a pass: the account stays barred rather than winning by default.
+        return result?.success !== false;
+      } catch (error) {
+        log(`the Known Bot check failed, so ${username} was treated as barred: ${error instanceof Error ? error.message : String(error)}`);
+        return true;
       }
     },
     save: persist,
@@ -198,12 +205,13 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     clearInterval(checkService);
     modules?.eventManager?.off?.("event-triggered", handler);
     quiz.stop();
+    active = false;
   };
 
   // Firebot gives a startup script 10 seconds to start: what takes longer carries on behind it.
   void (async () => {
     if (loaded.data.settings.serviceOn) await trivia.loadCategories();
-    await syncNow();
+    if (active) await syncNow();
   })();
   await quiz.start();
 }

@@ -176,6 +176,12 @@ missing depends on what is at stake:
 | Lurk points | Up to 50 new viewers, together, in 4 seconds | The viewer earns nothing and gets no last-seen time this run, and is tried again next run |
 | Giveaway draw or practice | Every candidate, in 5 seconds | Nothing is drawn, as when excluded usernames cannot be looked up |
 
+A message or redemption that waits for its answer is timed from when it arrived, and a chat message
+keeps its place in arrival order, so a later message with a kept answer cannot overtake it. A
+draw uses only answers kept at the moment it draws: a viewer who became a candidate during the
+check, with no answer, stops the draw. A lurk run that is still waiting for answers when a stream
+starts or ends writes nothing, so sightings from one stream never carry into the next.
+
 A Firebot that offers no restriction manager has no lookup, so nobody is treated as a bot there.
 A lurk viewer who is a known bot is treated like any account that may not be awarded: their
 last-seen time is removed.

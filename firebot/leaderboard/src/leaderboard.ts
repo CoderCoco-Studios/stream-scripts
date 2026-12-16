@@ -445,9 +445,14 @@ async function performCatch(
 
 // The fishing bot's messages are read for catches. Anyone else's count as chat.
 // @spec LB-104, LB-105, LB-108
-async function performMessage(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+async function performMessage(
+  runRequest: RunRequest,
+  measurements: Measurements,
+  arrivedAt: Date,
+  bot: boolean | Promise<boolean>,
+): Promise<ScriptResult> {
   const { type, metadata } = runRequest.trigger;
-  if (!isFishingBot(runRequest, metadata.username)) return await performChat(runRequest, measurements);
+  if (!isFishingBot(runRequest, metadata.username)) return await performChat(runRequest, measurements, arrivedAt, bot);
   const caught = type === "event" ? parseCatch(metadata.eventData?.messageText) : undefined;
   return caught ? await performCatch(runRequest, caught, measurements) : unchanged(measurements);
 }
@@ -468,24 +473,46 @@ function noteActivity(
   return nothing();
 }
 
-// @spec LB-114, LB-116
-async function performRedemption(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+// @spec LB-114, LB-116, LB-137
+async function performRedemption(runRequest: RunRequest, measurements: Measurements, arrivedAt: Date): Promise<ScriptResult> {
   const viewer = chatterOf(runRequest);
   if (!viewer || isFishingBot(runRequest, runRequest.trigger.metadata.username)) return unchanged(measurements);
-  const arrivedAt = new Date();
   const sqlite = await openTimed(measurements);
   return noteActivity(sqlite, runRequest.scriptDataDir, viewer.userId, arrivedAt, measurements);
 }
 
-// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051, LB-113, LB-116
-async function performChat(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
+// `arrivedAt` is taken before any wait: the message is timed from when it arrived, not from when it
+// is counted. A `bot` still being looked up takes the message's place in the queue at once.
+// @spec LB-028, LB-031, LB-036, LB-038, LB-039, LB-051, LB-113, LB-116, LB-137
+async function performChat(
+  runRequest: RunRequest,
+  measurements: Measurements,
+  arrivedAt: Date,
+  bot: boolean | Promise<boolean>,
+): Promise<ScriptResult> {
   const chatter = chatterOf(runRequest);
-  if (!chatter) return unchanged(measurements);
-  // Taken before any wait: the message is timed from when it arrived, not from when it is counted.
-  const arrivedAt = new Date();
+  if (!chatter || bot === true) return unchanged(measurements);
 
   const dataDir = runRequest.scriptDataDir;
   const sqlite = await openTimed(measurements);
+  const count = (stream: Awaited<ReturnType<typeof liveStream>>) =>
+    timed(measurements, () =>
+      updateStore(sqlite, dataDir, (db) => {
+        // Saved with whatever the message counts for, so that one write does both.
+        const noted = markActive(db, chatter.userId, arrivedAt);
+        const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
+        const result = startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
+        return noted || result ? { award: result?.award, records: countRecords(db) } : undefined;
+      }),
+    );
+  if (typeof bot !== "boolean") {
+    const waiting = await inArrivalOrder(Promise.all([bot, liveStream(runRequest.modules)]), ([isBot, stream]) =>
+      isBot ? undefined : count(stream),
+    );
+    if (!waiting) return unchanged(measurements);
+    measurements.records = waiting.records;
+    return { success: true, effects: waiting.award ? showAward(sqlite, runRequest, measurements) : [] };
+  }
   // Asked before Twitch is, so that most messages need no network call.
   const { due, active } = timed(measurements, () =>
     readStore(sqlite, dataDir, (db) => ({
@@ -497,17 +524,7 @@ async function performChat(runRequest: RunRequest, measurements: Measurements): 
     return active ? unchanged(measurements) : noteActivity(sqlite, dataDir, chatter.userId, arrivedAt, measurements);
   }
   // The database is read afresh here, and nothing yields between that and the write.
-  const counted = await inArrivalOrder(liveStream(runRequest.modules), (stream) =>
-    timed(measurements, () =>
-      updateStore(sqlite, dataDir, (db) => {
-        // Saved with whatever the message counts for, so that one write does both.
-        const noted = markActive(db, chatter.userId, arrivedAt);
-        const startedAt = stream?.startedAt ?? justStartedAt(db, arrivedAt.getTime());
-        const result = startedAt === undefined ? undefined : countMessage(db, chatter, startedAt, arrivedAt);
-        return noted || result ? { award: result?.award, records: countRecords(db) } : undefined;
-      }),
-    ),
-  );
+  const counted = await inArrivalOrder(liveStream(runRequest.modules), count);
   if (!counted) return unchanged(measurements);
   measurements.records = counted.records;
   return { success: true, effects: counted.award ? showAward(sqlite, runRequest, measurements) : [] };
@@ -566,10 +583,16 @@ async function endAfterDialog(sqlite: SqlJsStatic, runRequest: RunRequest, sessi
   });
 }
 
-// @spec LB-052, LB-130
+function nextLurkEpoch(): void {
+  const state = shared();
+  state.lurkEpoch = (state.lurkEpoch ?? 0) + 1;
+}
+
+// @spec LB-052, LB-130, LB-138
 async function performStreamStarted(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   if (runRequest.trigger.type !== "event") return nothing();
   forgetLiveStream();
+  nextLurkEpoch();
   const sqlite = await openTimed(measurements);
   timed(measurements, () => {
     updateStore(sqlite, runRequest.scriptDataDir, forgetLurkSeen);
@@ -578,10 +601,11 @@ async function performStreamStarted(runRequest: RunRequest, measurements: Measur
   return nothing();
 }
 
-// @spec LB-041, LB-045, LB-046, LB-054, LB-130
+// @spec LB-041, LB-045, LB-046, LB-054, LB-130, LB-138
 async function performStreamEnded(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   if (runRequest.trigger.type !== "event") return nothing();
   forgetLiveStream();
+  nextLurkEpoch();
   const sqlite = await openTimed(measurements);
   const session = timed(measurements, () => {
     updateStore(sqlite, runRequest.scriptDataDir, forgetLurkSeen);
@@ -701,7 +725,9 @@ async function performGiveaway(
       }
       // Names alone could let an excluded viewer win.
       if (!excludedIds) return notDrawnMessage(practice);
-      if (botsNotChecked) return botsNotCheckedMessage(practice);
+      // Also stops a viewer who became a candidate while the check ran and has no answer.
+      const unanswered = () => canCheckKnownBots(modules) && rankedFor(month, records).some(({ userId }) => keptAnswer(userId) === undefined);
+      if (botsNotChecked || unanswered()) return botsNotCheckedMessage(practice);
       if (practice) return practiceMessage(month, eligible());
 
       const candidates = eligible();
@@ -715,11 +741,12 @@ async function performGiveaway(
 }
 
 // Awards everyone in chat. Only a timer may: nobody watching can set one off.
-// @spec LB-091, LB-092, LB-094, LB-096, LB-098, LB-134
+// @spec LB-091, LB-092, LB-094, LB-096, LB-098, LB-134, LB-138
 async function performLurk(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters, scriptDataDir, modules } = runRequest;
   if (trigger.type !== "timer" && trigger.type !== "scheduled_task") return nothing();
   const arrivedAt = new Date();
+  const epoch = shared().lurkEpoch ?? 0;
 
   const sqlite = await openTimed(measurements);
   // Together, so that two slow answers still fit in the 10 seconds Firebot waits.
@@ -740,6 +767,8 @@ async function performLurk(runRequest: RunRequest, measurements: Measurements): 
     LURK_CHECKS_PER_RUN,
   );
   for (const userId of [...present.keys()]) if (answers.get(userId) !== false) present.delete(userId);
+  // A stream that started or ended during the checks makes what this run saw out of date.
+  if ((shared().lurkEpoch ?? 0) !== epoch) return nothing();
   // The database is read afresh here, and nothing yields between that and the write.
   const run = timed(measurements, () =>
     updateStore(sqlite, scriptDataDir, (db) => {
@@ -787,14 +816,14 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
 // A chat message or redemption from a known bot counts for nothing. The sender of a fishing bot's
 // catch announcement is not the viewer who caught, who is checked once found.
 // @spec LB-133
-async function fromKnownBot(runRequest: RunRequest): Promise<boolean> {
+function fromKnownBot(runRequest: RunRequest): boolean | Promise<boolean> {
   const { type, metadata } = runRequest.trigger;
   const event = metadata.event?.id;
   const { userId, username } = metadata;
   if (type !== "event" || !userId || !(event === "chat-message" || isRedemptionEvent(event))) return false;
   if (isOwnAccount(runRequest, userId, username) || isFishingBot(runRequest, username)) return false;
   const bot = isKnownBot(runRequest.modules, { userId, username });
-  return typeof bot === "boolean" ? bot : await bot;
+  return typeof bot === "boolean" ? bot : bot.catch(() => false);
 }
 
 // @spec LB-019, LB-075, LB-076, LB-097
@@ -803,12 +832,14 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
   try {
     if (isTwitchEvent(trigger)) {
       const event = trigger.metadata.event?.id;
-      if (await fromKnownBot(runRequest)) return unchanged(measurements);
-      if (event === "chat-message") return await performMessage(runRequest, measurements);
+      const arrivedAt = new Date();
+      const bot = fromKnownBot(runRequest);
+      if (event === "chat-message") return await performMessage(runRequest, measurements, arrivedAt, bot);
+      if (await bot) return unchanged(measurements);
       if (event === "stream-online") return await performStreamStarted(runRequest, measurements);
       if (event === "stream-offline") return await performStreamEnded(runRequest, measurements);
       if (event === "raid-sent-off") return await performRaidOut(runRequest, measurements);
-      if (isRedemptionEvent(event) && !redemptionPlace(runRequest)) return await performRedemption(runRequest, measurements);
+      if (isRedemptionEvent(event) && !redemptionPlace(runRequest)) return await performRedemption(runRequest, measurements, arrivedAt);
     } else {
       const giveaway = parseGiveaway(parameters.giveaway);
       const endStream = isOn(parameters.endStream);

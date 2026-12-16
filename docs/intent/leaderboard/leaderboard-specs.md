@@ -167,8 +167,10 @@
 - [x] **LB-132**: The leaderboard script shall keep each known bot answer in memory shared between runs for 24 hours, by Twitch user ID, and shall not keep an answer that failed or was not given within 3 seconds.
 - [x] **LB-133**: If a viewer is a known bot, then the leaderboard script shall award no chat points, record no placement and no activity, and award no points for a fishing catch for them, and shall still count their subs, gifted subs, bits, raids and watch streaks. If the answer cannot be had within 3 seconds, the script shall treat the viewer as not a known bot.
 - [x] **LB-134**: When a lurk run finds listed viewers with no kept known bot answer, it shall ask for up to 50 of them together, within 4 seconds, and shall award a viewer whose answer is missing nothing and give them no last-seen time that run; a viewer who is a known bot shall earn no lurk points and lose their last-seen time as LB-128 says.
-- [x] **LB-135**: If a giveaway draw or practice run finds a candidate with no kept known bot answer, then the leaderboard script shall ask for them within 5 seconds, leave every known bot out of the draw, and, when any answer is still missing, save nothing and post a message that the draw did not happen because Twitch or Firebot could not be asked.
+- [x] **LB-135**: If a giveaway draw or practice run finds a candidate with no kept known bot answer, then the leaderboard script shall ask for them within 5 seconds, leave every known bot out of the draw, and, when any candidate still has no kept answer at the moment of the draw, including a viewer who became a candidate while the check ran, save nothing and post a message that the draw did not happen because Twitch or Firebot could not be asked.
 - [x] **LB-136**: Where Firebot offers the script no restriction manager, the leaderboard script shall treat no viewer as a known bot.
+- [x] **LB-137**: When a chat message or redemption waits for a known bot answer, the leaderboard script shall time it from when it arrived, and shall count a chat message in arrival order with the other chat messages, so that a later message with a kept answer cannot overtake it.
+- [x] **LB-138**: When the Twitch stream started event or the stream ended event runs the script while a lurk run is waiting for known bot answers, that lurk run shall write nothing.
 
 ## Fishing points
 

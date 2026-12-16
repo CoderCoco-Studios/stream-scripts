@@ -372,6 +372,21 @@ describe("known bots", () => {
     expect(runRestrictionPredicates).not.toHaveBeenCalled();
   });
 
+  // @spec LB-135
+  it("LB-135: draws nothing when a viewer who became a candidate during the check has no answer", async () => {
+    seed(["amy"]);
+    runRestrictionPredicates.mockImplementation(async (trigger: any) => {
+      if (trigger.metadata.userId === "id-zed") throw new Error("no");
+      await new Promise((resolve) => setTimeout(resolve, SECOND));
+      return { success: false };
+    });
+    const running = draw();
+    await chat("zed");
+    await vi.advanceTimersByTimeAsync(SECOND);
+    expect(messages(await running)).toEqual([NOT_CHECKED]);
+    expect(winners()).toBeUndefined();
+  });
+
   // @spec LB-136
   it("LB-136: treats nobody as a known bot when Firebot has no restriction manager", async () => {
     withManager = false;
@@ -413,5 +428,53 @@ describe("stream boundaries", () => {
     await lurk();
     await leaderboard.run({ ...event("stream-online", "thestreamer", {}, "900"), trigger: { type: "manual", metadata: { username: "thestreamer" } } });
     expect(seen()).toEqual(["id-amy"]);
+  });
+});
+
+describe("messages waiting for a known bot answer", () => {
+  const firstChat = (user: string) => select(`SELECT points, at FROM points WHERE user = '${user}' AND type = 'first-chat'`)[0];
+
+  // @spec LB-137
+  it("LB-137: counts a message in arrival order and from its arrival time", async () => {
+    await lurk();
+    runRestrictionPredicates.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SECOND));
+      return { success: false };
+    });
+    const slow = chat("ben");
+    const fast = chat("amy");
+    await vi.advanceTimersByTimeAsync(SECOND);
+    await Promise.all([slow, fast]);
+    expect(firstChat("ben")[0]).toBeGreaterThan(firstChat("amy")[0]);
+    expect(firstChat("ben")[1]).toBe(NOW);
+  });
+
+  // @spec LB-137
+  it("LB-137: notes a redemption from its arrival time", async () => {
+    runRestrictionPredicates.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SECOND));
+      return { success: false };
+    });
+    const running = redeem("amy");
+    await vi.advanceTimersByTimeAsync(SECOND);
+    await running;
+    expect(select("SELECT month FROM viewer_activity WHERE user_id = 'id-amy'")).toEqual([["2026-12"]]);
+  });
+});
+
+describe("a lurk run across a stream boundary", () => {
+  // @spec LB-138
+  it("LB-138: writes nothing when a stream starts while it waits", async () => {
+    await lurk();
+    expect(seen()).toEqual(["id-amy"]);
+    vi.advanceTimersByTime(MINUTE);
+    getChatters.mockResolvedValue([viewer("amy"), viewer("cat")]);
+    runRestrictionPredicates.mockImplementation(() => new Promise(() => {}));
+    const running = lurk();
+    await leaderboard.run(event("stream-online", "thestreamer", {}, "900"));
+    await vi.advanceTimersByTimeAsync(4 * SECOND);
+    await running;
+    expect(seen()).toEqual([]);
+    expect(typed("lurk")).toEqual([]);
   });
 });

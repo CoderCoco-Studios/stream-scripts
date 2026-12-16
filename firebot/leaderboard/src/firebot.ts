@@ -65,6 +65,8 @@ interface Shared {
   serviceIgnored?: boolean;
   // Whether a viewer is a Known Bot, by user ID, and when that was asked.
   knownBots?: Map<string, { bot: boolean; askedAt: number }>;
+  // Advanced when a stream starts or ends, so a lurk run that began earlier can tell.
+  lurkEpoch?: number;
 }
 
 const LIVE_FOR_MS = 60 * 1000;

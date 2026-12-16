@@ -188,7 +188,7 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       default: false,
       title: "Lurk points",
       description:
-        "On a timer: give everyone in chat 50 points while you are live, at most once every 10 minutes. Ignored on events",
+        "On a timer that runs every 60 seconds: give everyone in chat 5 points for each minute they are there while you are live. Known Bots earn nothing. Ignored on events",
     },
     fishingBot: {
       type: "string",
@@ -826,6 +826,14 @@ function fromKnownBot(runRequest: RunRequest): boolean | Promise<boolean> {
   return typeof bot === "boolean" ? bot : bot.catch(() => false);
 }
 
+// A channel reward effect list that places a viewer is not a Twitch event, so it is checked here.
+// @spec LB-133
+async function rewardFromKnownBot({ trigger, parameters, modules }: RunRequest): Promise<boolean> {
+  const { userId, username } = trigger.metadata;
+  if (trigger.type !== "channel_reward" || !userId || !((parsePlace(parameters.place) ?? 0) > 0)) return false;
+  return await isKnownBot(modules, { userId, username });
+}
+
 // @spec LB-019, LB-075, LB-076, LB-097
 async function perform(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters } = runRequest;
@@ -854,6 +862,7 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
       }
       if (endStream) return await performEndStream(runRequest, measurements);
       if (lurk) return await performLurk(runRequest, measurements);
+      if (await rewardFromKnownBot(runRequest)) return unchanged(measurements);
     }
     return await performLeaderboard(runRequest, measurements);
   } catch (error) {

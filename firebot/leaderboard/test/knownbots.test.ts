@@ -387,6 +387,20 @@ describe("known bots", () => {
     expect(winners()).toBeUndefined();
   });
 
+  // @spec LB-133
+  it("LB-133: records no placement for a known bot's channel reward", async () => {
+    const reward = (username: string) =>
+      leaderboard.run(
+        request(
+          { type: "channel_reward", metadata: { username, userId: `id-${username}`, redemptionId: `r-${username}` } },
+          { place: 1 },
+        ),
+      );
+    await reward("botty");
+    await reward("amy");
+    expect(typed("placement").map((award) => award.user)).toEqual(["amy"]);
+  });
+
   // @spec LB-136
   it("LB-136: treats nobody as a known bot when Firebot has no restriction manager", async () => {
     withManager = false;
@@ -450,13 +464,14 @@ describe("messages waiting for a known bot answer", () => {
   });
 
   // @spec LB-137
-  it("LB-137: notes a redemption from its arrival time", async () => {
+  it("LB-137: notes a redemption in the month it arrived, not the month it was checked", async () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59));
     runRestrictionPredicates.mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, SECOND));
+      await new Promise((resolve) => setTimeout(resolve, 2 * SECOND));
       return { success: false };
     });
     const running = redeem("amy");
-    await vi.advanceTimersByTimeAsync(SECOND);
+    await vi.advanceTimersByTimeAsync(2 * SECOND);
     await running;
     expect(select("SELECT month FROM viewer_activity WHERE user_id = 'id-amy'")).toEqual([["2026-12"]]);
   });

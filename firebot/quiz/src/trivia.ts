@@ -85,7 +85,12 @@ export class Trivia {
         const query = new URLSearchParams({ amount: "10", type: "multiple", encode: "url3986" });
         if (category) query.set("category", String(this.ids.get(category)));
         if (difficulty) query.set("difficulty", difficulty);
-        const body = (await this.json(`${API}?${query}`)) as { response_code?: number; results?: Raw[] };
+        let body = (await this.json(`${API}?${query}`)) as { response_code?: number; results?: Raw[] };
+        // Code 1: fewer questions match than were asked for. Ask for one.
+        if (body.response_code === 1 && query.get("amount") !== "1") {
+          query.set("amount", "1");
+          body = (await this.json(`${API}?${query}`)) as { response_code?: number; results?: Raw[] };
+        }
         this.batches.set(key, (body.results ?? []).map((raw) => this.fromRaw(raw)));
         found = fresh();
       } catch (error) {

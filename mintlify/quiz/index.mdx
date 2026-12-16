@@ -14,11 +14,19 @@ It needs the [leaderboard service](/leaderboard/standings-page), because that is
 3. Open `http://localhost:7472/integrations/quiz/` in a browser on the streaming machine. `7472` is Firebot's web server port; use yours if you changed it.
 4. Optional: add your own questions and create the [quiz rewards](#quiz-rewards) on that page.
 
+## Add the startup script yourself
+
+Do this if you use Firebot 5.66 or earlier, if the installer told you it could not add the script, or if you did not use the installer (download `quiz.js` from the latest release and put it in the profile's `scripts` folder first). If you delete the **Quiz** plugin on purpose, the installer does not add it back.
+
+1. In Firebot's settings, open **Scripts > Startup Scripts** in Firebot 5.66 and earlier, or **Plugins** in later versions.
+2. Add `quiz.js` from the profile's `scripts` folder and save.
+3. Restart Firebot.
+
 Nothing else is needed. With no questions of your own, questions come from the free [Open Trivia Database](https://opentdb.com/).
 
 ## How a round goes
 
-Every 40 minutes while you are live, the bot posts a question with its stars and category, for example `🧠 Trivia ★★ [Music]: Who sang Hey Jude?`. A question only comes if someone chatted in the last 5 minutes. All of these times can be changed on the page.
+Every 40 minutes while you are live, the bot posts a question with its stars and category, for example `🧠 Trivia ★★ [Music]: Who sang Hey Jude?`. A question only comes if someone chatted in the last 5 minutes. The time between questions, the round length and the hint interval can be changed on the page; the 5 minutes of chat is fixed.
 
 - The round stays open for 5 minutes.
 - Each minute the bot posts a hint. If the question has hint phrases you wrote, it posts them in order. Otherwise it shows the answer with more letters revealed each time, such as `_ a r _ s`, and never all of them.

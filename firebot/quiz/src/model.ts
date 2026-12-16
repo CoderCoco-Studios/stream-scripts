@@ -2,6 +2,7 @@
 import type { Question } from "./choose";
 
 export interface RewardSetting {
+  key: string; // stable, so a page left open cannot remove a different reward
   id?: string; // the reward's ID in Twitch, once the quiz has created it
   name: string;
   cost: number;

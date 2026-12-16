@@ -29,16 +29,21 @@ const asReward = ({ id, name, cost }: RewardSetting, isPaused: boolean): CustomR
   isPaused,
 });
 
-// Creates what is missing and updates the rest, which also frees any reward left paused. A reward
+// Creates what is missing and updates the rest, which also frees any reward left paused unless a round is open. A reward
 // deleted in Twitch is created again.
 // @spec QZ-040, QZ-041, QZ-045, QZ-046
-export async function syncRewards(api: RewardsApi | undefined, rewards: RewardSetting[], log: Log): Promise<boolean> {
+export async function syncRewards(
+  api: RewardsApi | undefined,
+  rewards: RewardSetting[],
+  log: Log,
+  paused = false,
+): Promise<boolean> {
   if (!api?.createCustomChannelReward) return false;
   let changed = false;
   for (const reward of rewards) {
     try {
-      if (reward.id && (await api.updateCustomChannelReward(asReward(reward, false)))) continue;
-      const created = await api.createCustomChannelReward(asReward({ ...reward, id: undefined }, false));
+      if (reward.id && (await api.updateCustomChannelReward(asReward(reward, paused)))) continue;
+      const created = await api.createCustomChannelReward(asReward({ ...reward, id: undefined }, paused));
       if (created?.id) {
         reward.id = created.id;
         changed = true;
@@ -53,13 +58,15 @@ export async function syncRewards(api: RewardsApi | undefined, rewards: RewardSe
 }
 
 // @spec QZ-042, QZ-043
-export async function removeReward(api: RewardsApi | undefined, id: string | undefined, log: Log): Promise<void> {
-  if (!id || !api?.deleteCustomChannelReward) return;
+export async function removeReward(api: RewardsApi | undefined, id: string | undefined, log: Log): Promise<boolean> {
+  if (!id) return true;
   try {
-    if (!(await api.deleteCustomChannelReward(id))) log("Twitch refused to delete a quiz reward.");
+    if (api?.deleteCustomChannelReward && (await api.deleteCustomChannelReward(id))) return true;
   } catch {
-    log("Twitch refused to delete a quiz reward.");
+    // reported below
   }
+  log("Twitch refused to delete a quiz reward.");
+  return false;
 }
 
 // @spec QZ-044, QZ-046

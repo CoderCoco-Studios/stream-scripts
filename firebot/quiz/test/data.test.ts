@@ -38,6 +38,21 @@ describe("the quiz's data file", () => {
     expect(fs.readFileSync(path.join(dir, "quiz.json"), "utf8")).toBe("{ not json");
   });
 
+  // @spec QZ-039, QZ-047
+  it("drops a reward with no whole number of stars and an answer nobody could type", () => {
+    fs.writeFileSync(
+      path.join(dir, "quiz.json"),
+      JSON.stringify({
+        settings: { rewards: [{ name: "Bad", cost: 5, stars: -1 }, { name: "Good", cost: 5, stars: 2 }] },
+        questions: [{ id: "x", question: "Q", answer: "!!", category: "C", stars: 1 }],
+      }),
+    );
+    const { data } = loadData(dir);
+    expect(data.settings.rewards.map(({ name }) => name)).toEqual(["Good"]);
+    expect(data.settings.rewards[0].key).toBeTruthy();
+    expect(data.questions).toHaveLength(0);
+  });
+
   it("mends fields that are missing or the wrong type", () => {
     fs.writeFileSync(
       path.join(dir, "quiz.json"),

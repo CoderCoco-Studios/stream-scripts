@@ -70,10 +70,10 @@ prefix: QZ
 - [x] **QZ-039**: The quiz shall keep a list of quiz rewards set on the page, each with a name, a cost and the stars it buys.
 - [x] **QZ-040**: When the quiz starts, or the streamer adds a quiz reward on the page, the quiz shall create each reward missing from Twitch as a reward that asks the viewer for text, and keep its ID with its settings.
 - [x] **QZ-041**: When the streamer changes a quiz reward's name or cost on the page, the quiz shall update the reward in Twitch.
-- [x] **QZ-042**: When the streamer removes a quiz reward on the page, the quiz shall delete the reward in Twitch.
+- [x] **QZ-042**: When the streamer removes a quiz reward on the page, identified by a key the page was given, the quiz shall delete the reward in Twitch and then forget it, and if Twitch does not delete it, keep it and say so on the page.
 - [x] **QZ-043**: The quiz shall change or delete only rewards it created.
 - [x] **QZ-044**: When a round opens, the quiz shall pause every quiz reward, and when it closes, unpause them.
-- [x] **QZ-045**: When the quiz starts, it shall unpause every quiz reward.
+- [x] **QZ-045**: When the quiz starts, it shall unpause every quiz reward, except that a reward synced while a round is open stays paused.
 - [x] **QZ-046**: If Twitch refuses to create, update, delete or pause a reward, then the quiz shall log it once, without viewer names or IDs, and carry on.
 
 ## Questions and the trivia service
@@ -91,7 +91,7 @@ prefix: QZ
 - [x] **QZ-054**: The page shall let the streamer add, edit and delete own questions, with every field in QZ-047.
 - [x] **QZ-055**: The page shall let the streamer set the time between rounds, the round length, the hint interval, the weight of own questions, the worth of a star level, the accounts that cannot win and the quiz rewards, and turn the trivia service and the whole quiz on or off.
 - [x] **QZ-056**: The page shall show the open round and the last winners.
-- [x] **QZ-057**: The quiz shall reject a change that is not valid, such as a question without an answer or a star level below one, and say why on the page.
+- [x] **QZ-057**: The quiz shall reject a change that is not valid, such as a question without an answer, an answer with no letter or digit, a star level below one or a worth that rounds to less than one, and say why on the page. While its file could not be read (QZ-004), it shall reject every change.
 - [x] **QZ-058**: The page shall not show viewer user IDs, and shall show a question's answer only to the streamer on the page itself, never in chat before the round ends.
 
 ## Changes elsewhere

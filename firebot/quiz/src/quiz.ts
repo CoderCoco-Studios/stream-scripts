@@ -86,6 +86,9 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   const loaded: Loaded = loadData(dir);
   if (loaded.faulty) log("quiz.json could not be read, so it is left as it is and the defaults are used. Fix or remove it, then restart Firebot.");
   const persist = () => void saveData(dir, loaded);
+  const syncNow = async () => {
+    if (await syncRewards(rewardsApi, loaded.data.settings.rewards, log, !!quiz.open)) persist();
+  };
   const streamerId = runRequest.firebot?.accounts?.streamer?.userId;
   const botId = runRequest.firebot?.accounts?.bot?.userId;
   const rewardsApi = modules?.twitchApi?.channelRewards;
@@ -177,10 +180,9 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   registerPage(modules, {
     quiz,
     persist,
+    canSave: () => !loaded.faulty,
     log,
-    syncRewards: async () => {
-      if (await syncRewards(rewardsApi, loaded.data.settings.rewards, log)) persist();
-    },
+    syncRewards: syncNow,
     removeReward: (id) => removeReward(rewardsApi, id, log),
   });
 
@@ -200,7 +202,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   // Firebot gives a startup script 10 seconds to start: what takes longer carries on behind it.
   void (async () => {
     if (loaded.data.settings.serviceOn) await trivia.loadCategories();
-    if (await syncRewards(rewardsApi, loaded.data.settings.rewards, log)) persist();
+    await syncNow();
   })();
   await quiz.start();
 }

@@ -1,7 +1,9 @@
 // The quiz's own file: its settings, the streamer's questions and the last winners.
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Question } from "./choose";
+import { normalise } from "./text";
 import { DEFAULT_SETTINGS, type QuizData, type RewardSetting, type Settings, type Winner } from "./model";
 
 const FILE = "quiz.json";
@@ -28,8 +30,16 @@ function settingsFrom(value: unknown): Settings {
   }
   const rewards: RewardSetting[] = (Array.isArray(found.rewards) ? found.rewards : [])
     .filter(isObject)
-    .filter((reward) => typeof reward.name === "string" && typeof reward.cost === "number" && typeof reward.stars === "number")
+    .filter(
+      (reward) =>
+        typeof reward.name === "string" &&
+        typeof reward.cost === "number" &&
+        typeof reward.stars === "number" &&
+        Number.isInteger(reward.stars) &&
+        reward.stars >= 1,
+    )
     .map((reward) => ({
+      key: typeof reward.key === "string" && reward.key ? reward.key : randomUUID(),
       ...(typeof reward.id === "string" ? { id: reward.id } : {}),
       name: reward.name as string,
       cost: reward.cost as number,
@@ -52,7 +62,7 @@ function settingsFrom(value: unknown): Settings {
 function questionFrom(value: unknown): Question | undefined {
   if (!isObject(value)) return undefined;
   const { id, question, answer, category, stars } = value;
-  if (typeof id !== "string" || typeof question !== "string" || typeof answer !== "string" || !answer) return undefined;
+  if (typeof id !== "string" || typeof question !== "string" || typeof answer !== "string" || !normalise(answer, false)) return undefined;
   if (typeof category !== "string" || typeof stars !== "number" || !Number.isInteger(stars) || stars < 1) return undefined;
   return {
     id,

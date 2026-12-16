@@ -4,14 +4,15 @@ import { DEFAULT_SETTINGS, type Deps, type QuizData } from "../src/model";
 import { applyChange, fromOwnPage, isLocal, registerPage, render, type PageActions, type PageRequest, type PageResponse } from "../src/page";
 
 const deps = {} as Deps;
-function actions(data?: Partial<QuizData>) {
+function actions(data?: Partial<QuizData>, options: { canSave?: boolean; deletes?: boolean } = {}) {
   const quiz = new Quiz({ settings: structuredClone(DEFAULT_SETTINGS), questions: [], winners: [], ...data }, deps);
   const calls = { persist: 0, sync: 0, removed: [] as (string | undefined)[] };
   const a: PageActions = {
     quiz,
     persist: () => void (calls.persist += 1),
+    canSave: () => options.canSave ?? true,
     syncRewards: async () => void (calls.sync += 1),
-    removeReward: async (id) => void calls.removed.push(id),
+    removeReward: async (id) => (calls.removed.push(id), options.deletes ?? true),
     log: vi.fn(),
   };
   return { a, quiz, calls };
@@ -80,12 +81,56 @@ describe("changes", () => {
   it("creates a reward when one is added and deletes it when it is removed", async () => {
     const { a, quiz, calls } = actions();
     await applyChange("reward", { name: "Quiz", cost: "500", stars: "2" }, a);
-    expect(quiz.data.settings.rewards).toEqual([{ name: "Quiz", cost: 500, stars: 2 }]);
+    expect(quiz.data.settings.rewards).toEqual([{ key: expect.any(String), name: "Quiz", cost: 500, stars: 2 }]);
     expect(calls.sync).toBe(1);
     quiz.data.settings.rewards[0].id = "r1";
-    await applyChange("reward-delete", { index: "0" }, a);
+    await applyChange("reward-delete", { key: quiz.data.settings.rewards[0].key }, a);
     expect(calls.removed).toEqual(["r1"]);
     expect(quiz.data.settings.rewards).toHaveLength(0);
+  });
+
+  // @spec QZ-042
+  it("removes a reward by its key, never by where it was on a stale page", async () => {
+    const rewards = ["A", "B", "C"].map((name) => ({ key: `k${name}`, name, cost: 1, stars: 1 }));
+    const { a, quiz } = actions({ settings: { ...structuredClone(DEFAULT_SETTINGS), rewards } });
+    await applyChange("reward-delete", { key: "kA" }, a);
+    expect(await applyChange("reward-delete", { key: "kA" }, a)).toMatch(/not there/);
+    expect(await applyChange("reward-delete", {}, a)).toMatch(/not there/);
+    await applyChange("reward-delete", { key: "kB" }, a);
+    expect(quiz.data.settings.rewards.map(({ name }) => name)).toEqual(["C"]);
+  });
+
+  // @spec QZ-042, QZ-046
+  it("keeps a reward when Twitch does not delete it, so the removal can be tried again", async () => {
+    const rewards = [{ key: "k1", id: "r1", name: "A", cost: 1, stars: 1 }];
+    const { a, quiz } = actions({ settings: { ...structuredClone(DEFAULT_SETTINGS), rewards } }, { deletes: false });
+    expect(await applyChange("reward-delete", { key: "k1" }, a)).toMatch(/kept/);
+    expect(quiz.data.settings.rewards).toHaveLength(1);
+  });
+
+  // @spec QZ-004, QZ-057
+  it("refuses every change, with a reason, when the file could not be read", async () => {
+    const { a, quiz } = actions(undefined, { canSave: false });
+    expect(await applyChange("question", { question: "Q", answer: "A", category: "C", stars: "1" }, a)).toMatch(/quiz\.json/);
+    expect(quiz.data.questions).toHaveLength(0);
+  });
+
+  // @spec QZ-057
+  it("rejects an answer that is only punctuation, which no one could type, and a worth that rounds to nothing", async () => {
+    const { a } = actions();
+    expect(await applyChange("question", { question: "Q", answer: "!?", category: "C", stars: "1" }, a)).toMatch(/letter or digit/);
+    const base = { intervalMinutes: "20", roundMinutes: "4", hintMinutes: "1", ownWeight: "3" };
+    expect(await applyChange("settings", { ...base, worth: "3=0.1" }, a)).toMatch(/stars=points/);
+    expect(await applyChange("settings", { ...base, worth: "3=Infinity" }, a)).toMatch(/stars=points/);
+  });
+
+  // @spec QZ-054
+  it("keeps the question an open round was asked with when it is edited", async () => {
+    const original = { id: "q1", question: "Q", answer: "Old", extra: [], hints: [], category: "C", stars: 1, quote: false, source: "own" as const };
+    const { a, quiz } = actions({ questions: [original] });
+    await applyChange("question", { id: "q1", question: "Q", answer: "New", category: "C", stars: "5" }, a);
+    expect(original.answer).toBe("Old");
+    expect(quiz.data.questions[0]).toMatchObject({ answer: "New", stars: 5 });
   });
 });
 

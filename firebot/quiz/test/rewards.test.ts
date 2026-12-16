@@ -28,7 +28,7 @@ describe("quiz rewards", () => {
   // @spec QZ-040
   it("creates a missing reward that asks for text, and keeps its ID", async () => {
     const { full, created } = api();
-    const rewards: RewardSetting[] = [{ name: "Quiz", cost: 500, stars: 1 }];
+    const rewards: RewardSetting[] = [{ key: "k", name: "Quiz", cost: 500, stars: 1 }];
     expect(await syncRewards(full, rewards, vi.fn())).toBe(true);
     expect(created[0]).toMatchObject({ title: "Quiz", cost: 500, isUserInputRequired: true });
     expect(rewards[0].id).toBe("new-1");
@@ -37,7 +37,7 @@ describe("quiz rewards", () => {
   // @spec QZ-041, QZ-045
   it("updates a reward it has made, which also unpauses it", async () => {
     const { full, created, updated } = api();
-    const rewards: RewardSetting[] = [{ id: "r1", name: "Quiz+", cost: 900, stars: 2 }];
+    const rewards: RewardSetting[] = [{ key: "k", id: "r1", name: "Quiz+", cost: 900, stars: 2 }];
     expect(await syncRewards(full, rewards, vi.fn())).toBe(false);
     expect(created).toHaveLength(0);
     expect(updated[0]).toMatchObject({ id: "r1", title: "Quiz+", cost: 900, isPaused: false });
@@ -45,7 +45,7 @@ describe("quiz rewards", () => {
 
   it("creates a reward again when Twitch no longer has it", async () => {
     const { full, created } = api({ updateCustomChannelReward: async () => false });
-    const rewards: RewardSetting[] = [{ id: "gone", name: "Quiz", cost: 500, stars: 1 }];
+    const rewards: RewardSetting[] = [{ key: "k", id: "gone", name: "Quiz", cost: 500, stars: 1 }];
     await syncRewards(full, rewards, vi.fn());
     expect(created).toHaveLength(1);
     expect(rewards[0].id).toBe("new-1");
@@ -54,15 +54,24 @@ describe("quiz rewards", () => {
   // @spec QZ-042, QZ-043
   it("deletes only a reward it holds an ID for", async () => {
     const { full, deleted } = api();
-    await removeReward(full, "r1", vi.fn());
-    await removeReward(full, undefined, vi.fn());
+    expect(await removeReward(full, "r1", vi.fn())).toBe(true);
+    expect(await removeReward(full, undefined, vi.fn())).toBe(true);
     expect(deleted).toEqual(["r1"]);
+    const refused = api({ deleteCustomChannelReward: async () => false });
+    expect(await removeReward(refused.full, "r2", vi.fn())).toBe(false);
+  });
+
+  // @spec QZ-044, QZ-045
+  it("keeps the rewards paused when synced while a round is open", async () => {
+    const { full, updated } = api();
+    await syncRewards(full, [{ key: "k", id: "r1", name: "Quiz", cost: 500, stars: 1 }], vi.fn(), true);
+    expect(updated[0]).toMatchObject({ isPaused: true });
   });
 
   // @spec QZ-044
   it("pauses and unpauses every reward it made", async () => {
     const { full, updated } = api();
-    pauseRewards(full, [{ id: "a", name: "A", cost: 1, stars: 1 }, { name: "B", cost: 1, stars: 1 }], true, vi.fn());
+    pauseRewards(full, [{ key: "a", id: "a", name: "A", cost: 1, stars: 1 }, { key: "b", name: "B", cost: 1, stars: 1 }], true, vi.fn());
     await Promise.resolve();
     expect(updated.map(({ id, isPaused }) => [id, isPaused])).toEqual([["a", true]]);
   });
@@ -71,7 +80,7 @@ describe("quiz rewards", () => {
   it("logs a refusal and carries on", async () => {
     const log = vi.fn();
     const { full } = api({ createCustomChannelReward: async () => { throw new Error("no"); } });
-    await syncRewards(full, [{ name: "Quiz", cost: 500, stars: 1 }], log);
+    await syncRewards(full, [{ key: "k", name: "Quiz", cost: 500, stars: 1 }], log);
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0][0]).not.toMatch(/\d{6,}/);
   });

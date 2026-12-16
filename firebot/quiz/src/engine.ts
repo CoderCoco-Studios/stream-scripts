@@ -44,6 +44,8 @@ export class Quiz {
   private live = false;
   private ticker: ReturnType<typeof setInterval> | undefined;
   private starting = false;
+  // Changes when the quiz stops, so work still waiting on Firebot or the trivia service does not resume.
+  private lifecycle = 0;
   // Answers are checked one at a time, in the order they arrived.
   private checks: Promise<void> = Promise.resolve();
 
@@ -54,14 +56,19 @@ export class Quiz {
 
   // @spec QZ-045, QZ-005
   async start(): Promise<void> {
+    const lifecycle = this.lifecycle;
     this.deps.setRewardsPaused(false);
-    this.live = await this.deps.isLive();
+    const live = await this.deps.isLive();
+    if (lifecycle !== this.lifecycle) return;
+    this.live = live;
     this.nextAt = this.deps.now() + this.data.settings.intervalMinutes * MINUTE;
     this.ticker = setInterval(() => void this.tick(), TICK_MS);
   }
 
   // @spec QZ-026
   stop(): void {
+    this.lifecycle += 1;
+    this.line = [];
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = undefined;
     this.round?.timers.forEach(clearTimeout);
@@ -144,8 +151,10 @@ export class Quiz {
       return;
     }
     this.starting = true;
+    const lifecycle = this.lifecycle;
     try {
       const found = await this.find(wanted);
+      if (lifecycle !== this.lifecycle) return;
       if (!found) {
         const everyOneAsked = this.data.questions.length > 0 || this.data.settings.serviceOn;
         this.deps.say(
@@ -154,13 +163,13 @@ export class Quiz {
             : "I've asked every question I have this stream, so no more quizzes until the next one.",
         );
         this.nextAt = this.deps.now() + this.data.settings.intervalMinutes * MINUTE;
-        return;
+      } else {
+        this.open_(found.question, found.note);
       }
-      this.open_(found.question, found.note);
     } finally {
       this.starting = false;
     }
-    if (!this.round) await this.next();
+    if (lifecycle === this.lifecycle && !this.round) await this.next();
   }
 
   private async find(wanted: { stars?: number; category?: string }): Promise<{ question: Question; note?: string } | undefined> {
@@ -171,7 +180,8 @@ export class Quiz {
       const ownStars = this.data.questions
         .filter((q) => !this.asked.has(q.id) && pickOwn([q], { category: wanted.category }, this.asked))
         .map((q) => q.stars);
-      const available = [...new Set([...ownStars, ...(settings.serviceOn ? SERVICE_STARS : [])])];
+      const serviceHasCategory = wanted.category === undefined || this.deps.serviceCategories().includes(wanted.category);
+      const available = [...new Set([...ownStars, ...(settings.serviceOn && serviceHasCategory ? SERVICE_STARS : [])])];
       const nearest = nearestStars(stars, available);
       if (nearest === undefined) return undefined;
       if (nearest !== stars) note = `No ${stars}★ question in ${wanted.category}, so here is a ${nearest}★ one.`;

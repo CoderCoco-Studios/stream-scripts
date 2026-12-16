@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Question } from "./choose";
 import type { Quiz } from "./engine";
 import type { QuizData, RewardSetting } from "./model";
+import { normalise } from "./text";
 
 export const ROUTE_PREFIX = "quiz";
 export const PAGE_ROOT = `/integrations/${ROUTE_PREFIX}/`;
@@ -37,8 +38,11 @@ export interface PageModules {
 export interface PageActions {
   quiz: Quiz;
   persist(): void;
+  // False when the quiz's file could not be read, so nothing can be saved over it.
+  canSave(): boolean;
   syncRewards(): Promise<void>;
-  removeReward(id: string | undefined): Promise<void>;
+  // False when Twitch did not delete the reward.
+  removeReward(id: string | undefined): Promise<boolean>;
   log(message: string): void;
 }
 
@@ -104,11 +108,13 @@ const lines = (value: string | undefined) =>
 // @spec QZ-054, QZ-055, QZ-057
 export async function applyChange(route: string, form: Form, actions: PageActions): Promise<string | undefined> {
   const { data } = actions.quiz;
+  if (!actions.canSave()) return "quiz.json could not be read, so changes cannot be saved. Fix or remove the file, then restart Firebot.";
   switch (route) {
     case "question": {
       const stars = Number(form.stars);
       if (!form.question?.trim()) return "A question needs its text.";
       if (!form.answer?.trim()) return "A question needs an answer.";
+      if (!normalise(form.answer, true)) return "The answer needs at least one letter or digit, as punctuation is ignored when answers are checked.";
       if (!form.category?.trim()) return "A question needs a category.";
       if (!Number.isInteger(stars) || stars < 1) return "Stars must be a whole number from 1.";
       const existing = data.questions.find(({ id }) => id === form.id);
@@ -124,7 +130,8 @@ export async function applyChange(route: string, form: Form, actions: PageAction
         source: "own",
         ...(existing?.lastAsked ? { lastAsked: existing.lastAsked } : {}),
       };
-      if (existing) Object.assign(existing, question);
+      // A new object, so a round already open keeps the question as it was asked.
+      if (existing) data.questions[data.questions.indexOf(existing)] = question;
       else data.questions.push(question);
       break;
     }
@@ -146,6 +153,7 @@ export async function applyChange(route: string, form: Form, actions: PageAction
       for (const entry of lines(form.worth)) {
         const [stars, points] = entry.split("=").map((part) => Number(part.trim()));
         if (!Number.isInteger(stars) || stars < 1 || !(points > 0)) return `"${entry}" is not stars=points, such as 3=2500.`;
+        if (!(Math.round(points) >= 1) || !Number.isFinite(points)) return `"${entry}" is not stars=points, such as 3=2500.`;
         worth[stars] = Math.round(points);
       }
       const { settings } = data;
@@ -162,16 +170,17 @@ export async function applyChange(route: string, form: Form, actions: PageAction
       if (!form.name?.trim()) return "A quiz reward needs a name.";
       if (!Number.isInteger(cost) || cost < 1) return "A reward's cost must be a whole number of channel points.";
       if (!Number.isInteger(stars) || stars < 1) return "Stars must be a whole number from 1.";
-      data.settings.rewards.push({ name: form.name.trim(), cost, stars });
+      data.settings.rewards.push({ key: randomUUID(), name: form.name.trim(), cost, stars });
       actions.persist();
       await actions.syncRewards();
       break;
     }
     case "reward-delete": {
-      const index = Number(form.index);
-      const [removed] = data.settings.rewards.splice(index, 1);
-      actions.persist();
-      await actions.removeReward(removed?.id);
+      const index = data.settings.rewards.findIndex(({ key }) => key === form.key);
+      if (index === -1) return "That reward is not there any more.";
+      // The setting stays until Twitch confirms the reward is gone, so the removal can be tried again.
+      if (!(await actions.removeReward(data.settings.rewards[index].id))) return "Twitch did not delete the reward, so it was kept. Try again.";
+      data.settings.rewards.splice(index, 1);
       break;
     }
     default:
@@ -237,8 +246,8 @@ export function render(quiz: Quiz, query: Record<string, unknown> | undefined): 
     : `<p class="muted">No questions of your own yet. Until you add some, questions come from the trivia service.</p>`;
   const rewards = settings.rewards
     .map(
-      (r: RewardSetting, index) => `<tr><td>${escape(r.name)}</td><td>${escape(r.cost)}</td><td>${stars(r.stars)}</td>
-<td><form method="post" action="${PAGE_ROOT}reward-delete"><input type="hidden" name="index" value="${index}"><button class="quiet" type="submit">Remove</button></form></td></tr>`,
+      (r: RewardSetting) => `<tr><td>${escape(r.name)}</td><td>${escape(r.cost)}</td><td>${stars(r.stars)}</td>
+<td><form method="post" action="${PAGE_ROOT}reward-delete"><input type="hidden" name="key" value="${escape(r.key)}"><button class="quiet" type="submit">Remove</button></form></td></tr>`,
     )
     .join("");
   const winners = data.winners.length

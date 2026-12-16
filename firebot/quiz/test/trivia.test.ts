@@ -51,6 +51,20 @@ describe("the trivia service", () => {
     expect(urls.filter((url) => url.includes("api.php")).length).toBeGreaterThan(1);
   });
 
+  // @spec QZ-048
+  it("asks for one question when fewer match than were asked for", async () => {
+    const urls: string[] = [];
+    const fn = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url.includes("api_category")) return { ok: true, json: async () => categories };
+      const amount = new URL(url).searchParams.get("amount");
+      return { ok: true, json: async () => (amount === "10" ? { response_code: 1, results: [] } : batch([{ q: "Only?", a: "1" }])) };
+    });
+    const trivia = new Trivia(fn as never, () => 0);
+    expect((await trivia.question({}, new Set()))?.question).toBe("Only?");
+    expect(urls.filter((url) => url.includes("api.php"))).toHaveLength(2);
+  });
+
   // @spec QZ-049
   it("says nothing and returns nothing when the service cannot be reached", async () => {
     const logs: string[] = [];

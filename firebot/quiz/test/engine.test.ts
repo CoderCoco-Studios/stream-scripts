@@ -57,7 +57,7 @@ function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}
     save: (data) => saved.push(structuredClone(data)),
   };
   const data: QuizData = {
-    settings: { ...DEFAULT_SETTINGS, serviceOn: false, ...settings, rewards: settings.rewards ?? [{ id: "r1", name: "Quiz", cost: 500, stars: 2 }] },
+    settings: { ...DEFAULT_SETTINGS, serviceOn: false, ...settings, rewards: settings.rewards ?? [{ key: "k1", id: "r1", name: "Quiz", cost: 500, stars: 2 }] },
     questions,
     winners: [],
   };
@@ -314,9 +314,9 @@ describe("choosing", () => {
   });
 });
 
+const redeem = (r: Rig, text: string, username = "dana", rewardId = "r1") =>
+  r.quiz.onRedemption({ userId: `id-${username}`, username, display: username, text, rewardId });
 describe("redemptions", () => {
-  const redeem = (r: Rig, text: string, username = "dana", rewardId = "r1") =>
-    r.quiz.onRedemption({ userId: `id-${username}`, username, display: username, text, rewardId });
 
   // @spec QZ-033
   it("starts a round at the reward's stars from the typed category", async () => {
@@ -373,6 +373,43 @@ describe("redemptions", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(r.said.filter((line) => line.includes("Question")).length).toBe(2);
     r.quiz.stop();
+  });
+
+  // @spec QZ-032
+  it("moves on to the next waiting redemption when one cannot be served", async () => {
+    const r = rig([own("a", "Beatles", { category: "Music" }), own("b", "Stones", { category: "Film" })]);
+    await r.quiz.start();
+    await redeem(r, "music", "u0");
+    await redeem(r, "music", "u1");
+    await redeem(r, "film", "u2");
+    r.quiz.onChat(chat("zed", "beatles"));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.said.some((line) => line.includes("no question for that"))).toBe(true);
+    expect(r.said.some((line) => line.includes("Question b?"))).toBe(true);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-035
+  it("does not offer trivia stars for a category only the streamer has", async () => {
+    const r = rig([own("a", "Beatles", { category: "Stream", stars: 4 })], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "stream");
+    expect(r.said.join("\n")).toContain("Question a?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-026
+  it("does nothing more once stopped, even if a lookup was still waiting", async () => {
+    const r = rig([], { serviceOn: true });
+    let release!: (question: Question) => void;
+    r.deps.serviceQuestion = () => new Promise((resolve) => (release = resolve));
+    await r.quiz.start();
+    await toNextRound(r);
+    r.quiz.stop();
+    release({ ...own("svc:x", "Paris"), source: "service" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said).toHaveLength(0);
+    expect(r.paused.at(-1)).toBe(false);
   });
 
   // @spec QZ-037

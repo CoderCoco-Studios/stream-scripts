@@ -58,6 +58,7 @@ If the installer cannot read the profile's `plugins.json`, it leaves the file un
 you to add the script yourself. On Firebot 5.66 or earlier the installer does not know the
 difference and reports success, but Firebot ignores the file, so add the script yourself. If you
 delete the **Leaderboard Service** or **Quiz** plugin on purpose, the installer does not add it back; see
+[Quiz](/quiz/#add-the-startup-script-yourself) for the quiz, or
 [Standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
 
 ### Remove an import

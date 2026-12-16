@@ -1,8 +1,8 @@
 schema_version: 2
-last_updated: 2026-12-13
+last_updated: 2026-12-16
 
 taxonomy:
-  scripts: [countdown, leaderboard, leaderboard-service]
+  scripts: [countdown, leaderboard, leaderboard-service, placement-rewards]
   delivery: [release, installer, site, mintlify]
   repository: [generic]
 
@@ -38,6 +38,17 @@ arrows:
     blocks: []
     blockedBy: []
     detail: leaderboard-service.md
+    next: "Run in a live Firebot"
+    drift: null
+  placement-rewards:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-16
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: [leaderboard-service]
+    detail: placement-rewards.md
     next: "Run in a live Firebot"
     drift: null
   installer:

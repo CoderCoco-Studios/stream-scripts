@@ -51,6 +51,8 @@ async function syncAll(api: RewardsApi, rewards: RewardSetting[], log: Log, paus
   for (const reward of rewards) {
     try {
       if (reward.id && (await api.updateCustomChannelReward(asReward(reward, paused)))) continue;
+      // The page may have removed the setting while Twitch was asked: it is not created again.
+      if (!rewards.includes(reward)) continue;
       const created = await api.createCustomChannelReward(asReward({ ...reward, id: undefined }, paused));
       if (created?.id) {
         reward.id = created.id;
@@ -65,27 +67,40 @@ async function syncAll(api: RewardsApi, rewards: RewardSetting[], log: Log, paus
   return changed;
 }
 
+// Waits for any sync already under way, so a reward is not created again behind the deletion. The ID is read once the
+// deletion's turn comes, because that sync may have just given the reward one.
 // @spec QZ-042, QZ-043
-export async function removeReward(api: RewardsApi | undefined, id: string | undefined, log: Log): Promise<boolean> {
-  if (!id) return true;
-  try {
-    if (api?.deleteCustomChannelReward && (await api.deleteCustomChannelReward(id))) return true;
-  } catch {
-    // reported below
+export function removeReward(api: RewardsApi | undefined, reward: { id?: string }, log: Log): Promise<boolean> {
+  if (!api?.deleteCustomChannelReward) {
+    if (!reward.id) return Promise.resolve(true);
+    log("Twitch refused to delete a quiz reward.");
+    return Promise.resolve(false);
   }
-  log("Twitch refused to delete a quiz reward.");
-  return false;
+  const remove = api.deleteCustomChannelReward.bind(api);
+  return inOrder(api, async () => {
+    const { id } = reward;
+    if (!id) return true;
+    try {
+      if (await remove(id)) return true;
+    } catch {
+      // reported below
+    }
+    log("Twitch refused to delete a quiz reward.");
+    return false;
+  });
 }
 
 // @spec QZ-044, QZ-046
 export function pauseRewards(api: RewardsApi | undefined, rewards: RewardSetting[], paused: boolean, log: Log): void {
   if (!api?.updateCustomChannelReward) return;
-  // The rewards as they are now, so one that is added or removed while this waits is not touched.
-  const wanted = rewards.filter(({ id }) => id).map((reward) => asReward(reward, paused));
+  // The rewards as they are now, so one added or removed while this waits is not touched. Their IDs are read when the
+  // turn comes, because a sync ahead in the queue may have created or replaced them.
+  const wanted = [...rewards];
   void inOrder(api, async () => {
     for (const reward of wanted) {
+      if (!reward.id) continue;
       try {
-        if (!(await api.updateCustomChannelReward(reward))) log("Twitch refused to pause a quiz reward.");
+        if (!(await api.updateCustomChannelReward(asReward(reward, paused)))) log("Twitch refused to pause a quiz reward.");
       } catch {
         log("Twitch refused to pause a quiz reward.");
       }

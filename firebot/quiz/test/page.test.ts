@@ -12,7 +12,7 @@ function actions(data?: Partial<QuizData>, options: { canSave?: boolean; deletes
     persist: () => void (calls.persist += 1),
     canSave: () => options.canSave ?? true,
     syncRewards: async () => void (calls.sync += 1),
-    removeReward: async (id) => (calls.removed.push(id), options.deletes ?? true),
+    removeReward: async ({ id }) => (calls.removed.push(id), options.deletes ?? true),
     log: vi.fn(),
   };
   return { a, quiz, calls };
@@ -105,7 +105,7 @@ describe("changes", () => {
     const rewards = ["A", "B", "C"].map((name) => ({ key: `k${name}`, id: `id${name}`, name, cost: 1, stars: 1 }));
     const { a, quiz } = actions({ settings: { ...structuredClone(DEFAULT_SETTINGS), rewards } });
     const releases: (() => void)[] = [];
-    a.removeReward = (id) => new Promise((resolve) => releases.push(() => resolve(id !== undefined)));
+    a.removeReward = ({ id }) => new Promise((resolve) => releases.push(() => resolve(id !== undefined)));
     const first = applyChange("reward-delete", { key: "kA" }, a);
     const second = applyChange("reward-delete", { key: "kB" }, a);
     releases[0]();

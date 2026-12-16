@@ -42,7 +42,7 @@ export interface PageActions {
   canSave(): boolean;
   syncRewards(): Promise<void>;
   // False when Twitch did not delete the reward.
-  removeReward(id: string | undefined): Promise<boolean>;
+  removeReward(reward: { id?: string }): Promise<boolean>;
   log(message: string): void;
 }
 
@@ -179,7 +179,7 @@ export async function applyChange(route: string, form: Form, actions: PageAction
       const reward = data.settings.rewards.find(({ key }) => key === form.key);
       if (!reward) return "That reward is not there any more.";
       // The setting stays until Twitch confirms the reward is gone, so the removal can be tried again.
-      if (!(await actions.removeReward(reward.id))) return "Twitch did not delete the reward, so it was kept. Try again.";
+      if (!(await actions.removeReward(reward))) return "Twitch did not delete the reward, so it was kept. Try again.";
       // Another removal may have finished while Twitch was asked, so the place is found again.
       const index = data.settings.rewards.findIndex(({ key }) => key === form.key);
       if (index !== -1) data.settings.rewards.splice(index, 1);

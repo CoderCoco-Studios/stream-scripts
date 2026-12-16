@@ -191,7 +191,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     canSave: () => !loaded.faulty,
     log,
     syncRewards: syncNow,
-    removeReward: (id) => removeReward(rewardsApi, id, log),
+    removeReward: (reward) => removeReward(rewardsApi, reward, log),
   });
 
   // A round needs the service to record its points; without it the quiz says so once and waits.

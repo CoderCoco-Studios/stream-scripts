@@ -54,11 +54,11 @@ describe("quiz rewards", () => {
   // @spec QZ-042, QZ-043
   it("deletes only a reward it holds an ID for", async () => {
     const { full, deleted } = api();
-    expect(await removeReward(full, "r1", vi.fn())).toBe(true);
-    expect(await removeReward(full, undefined, vi.fn())).toBe(true);
+    expect(await removeReward(full, { id: "r1" }, vi.fn())).toBe(true);
+    expect(await removeReward(full, {}, vi.fn())).toBe(true);
     expect(deleted).toEqual(["r1"]);
     const refused = api({ deleteCustomChannelReward: async () => false });
-    expect(await removeReward(refused.full, "r2", vi.fn())).toBe(false);
+    expect(await removeReward(refused.full, { id: "r2" }, vi.fn())).toBe(false);
   });
 
   // @spec QZ-044, QZ-045
@@ -96,6 +96,38 @@ describe("quiz rewards", () => {
     await sync;
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(applied).toEqual([false, true]);
+  });
+
+  // @spec QZ-042, QZ-045
+  it("deletes a reward only after a sync already updating it, and the sync does not make it again", async () => {
+    const events: string[] = [];
+    const { full } = api({
+      updateCustomChannelReward: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        events.push("update");
+        return false;
+      },
+      createCustomChannelReward: async (reward) => (events.push("create"), { ...reward, id: "again" }),
+      deleteCustomChannelReward: async (id) => (events.push(`delete ${id}`), true),
+    });
+    const rewards: RewardSetting[] = [{ key: "a", id: "a", name: "A", cost: 1, stars: 1 }];
+    const sync = syncRewards(full, rewards, vi.fn(), false);
+    await new Promise((resolve) => setTimeout(resolve, 10)); // the sync is now waiting on Twitch
+    const removal = removeReward(full, rewards[0], vi.fn());
+    rewards.splice(0, 1);
+    await Promise.all([sync, removal]);
+    expect(events).toEqual(["update", "delete a"]);
+  });
+
+  // @spec QZ-044, QZ-045
+  it("pauses a reward that a sync ahead of it in the queue has just created", async () => {
+    const { full, updated } = api();
+    const rewards: RewardSetting[] = [{ key: "a", name: "A", cost: 1, stars: 1 }];
+    const sync = syncRewards(full, rewards, vi.fn(), false);
+    pauseRewards(full, rewards, true, vi.fn());
+    await sync;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(updated.map(({ id, isPaused }) => [id, isPaused])).toEqual([["new-1", true]]);
   });
 
   // @spec QZ-046

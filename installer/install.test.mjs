@@ -270,6 +270,15 @@ describe.skipIf(process.platform !== "win32")("installer", { timeout: 60_000 }, 
     });
 
     // @spec INST-016
+    it("INST-016: registers the quiz script too, with an id of its own", () => {
+      const result = run({}, release("v1", ["a.js", "leaderboard-service.js", "quiz.js"]));
+      expect(result.status, result.stderr).toBe(0);
+      const entries = Object.values(read());
+      expect(entries.map(({ fileName }) => fileName).sort()).toEqual(["leaderboard-service.js", "quiz.js"]);
+      expect(new Set(entries.map(({ id }) => id)).size).toBe(2);
+    });
+
+    // @spec INST-016
     it("INST-016: registers nothing when the release does not ship the script", () => {
       expect(run({}, release("v1", ["a.js"])).status).toBe(0);
       expect(existsSync(pluginsPath())).toBe(false);

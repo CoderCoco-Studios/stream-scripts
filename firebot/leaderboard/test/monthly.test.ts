@@ -316,6 +316,16 @@ describe("giveaway", () => {
     );
   });
 
+  // @spec LB-061
+  it("LB-061: counts quiz points as play", async () => {
+    seed([
+      { user: "lurker", points: 50, type: "lurk" },
+      { user: "quizzer", points: 3000, type: "quiz" },
+      { user: "streaker", points: 1000, type: "sub-streak" },
+    ]);
+    expect(message(await draw())).toBe("🎉 December 2026 giveaway winners! 1st quizzer (3000 pts) | 2nd lurker (50 pts)");
+  });
+
   // @spec LB-062
   it.each([true, "true"])("LB-062: counts every record with support set to %j", async (giveawaySupport) => {
     seed(mixed);

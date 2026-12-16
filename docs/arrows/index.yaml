@@ -2,7 +2,7 @@ schema_version: 2
 last_updated: 2026-12-16
 
 taxonomy:
-  scripts: [countdown, leaderboard, leaderboard-service, placement-rewards]
+  scripts: [countdown, leaderboard, leaderboard-service, placement-rewards, quiz]
   delivery: [release, installer, site, mintlify]
   repository: [generic]
 
@@ -28,6 +28,17 @@ arrows:
     blockedBy: []
     detail: leaderboard.md
     next: "Run in a live Firebot with OBS"
+    drift: null
+  quiz:
+    status: MAPPED
+    parent: null
+    sampled: 2026-12-16
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: [leaderboard-service]
+    detail: quiz.md
+    next: "Run in a live Firebot with Twitch connected"
     drift: null
   leaderboard-service:
     status: MAPPED

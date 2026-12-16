@@ -1,0 +1,24 @@
+# Firebot quiz
+
+A startup script that posts a trivia question in chat every so often, with hints, and gives
+leaderboard points to the first viewer to answer it, more for a faster answer. Viewers can redeem
+channel points, on rewards the script creates, for a question from a category they choose. Questions
+come from the free Open Trivia Database and from questions you add on its page. Requires Firebot v5.67
+or later and the leaderboard service, which records the points.
+
+Setup guide: [https://coder-coco.mintlify.app/stream-scripts/quiz](https://coder-coco.mintlify.app/stream-scripts/quiz) (legacy site: [https://codercoco-studios.github.io/stream-scripts/quiz/](https://codercoco-studios.github.io/stream-scripts/quiz/))
+
+## Build
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+Set `STREAM_SCRIPTS_VERSION` to stamp a version on the script, as a release does; without it the script reports `0.0.0-dev`.
+
+The output is `dist/quiz.js`. On Firebot 5.67 and later the installer registers it as a startup
+script; the setup guide covers adding it by hand.

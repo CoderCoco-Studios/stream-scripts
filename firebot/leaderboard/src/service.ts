@@ -356,18 +356,20 @@ function escape(text: string | number): string {
 }
 
 const STYLE = `
-  body { font-family: system-ui, sans-serif; margin: 2rem; background: #f6f6f8; color: #1d1d24; }
-  h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 2rem; background: #14141c; color: #ececf4; }
+  h1 { font-size: 1.6rem; margin: -2rem -2rem 1.25rem; padding: 1.5rem 2rem; background: linear-gradient(120deg, #6a3df0, #c23fa1); }
   h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+  a { color: #b9a4ff; }
   nav { margin-bottom: 1.5rem; }
   nav a { margin-right: 1rem; }
   .lists { display: flex; flex-wrap: wrap; gap: 2rem; }
-  section { background: #fff; border-radius: 8px; padding: 1rem 1.25rem; min-width: 16rem; }
-  table { border-collapse: collapse; background: #fff; }
+  section { background: #1f1f2b; border-radius: 12px; padding: 1rem 1.25rem; min-width: 16rem; }
+  table { border-collapse: collapse; background: #1f1f2b; border-radius: 12px; }
   th, td { padding: 0.35rem 0.75rem; text-align: left; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
-  tr + tr td { border-top: 1px solid #e4e4ea; }
-  p.empty { color: #66667a; }
+  tr + tr td { border-top: 1px solid #2d2d3f; }
+  p.empty { color: #8b8ba3; }
 `;
 
 // A whole page with no script that the browser reloads every 10 seconds.
@@ -432,6 +434,7 @@ const COLUMNS: [string, string[]][] = [
   ["Chat", ["first-chat", "top-chatter"]],
   ["Lurk", ["lurk"]],
   ["Fishing", ["fishing"]],
+  ["Quiz", ["quiz"]],
   ["Streaks", ["watch-streak", "sub-streak"]],
   ["Support", ["sub", "gift", "bits", "raid"]],
 ];

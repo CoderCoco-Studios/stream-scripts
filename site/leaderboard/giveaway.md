@@ -43,7 +43,7 @@ stream first, so that its top chatter's 1000 points are counted.
 ### What counts towards prizes
 
 By default only points earned by playing count: placement redemptions, chat points, lurk points,
-fishing points and watch streaks. Points from subs, sub streaks, gifted subs, bits and raids still show on the
+fishing points, [quiz](/quiz/) points and watch streaks. Points from subs, sub streaks, gifted subs, bits and raids still show on the
 leaderboard but do not count, so the monthly leaderboard and the giveaway can order viewers
 differently. **Support points count for giveaway**
 turns them on.

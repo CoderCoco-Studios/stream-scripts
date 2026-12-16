@@ -10,7 +10,7 @@ prefix: LB
 Viewers earn points by redeeming channel point rewards for being first, second or third to a
 stream, by being among the first to chat or chatting the most during a stream, by staying in chat
 while the stream is live, by coming back stream after stream, by catching fish in the LurkBaits
-chat game, and by supporting the channel with subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
+chat game, by answering [quiz](../quiz/quiz-design.md) questions, and by supporting the channel with subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
 screen and in chat, all-time or for the current month, and a history detailed enough to show other
 things later or to move into a database.
 
@@ -546,7 +546,7 @@ Giveaway and End stream on the same run is an error, as is a Giveaway value othe
 
 A viewer's giveaway score is the sum of their points from that month that count. With Support
 points count for giveaway off, only points earned by playing count: types `placement`,
-`first-chat`, `top-chatter`, `lurk`, `watch-streak` and `fishing`. Any other type, `sub`, `sub-streak`,
+`first-chat`, `top-chatter`, `lurk`, `watch-streak`, `fishing` and `quiz`. Any other type, `sub`, `sub-streak`,
 `gift`, `bits`, `raid` or one added later, stays out until it is listed as play. With the parameter on, every record counts.
 
 Paid support is left out by default because, in some places, a prize draw where paying improves

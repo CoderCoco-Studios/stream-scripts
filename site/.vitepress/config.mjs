@@ -5,13 +5,14 @@ import { siteBase } from "./base.mjs";
 
 export default defineConfig({
   title: "stream-scripts",
-  description: "Firebot scripts for streamers: a points leaderboard and a countdown.",
+  description: "Firebot scripts for streamers: a points leaderboard, a trivia quiz and a countdown.",
   base: siteBase(process.env.SITE_BASE),
   cleanUrls: true,
   themeConfig: {
     nav: [
       { text: "Install", link: "/install" },
       { text: "Leaderboard", link: "/leaderboard/" },
+      { text: "Quiz", link: "/quiz/" },
       { text: "Countdown", link: "/countdown" },
     ],
     sidebar,

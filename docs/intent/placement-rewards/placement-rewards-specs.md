@@ -4,7 +4,7 @@ prefix: LBR
 
 # Placement rewards specs
 
-"The service" is the leaderboard service, the startup script `leaderboard-service.js`. "A place reward" is one of the three channel point rewards, titled by the settings for place 1, 2 and 3. "Managed" means created by Firebot's Twitch connection, which is the only kind the service can change. "Redeemed" means the reward's count of redemptions this stream is at least 1.
+"The service" is the leaderboard service, the startup script `leaderboard-service.js`. "A place reward" is one of the three channel point rewards, titled by the settings for place 1, 2 and 3. "Managed" means created by Firebot's Twitch connection, which is the only kind the service can change. "Redeemed" means Twitch reports the reward out of stock, which a reward with a limit of one per stream is once it has been redeemed this stream.
 
 ## Settings
 
@@ -25,13 +25,13 @@ prefix: LBR
 - [ ] **LBR-009**: While the stream is live, the service shall leave each place after the open one enabled and paused.
 - [ ] **LBR-010**: While every place is redeemed, the service shall leave all three enabled and unpaused, and Twitch's limit shall show them sold out.
 - [ ] **LBR-011**: While the stream is not live, the service shall leave all three place rewards disabled.
-- [ ] **LBR-012**: The service shall work out which places are redeemed from Twitch's count of this stream's redemptions on each reward and not from anything it remembers.
+- [ ] **LBR-012**: The service shall work out which places are redeemed from whether Twitch reports each reward in stock and not from anything it remembers.
 
 ## When it acts
 
 - [ ] **LBR-013**: When Firebot starts the service and the stream is live, the service shall create what is missing and set each place as LBR-008 to LBR-010 say.
 - [ ] **LBR-014**: When the Stream Online event is raised, the service shall create what is missing, open the first place and pause the others.
-- [ ] **LBR-015**: When a redemption event is raised for a place reward, the service shall set the places again as LBR-008 to LBR-010 say.
+- [ ] **LBR-015**: When a redemption event is raised for a place reward, the service shall set the places again as LBR-008 to LBR-010 say, counting that reward as redeemed even when Twitch does not yet report it out of stock.
 - [ ] **LBR-016**: When the Stream Offline event is raised, the service shall disable all three place rewards.
 - [ ] **LBR-017**: Where a redemption event is for a reward that is not a place reward, the service shall do nothing.
 

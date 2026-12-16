@@ -47,15 +47,17 @@ Open is enabled and not paused. Paused is enabled and paused, so viewers see it 
 Disabled hides the reward. Sold out is the state Twitch gives a reward that has reached its limit
 of one redemption per stream.
 
-The service works the state out from Twitch, not from memory. A reward's redeemed count this
-stream says which places are taken, and the first place with none is the open one. When Firebot
-restarts in the middle of a stream, the service therefore opens the right place again.
+The service works the state out from Twitch, not from memory. A reward that has reached its limit
+of one per stream is out of stock, which says that its place is taken, and the first place still
+in stock is the open one. When a redemption event arrives, the service counts that event's reward
+as taken even if Twitch has not yet marked it out of stock. When Firebot restarts in the middle of
+a stream, the service therefore opens the right place again.
 
 ## When it acts
 
 | When | What the service does |
 |---|---|
-| Firebot starts, and the stream is live | Create missing rewards, then set each place's state from its redeemed count |
+| Firebot starts, and the stream is live | Create missing rewards, then set each place's state from whether it is in stock |
 | Stream online | Create missing rewards, then open First and pause the others |
 | A redemption of one of the three rewards | Open the place after it, if that place has not been redeemed |
 | Stream offline | Disable all three |
@@ -102,7 +104,7 @@ Firebot gives every script.
 | Hide taken places by | Keeping each reward and pausing it until its turn | Deleting each reward when redeemed and creating all three each stream | Viewers see what is coming, nothing is lost between a delete and a create, and the state can be rebuilt from Twitch after a restart |
 | Out-of-order and double redemption | Twitch's limit of one per stream, and opening a place only after the one before | Checking and refunding in the script | Twitch enforces it before the redemption happens, so there is no race for the script to lose |
 | Where it runs | The leaderboard service | The leaderboard script | Firebot loads the script afresh for each event, so it cannot hold a reward's state between events or retry |
-| State comes from | Twitch's redeemed counts | The service's own memory | A restart mid-stream must open the right place |
+| State comes from | Whether Twitch reports each reward in stock | The service's own memory | A restart mid-stream must open the right place |
 | Hand-made rewards | Left alone, with a log line | Taking them over | Twitch only lets the creator change a reward |
 | Default | Off | On | An existing install has hand-made rewards that would clash by title |
 

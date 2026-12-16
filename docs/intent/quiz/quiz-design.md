@@ -48,8 +48,11 @@ time.
 1. **Start.** A round starts on a timer (every 40 minutes while the stream is live, and only if
    someone chatted in the last 5 minutes), or from a redemption. The bot posts the question, its
    stars and its category.
-2. **Hints.** Each minute the bot posts a hint: the answer with more of its letters shown each
-   time, such as `_ a r _ s`, then `M a r _ s`. Spaces and punctuation are always shown.
+2. **Hints.** Each minute the bot posts a hint. When the question has hint phrases, it posts the
+   next one in order. When it has none, or it has run out, the bot instead shows the answer with
+   more of its letters revealed each time, such as `_ a r _ s`, then `M a r _ s`. Spaces and
+   punctuation are always shown. A question from the trivia service has no hint phrases, so it
+   always uses letters.
 3. **Answers.** Every chat message while a round is open is checked as an answer.
 4. **Win.** The first correct answer closes the round. The bot names the winner and their points,
    and the points are recorded.
@@ -101,7 +104,7 @@ that needs no key and sorts questions into categories and easy, medium and hard 
 These map to one, two and three stars. It is a request over the internet, so a failure to reach it
 is logged and the quiz uses the streamer's own questions instead.
 
-**The streamer's own.** Each has a question, an answer, optional extra accepted answers, a
+**The streamer's own.** Each has a question, an answer, optional extra accepted answers, optional hint phrases in the order they are given, a
 category, a star level (any whole number from one up, so the streamer can add a six-star question
 as they go) and whether it is a quote. They are kept in the quiz's script data folder, which
 installing an update leaves alone.
@@ -114,7 +117,7 @@ category have been used. The trivia service is asked for a fresh batch each time
 The quiz serves its own page on Firebot's web server, at `/integrations/quiz/`, answering only
 requests from the streaming machine, as the standings page does. On it the streamer:
 
-- adds, edits and deletes their own questions, with stars, category and quote;
+- adds, edits and deletes their own questions, with stars, category, quote and hint phrases;
 - sets how often questions come, how long a round lasts, the hint interval, the worth of each star
   level, the redemption reward and its cost tiers;
 - turns the trivia service on or off, and the whole quiz on or off;
@@ -140,6 +143,6 @@ both share one stylesheet and layout, so the two read as one site.
 | Where it lives | A script of its own | Inside the leaderboard service | The quiz changes for its own reasons, and the service owns the history and nothing else |
 | How points are stored | Leaderboard records, written through the service | Quiz's own history | The giveaway and standings then include them with no second tally |
 | Star scale | Open ended, 1,000 per star | A fixed five-level table | The streamer adds levels as they go, and points follow with no setup |
-| Hints | Letters of the answer revealed over time | Written hints per question | Works for any question, including trivia from the service |
+| Hints | The streamer's hint phrases when a question has them, letters of the answer revealed over time otherwise | Letters only; written hints required on every question | Phrases let the streamer give clues without handing out the answer, and letters keep any question, including trivia from the service, playable |
 | Speed | Linear, from full to half | Fixed worth | Rewards quick answers without making a late correct one worthless |
 | Trivia source | Open Trivia Database plus the streamer's own | Only one of them | The service needs no setup, and the streamer's own are about the channel |

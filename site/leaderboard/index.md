@@ -34,7 +34,8 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 6. Create three channel point rewards on Twitch for first, second and third place, and limit each
    to one redemption per stream in its Twitch settings. The setup cannot create rewards, but it
    does the rest: each place has an event that runs when the reward with the name you gave is
-   redeemed, so there is nothing to paste into the rewards. If you pasted the leaderboard effect
+   redeemed, so there is nothing to paste into the rewards. Optionally, the leaderboard service can
+   [create the three rewards and open them one at a time](/leaderboard/placement-rewards). If you pasted the leaderboard effect
    into a reward under an earlier version, remove it, or that reward awards twice.
 7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
 8. Optional: the startup script `leaderboard-service.js` shows the standings in a browser and

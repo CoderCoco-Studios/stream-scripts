@@ -705,6 +705,8 @@ the streamer gave for that place's reward, so the streamer creates the three rew
 pastes nothing into them. A reward whose effects were pasted by hand under an earlier version
 would award twice, once from its own effect and once from the event. The three questions are the
 reward names; Twitch's own limit of one redemption per stream is still set on each reward there.
+The [placement rewards](../placement-rewards/placement-rewards-design.md) design describes the
+optional creation of the three rewards by the leaderboard service, which sets that limit itself.
 
 The script treats a redemption event that carries Place 1, 2 or 3 as that place's redemption: it
 records the placement, skips a redemption ID it has recorded, and shows the board. The three

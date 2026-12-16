@@ -1,3 +1,4 @@
+import { VERSION } from "./version";
 import {
   DEFAULT_COUNTDOWN_TEXT,
   DEFAULT_FINISHED_TEXT,
@@ -23,7 +24,7 @@ export function getScriptManifest() {
     name: "Countdown Start",
     description: "Starts a countdown that updates an OBS text source every second.",
     author: "me",
-    version: "1.0",
+    version: VERSION,
   };
 }
 

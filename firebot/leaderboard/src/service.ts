@@ -1,3 +1,4 @@
+import { VERSION } from "./version";
 // The leaderboard service: a Firebot startup script that owns the points history while Firebot
 // runs. It holds the database in memory, the leaderboard script reads and writes through it, and
 // it serves a read-only page of the standings on Firebot's web server.
@@ -68,7 +69,7 @@ export function getScriptManifest() {
     description:
       "Keeps the leaderboard's points history while Firebot runs, for the Leaderboard script to read and write, and shows the standings at http://localhost:7472/integrations/leaderboard/.",
     author: "me",
-    version: "1.0",
+    version: VERSION,
     startupOnly: true,
   };
 }

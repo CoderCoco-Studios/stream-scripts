@@ -27,6 +27,7 @@ import {
 } from "./giveaway";
 import { awardLurk, isLurkDue } from "./lurk";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
+import { VERSION } from "./version";
 import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
 import { standings, type Standing } from "./ranking";
 import {
@@ -117,7 +118,7 @@ export function getScriptManifest() {
     description:
       "Awards points for first, second and third redemptions, chatting, lurking, fishing, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
     author: "me",
-    version: "1.0",
+    version: VERSION,
   };
 }
 

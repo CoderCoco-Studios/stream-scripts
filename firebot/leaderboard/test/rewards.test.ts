@@ -412,12 +412,12 @@ describe("failures", () => {
     const rewardsService = start();
     emit("stream-online");
     await rewardsService.idle();
-    redeem("First");
-    redeem("Second");
-    failUpdates = 3;
-    update.mockClear();
+    emit("stream-offline");
     await rewardsService.idle();
-    expect(byTitle("Third").isPaused).toBe(true);
+    failUpdates = 3;
+    emit("stream-online");
+    await rewardsService.idle();
+    expect(states()).toEqual(["disabled", "disabled", "disabled"]);
   });
 
   // @spec LBR-019

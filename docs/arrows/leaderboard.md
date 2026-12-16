@@ -84,7 +84,7 @@ The Firebot script that awards points for first, second and third redemptions, f
 | Giveaway | LB-059 to LB-077 | 19 | 0 | 0 |
 | Firebot setup file | LB-078 to LB-090, LB-101 | 14 | 0 | 0 |
 | Streaks | LB-099, LB-100 | 2 | 0 | 0 |
-| Lurk points | LB-091 to LB-098, LB-126 to LB-129 | 12 | 0 | 0 |
+| Lurk points | LB-091 to LB-098, LB-126 to LB-133 | 12 | 0 | 4 |
 | Fishing points | LB-102 to LB-110 | 9 | 0 | 0 |
 | Giveaway activity | LB-112 to LB-117 | 6 | 0 | 0 |
 

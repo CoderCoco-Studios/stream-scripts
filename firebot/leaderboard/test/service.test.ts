@@ -853,13 +853,14 @@ describe("detailed view", () => {
   });
 
   // @spec LBS-034, LBS-036
-  it("LBS-034: shows points in six columns by type of record", async () => {
+  it("LBS-034: shows points in seven columns by type of record", async () => {
     seed([
       record("Amy", 300, { type: "placement", place: 2 }),
       record("Amy", 50, { type: "first-chat" }),
       record("Amy", 100, { type: "top-chatter" }),
       record("Amy", 10, { type: "lurk" }),
       record("Amy", 20, { type: "fishing" }),
+      record("Amy", 3000, { type: "quiz" }),
       record("Amy", 30, { type: "watch-streak" }),
       record("Amy", 40, { type: "sub-streak" }),
       record("Amy", 100, { type: "sub" }),
@@ -869,12 +870,12 @@ describe("detailed view", () => {
     ]);
     await launch();
     const page = (await get("details")).body;
-    const columns = ["Placements", "Chat", "Lurk", "Fishing", "Streaks", "Support"];
+    const columns = ["Placements", "Chat", "Lurk", "Fishing", "Quiz", "Streaks", "Support"];
     expect(columns.map((title) => header(page).indexOf(title))).toEqual(
       [...columns.map((title) => header(page).indexOf(title))].sort((a, b) => a - b),
     );
-    expect(columns.map((title) => column(page, "Amy", title))).toEqual(["300", "150", "10", "20", "70", "365"]);
-    expect(text(rowOf(page, "Amy"))).toMatch(row(1, "Amy", 915));
+    expect(columns.map((title) => column(page, "Amy", title))).toEqual(["300", "150", "10", "20", "3000", "70", "365"]);
+    expect(text(rowOf(page, "Amy"))).toMatch(row(1, "Amy", 3915));
     expect(header(page)).not.toContain("Other");
   });
 
@@ -959,4 +960,26 @@ describe("page behaviour", () => {
     expect(Object.keys(policy).filter((directive) => directive.endsWith("-src")).sort()).toEqual(["default-src", "style-src"]);
     expect(res.headers["cache-control"]).toMatch(/no-store/);
   });
+
+describe("placement rewards", () => {
+  // @spec LBR-020
+  it("starts managing the rewards without stopping the service when that fails", async () => {
+    const on = vi.fn(() => {
+      throw new Error("no events");
+    });
+    await service.run({
+      scriptDataDir: serviceDir,
+      modules: {
+        logger,
+        httpServer: { registerCustomRoute },
+        eventManager: { on },
+        twitchApi: { channelRewards: { getCustomChannelRewards: vi.fn(), updateCustomChannelReward: vi.fn() } },
+      },
+    } as never);
+    expect(on).toHaveBeenCalledWith("event-triggered", expect.any(Function));
+    expect(handle().contract).toBe(1);
+    expect(errorsLogged().join(" ")).toContain("placement rewards");
+  });
+});
+
 });

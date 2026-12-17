@@ -61,7 +61,7 @@ keyed by an entry id, each entry holding `id`, `fileName`, `enabled`, `legacyImp
 `parameters`. The installer targets Firebot 5.67 and later. It does not check Firebot's version, so
 on an earlier Firebot it writes a file that Firebot ignores and the script is added by hand.
 
-The release names the scripts that need it (today `leaderboard-service.js`, a script that takes
+The release names the scripts that need it (today `leaderboard-service.js` and `quiz.js`, scripts that take
 no parameters), and the installer registers each one that the release ships, with a fixed id for
 each script. An entry is only added when the file does not already name the script, which makes a
 repeat run change nothing and respects a script the streamer added by hand.

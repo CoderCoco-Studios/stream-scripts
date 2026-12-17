@@ -17,6 +17,10 @@ export interface FirebotModules {
   };
   effectRunner?: { processEffects?: (context: unknown) => unknown };
   viewerDatabase?: { getAllUsernamesWithIds?: () => Promise<KnownViewer[]> };
+  // Firebot's restriction manager, which can check a viewer's roles.
+  restrictionManager?: {
+    runRestrictionPredicates?: (trigger: unknown, restrictions: unknown) => Promise<{ success?: boolean } | undefined>;
+  };
 }
 
 export interface TwitchUser {
@@ -59,6 +63,10 @@ interface Shared {
   dialogOpen?: boolean;
   // A leaderboard service with an unknown contract has been reported since Firebot started.
   serviceIgnored?: boolean;
+  // Whether a viewer is a Known Bot, by user ID, and when that was asked.
+  knownBots?: Map<string, { bot: boolean; askedAt: number }>;
+  // Advanced when a stream starts or ends, so a lurk run that began earlier can tell.
+  lurkEpoch?: number;
 }
 
 const LIVE_FOR_MS = 60 * 1000;
@@ -163,7 +171,7 @@ export async function userIdsOf(
 }
 
 // Undefined when the lookup fails or does not answer in time.
-async function within<T>(milliseconds: number, lookup: () => Promise<T>): Promise<T | undefined> {
+export async function within<T>(milliseconds: number, lookup: () => Promise<T>): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<undefined>((resolve) => {
     timer = setTimeout(resolve, milliseconds, undefined);

@@ -11,6 +11,7 @@
             "pages": [
               "leaderboard/index",
               "leaderboard/points",
+              "leaderboard/placement-rewards",
               "leaderboard/fishing",
               "leaderboard/giveaway",
               "leaderboard/ending-a-stream",
@@ -19,6 +20,7 @@
               "leaderboard/data"
             ]
           },
+          { "group": "Quiz", "pages": ["quiz/index", "quiz/manage-page"] },
           { "group": "Countdown", "pages": ["countdown"] }
         ]
       }

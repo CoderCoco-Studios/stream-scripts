@@ -152,6 +152,7 @@ function Merge-SortTags($profileDir, $wanted) {
 # the profile folder: a JSON object keyed by entry id.
 $startupScripts = @(
     @{ File = 'leaderboard-service.js'; Id = '8f6e9af4-6aa0-4635-9ae6-d0481e1351e6' }
+    @{ File = 'quiz.js'; Id = '3b1d7c52-9a4e-4f08-b6d1-5e2a7c9f0d34' }
 )
 
 # Puts an entry's text before the closing brace of the file's own text, so nothing else in it changes.

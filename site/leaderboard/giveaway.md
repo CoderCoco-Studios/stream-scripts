@@ -13,8 +13,10 @@ at least one of:
 - a chat message, including a command such as a fishing cast, live or not;
 - a channel point redemption, of one of your rewards or one of Twitch's.
 
-This stops bots that only sit in your viewer list, collecting lurk points, from winning. They
-still earn those points and show on the leaderboard.
+This stops bots that only sit in your viewer list, collecting lurk points, from winning. Bots
+that are not Known Bots in Firebot still earn those points and show on the leaderboard. Known
+Bots earn nothing and are left out of every draw. If Firebot cannot check which viewers are known
+bots, the draw does not happen and the bot says so; try again in a moment.
 
 Chat and redemptions are noted from the time the script's events are set up. For earlier days, the
 script goes by what it saved then: placement redemptions, and chat that counted during a stream.
@@ -41,7 +43,7 @@ stream first, so that its top chatter's 1000 points are counted.
 ### What counts towards prizes
 
 By default only points earned by playing count: placement redemptions, chat points, lurk points,
-fishing points and watch streaks. Points from subs, sub streaks, gifted subs, bits and raids still show on the
+fishing points, [quiz](/quiz/) points and watch streaks. Points from subs, sub streaks, gifted subs, bits and raids still show on the
 leaderboard but do not count, so the monthly leaderboard and the giveaway can order viewers
 differently. **Support points count for giveaway**
 turns them on.

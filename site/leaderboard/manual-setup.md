@@ -76,7 +76,7 @@ the old month until something updates it.
 
 ### Lurk points
 
-16. In **Timers**, create a timer with an interval of `600` seconds, **Only when live** on and no
+16. In **Timers**, create a timer with an interval of `60` seconds, **Only when live** on and no
     required chat lines. Give it a **Run Custom Script** effect with `leaderboard.js`, **Lurk
     points** on, the **Text source name**, and the same **Excluded usernames** as your Chat Message
     event.
@@ -85,10 +85,11 @@ Set **Fishing bot account** on this timer, on your Chat Message event and on you
 command to the account that announces catches.
 
 Keep **Lurk points** off everywhere else. The script awards them only from a timer or a scheduled
-effect list. Awards are meant to be 10 minutes apart, so leave the timer at `600` seconds. To allow
-for a timer that fires a little early, the script accepts a run 30 seconds sooner: however often it
-runs, awards are never less than 9 minutes 30 seconds apart. The first award comes 10 minutes
-after the timer starts.
+effect list. Each run pays viewers for the time since the script last saw them, at 5
+points a minute, so leave the timer at `60` seconds: a longer interval than 2 minutes pays
+nothing. A run less than 30 seconds after the last one pays nothing and changes nothing, so a
+timer that fires a little early loses no time. A viewer's first minute is not paid, so the first
+points come on the second run.
 
 ### Who can win the giveaway
 

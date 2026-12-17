@@ -34,7 +34,8 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 6. Create three channel point rewards on Twitch for first, second and third place, and limit each
    to one redemption per stream in its Twitch settings. The setup cannot create rewards, but it
    does the rest: each place has an event that runs when the reward with the name you gave is
-   redeemed, so there is nothing to paste into the rewards. If you pasted the leaderboard effect
+   redeemed, so there is nothing to paste into the rewards. Optionally, the leaderboard service can
+   [create the three rewards and open them one at a time](/leaderboard/placement-rewards). If you pasted the leaderboard effect
    into a reward under an earlier version, remove it, or that reward awards twice.
 7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
 8. Optional: the startup script `leaderboard-service.js` shows the standings in a browser and
@@ -45,7 +46,7 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 | Imported | What it does |
 |---|---|
 | 22 events | Chat points, fishing points, stream start and end, ending the stream when you raid out, watch streaks, subs, gifts, cheers, power-ups and raids, six channel point redemption events that note who can [win the giveaway](/leaderboard/giveaway#who-can-win), and one per reward place, which award the points for first, second and third |
-| 1 timer | Lurk points, every 10 minutes while you are live |
+| 1 timer | Lurk points, every minute while you are live |
 | `!leaderboard` | All-time top 5 in chat; refreshes OBS |
 | `!monthly` | This month's top 5 in chat; leaves OBS alone |
 | `!endstream` (streamer only) | Ends the stream if you miss the popup |
@@ -58,6 +59,6 @@ steps 12 and 15 under [Manual setup](/leaderboard/manual-setup).
 
 To pick up a newer version of the setup, import it again and answer the questions again. The
 items are updated in place, **overwriting any changes you made to them**, such as renamed command
-triggers, extra effects or items you disabled. Rewards are not touched. The events sit in an event set named
+triggers, extra effects or items you disabled. Rewards are not touched. After updating from a version that paid lurk points every 10 minutes, importing again is required: it changes the Lurk points timer to run every 60 seconds, and the old 600 second timer pays nothing. The events sit in an event set named
 **Leaderboard**, and importing again replaces that set. Do not move them out of it: an event moved
 to another set or the main list is replaced by the set's copy.

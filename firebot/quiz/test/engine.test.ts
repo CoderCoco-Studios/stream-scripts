@@ -1,0 +1,468 @@
+// A round, from start to finish, with Firebot replaced by a stand-in.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Question } from "../src/choose";
+import { Quiz } from "../src/engine";
+import { DEFAULT_SETTINGS, type Deps, type QuizData } from "../src/model";
+
+const own = (id: string, answer: string, extra: Partial<Question> = {}): Question => ({
+  id,
+  question: `Question ${id}?`,
+  answer,
+  extra: [],
+  hints: [],
+  category: "Music",
+  stars: 2,
+  quote: false,
+  source: "own",
+  ...extra,
+});
+
+interface Rig {
+  quiz: Quiz;
+  said: string[];
+  awards: { user: string; points: number; data: Record<string, unknown> }[];
+  paused: boolean[];
+  saved: QuizData[];
+  deps: Deps;
+  barred: Set<string>;
+  live: { on: boolean };
+  ready: { on: boolean };
+  service: Question[];
+}
+
+function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}, awardOk = true): Rig {
+  const said: string[] = [];
+  const awards: Rig["awards"] = [];
+  const paused: boolean[] = [];
+  const saved: QuizData[] = [];
+  const barred = new Set<string>();
+  const live = { on: true };
+  const ready = { on: true };
+  const service: Question[] = [];
+  const deps: Deps = {
+    now: () => Date.now(),
+    random: () => 0.1,
+    say: (message) => said.push(message),
+    log: () => undefined,
+    ready: () => ready.on,
+    award: (winner, points, data) => {
+      awards.push({ user: winner.user, points, data });
+      return awardOk;
+    },
+    setRewardsPaused: (value) => paused.push(value),
+    serviceQuestion: async (_wanted, asked) => service.find((question) => !asked.has(question.id)),
+    serviceCategories: () => ["Science"],
+    isLive: async () => live.on,
+    isBarred: async ({ username }) => barred.has(username),
+    save: (data) => saved.push(structuredClone(data)),
+  };
+  const data: QuizData = {
+    settings: { ...DEFAULT_SETTINGS, serviceOn: false, ...settings, rewards: settings.rewards ?? [{ key: "k1", id: "r1", name: "Quiz", cost: 500, stars: 2 }] },
+    questions,
+    winners: [],
+  };
+  return { quiz: new Quiz(data, deps), said, awards, paused, saved, deps, barred, live, ready, service };
+}
+
+const chat = (username: string, text: string) => ({ userId: `id-${username}`, username, display: username, text });
+const MINUTE = 60 * 1000;
+
+// Chat is lively until the round is due.
+async function toNextRound(r: Rig) {
+  await vi.advanceTimersByTimeAsync(39 * MINUTE);
+  r.quiz.onChat(chat("alice", "hi"));
+  await vi.advanceTimersByTimeAsync(MINUTE + 10_000);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-07-15T12:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
+
+describe("timed rounds", () => {
+  // @spec QZ-005, QZ-008
+  it("starts a round every 40 minutes while live, and posts the question", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    r.quiz.onChat(chat("alice", "hello"));
+    await vi.advanceTimersByTimeAsync(39 * MINUTE);
+    expect(r.said).toHaveLength(0);
+    r.quiz.onChat(chat("alice", "still here"));
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(r.said[0]).toContain("Question a?");
+    expect(r.said[0]).toContain("Music");
+    expect(r.said[0]).toContain("★★");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-006
+  it("waits when nobody chatted in the last 5 minutes", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    await vi.advanceTimersByTimeAsync(41 * MINUTE);
+    expect(r.said).toHaveLength(0);
+    r.quiz.onChat(chat("alice", "hi"));
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(r.said[0]).toContain("Question a?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-009
+  it("starts no timed round when the stream is not live", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.live.on = false;
+    await r.quiz.start();
+    r.quiz.onChat(chat("alice", "hi"));
+    await vi.advanceTimersByTimeAsync(45 * MINUTE);
+    expect(r.said).toHaveLength(0);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-005
+  it("starts nothing when the quiz is off", async () => {
+    const r = rig([own("a", "Beatles")], { enabled: false });
+    await r.quiz.start();
+    r.quiz.onChat(chat("alice", "hi"));
+    await vi.advanceTimersByTimeAsync(45 * MINUTE);
+    expect(r.said).toHaveLength(0);
+    r.quiz.stop();
+  });
+});
+
+describe("a round", () => {
+  async function open(r: Rig) {
+    await r.quiz.start();
+    await toNextRound(r);
+  }
+
+  // @spec QZ-010, QZ-011, QZ-012, QZ-014
+  it("gives phrase hints, then letters, and reveals the answer at 5 minutes", async () => {
+    const r = rig([own("a", "Beatles", { hints: ["Four lads", "From Liverpool"] })]);
+    await open(r);
+    r.said.length = 0;
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(r.said.at(-1)).toContain("Four lads");
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(r.said.at(-1)).toContain("From Liverpool");
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(r.said.at(-1)).toMatch(/_/);
+    expect(r.said.at(-1)).not.toContain("Beatles");
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(r.said.at(-1)).toContain("Beatles");
+    expect(r.said.at(-1)).toMatch(/time/i);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-020, QZ-023, QZ-024
+  it("closes on the first correct answer and records the points", async () => {
+    const r = rig([own("a", "Beatles", { stars: 3 })]);
+    await open(r);
+    await vi.advanceTimersByTimeAsync(30_000);
+    r.quiz.onChat(chat("bob", "the beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    r.quiz.onChat(chat("carol", "Beatles"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(r.awards).toHaveLength(1);
+    expect(r.awards[0]).toMatchObject({ user: "bob", points: 3000 });
+    expect(r.awards[0].data).toMatchObject({ type: "quiz", stars: 3, category: "Music", source: "own" });
+    expect(r.said.at(-1)).toContain("bob");
+    expect(r.said.at(-1)).toContain("3000");
+    expect(r.paused.at(-1)).toBe(false);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-023
+  it("pays less for a late answer", async () => {
+    const r = rig([own("a", "Beatles", { stars: 2 })]);
+    await open(r);
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    r.quiz.onChat(chat("bob", "beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.awards[0].points).toBeGreaterThan(1400);
+    expect(r.awards[0].points).toBeLessThan(1500);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-025
+  it("announces the win even when the points could not be saved", async () => {
+    const r = rig([own("a", "Beatles")], {}, false);
+    await open(r);
+    r.quiz.onChat(chat("bob", "beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said.at(-1)).toContain("bob");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-018
+  it("ignores barred accounts and keeps the round open", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.barred.add("botty");
+    await open(r);
+    r.quiz.onChat(chat("botty", "beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.awards).toHaveLength(0);
+    r.quiz.onChat(chat("bob", "beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.awards[0].user).toBe("bob");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-044
+  it("pauses the quiz rewards while a round is open and frees them after", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await open(r);
+    expect(r.paused.at(-1)).toBe(true);
+    await vi.advanceTimersByTimeAsync(6 * MINUTE);
+    expect(r.paused.at(-1)).toBe(false);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-015, QZ-021
+  it("checks every message and gives the win to the answer that arrived first", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await open(r);
+    r.quiz.onChat(chat("early", "wrong guess"));
+    r.quiz.onChat(chat("first", "beatles"));
+    r.quiz.onChat(chat("second", "beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.awards.map(({ user }) => user)).toEqual(["first"]);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-026
+  it("drops a round that is open when Firebot closes, awarding nothing", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await open(r);
+    r.quiz.stop();
+    r.quiz.onChat(chat("late", "beatles"));
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(r.awards).toHaveLength(0);
+  });
+
+  // @spec QZ-007
+  it("starts no second round while one is open", async () => {
+    const r = rig([own("a", "Beatles"), own("b", "Stones")]);
+    await open(r);
+    const before = r.said.filter((line) => line.includes("Question")).length;
+    r.quiz.onChat(chat("alice", "more"));
+    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    expect(r.said.filter((line) => line.includes("Question")).length).toBe(before);
+    r.quiz.stop();
+  });
+});
+
+describe("without the leaderboard service", () => {
+  // @spec QZ-002
+  it("starts no round", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.ready.on = false;
+    await r.quiz.start();
+    await toNextRound(r);
+    expect(r.said).toHaveLength(0);
+    r.quiz.stop();
+  });
+});
+
+describe("choosing", () => {
+  // @spec QZ-029, QZ-031
+  it("never asks a question twice in a stream, and says so when none are left", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    await toNextRound(r);
+    r.quiz.onChat(chat("alice", "beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    r.said.length = 0;
+    await toNextRound(r);
+    expect(r.said.filter((line) => line.includes("Question a?"))).toHaveLength(0);
+    expect(r.said.join("\n")).toMatch(/every question|no more/i);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-029
+  it("lets a question come back in the next stream", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    await toNextRound(r);
+    r.quiz.onChat(chat("alice", "beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    r.quiz.onStream(false);
+    r.quiz.onStream(true);
+    r.said.length = 0;
+    await toNextRound(r);
+    expect(r.said.some((line) => line.includes("Question a?"))).toBe(true);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-028
+  it("records when an own question was asked", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    await toNextRound(r);
+    expect(r.saved.at(-1)?.questions[0].lastAsked).toBeTruthy();
+    r.quiz.stop();
+  });
+
+  // @spec QZ-027
+  it("uses the trivia service when there is no own question", async () => {
+    const r = rig([], { serviceOn: true });
+    r.service.push({ ...own("svc:x", "Paris"), source: "service", category: "Geography", stars: 1 });
+    await r.quiz.start();
+    await toNextRound(r);
+    expect(r.said[0]).toContain("Question svc:x?");
+    r.quiz.stop();
+  });
+});
+
+const redeem = (r: Rig, text: string, username = "dana", rewardId = "r1") =>
+  r.quiz.onRedemption({ userId: `id-${username}`, username, display: username, text, rewardId });
+describe("redemptions", () => {
+
+  // @spec QZ-033
+  it("starts a round at the reward's stars from the typed category", async () => {
+    const r = rig([own("a", "Beatles", { stars: 1 }), own("b", "Stones", { stars: 2 })]);
+    await r.quiz.start();
+    await redeem(r, "music");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said[0]).toContain("Question b?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-034
+  it("lists the categories when the typed one is not known", async () => {
+    const r = rig([own("a", "Beatles")], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "cooking");
+    expect(r.said.join("\n")).toContain("Music");
+    expect(r.said.join("\n")).toContain("Science");
+    expect(r.paused).not.toContain(true);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-035
+  it("uses the nearest star level and says so", async () => {
+    const r = rig([own("a", "Beatles", { stars: 4 })]);
+    await r.quiz.start();
+    await redeem(r, "music");
+    expect(r.said.join("\n")).toMatch(/4/);
+    expect(r.said.join("\n")).toContain("Question a?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-036
+  it("says so when no question can be found", async () => {
+    const r = rig([], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "science");
+    expect(r.said.join("\n")).toMatch(/no question/i);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-032
+  it("holds a redemption while a round is open and refuses a sixth", async () => {
+    const qs = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => own(id, `ans${id}`));
+    const r = rig(qs);
+    await r.quiz.start();
+    await redeem(r, "music", "u0");
+    for (let i = 1; i <= 6; i += 1) await redeem(r, "music", `u${i}`);
+    expect(r.said.join("\n")).toMatch(/line is full|too many/i);
+    expect(r.said.filter((line) => line.includes("Question")).length).toBe(1);
+    const first = r.said.find((line) => line.includes("Question"))!;
+    const id = /Question (\w):?/.exec(first)![1] ?? "a";
+    r.quiz.onChat(chat("zed", `ans${id}`));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.said.filter((line) => line.includes("Question")).length).toBe(2);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-032
+  it("moves on to the next waiting redemption when one cannot be served", async () => {
+    const r = rig([own("a", "Beatles", { category: "Music" }), own("b", "Stones", { category: "Film" })]);
+    await r.quiz.start();
+    await redeem(r, "music", "u0");
+    await redeem(r, "music", "u1");
+    await redeem(r, "film", "u2");
+    r.quiz.onChat(chat("zed", "beatles"));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.said.some((line) => line.includes("no question for that"))).toBe(true);
+    expect(r.said.some((line) => line.includes("Question b?"))).toBe(true);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-035
+  it("does not offer trivia stars for a category only the streamer has", async () => {
+    const r = rig([own("a", "Beatles", { category: "Stream", stars: 4 })], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "stream");
+    expect(r.said.join("\n")).toContain("Question a?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-035
+  it("falls back to the streamer's nearest star level when the trivia service has nothing", async () => {
+    const r = rig([own("a", "Beatles", { category: "Science", stars: 4 })], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "science");
+    expect(r.said.join("\n")).toContain("Question a?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-035
+  it("falls back to the own star level nearest the requested stars, not the provisional ones", async () => {
+    const r = rig(
+      [own("low", "Beatles", { category: "Science", stars: 1 }), own("high", "Stones", { category: "Science", stars: 5 })],
+      { serviceOn: true, rewards: [{ key: "k4", id: "r4", name: "Quiz 4", cost: 2000, stars: 4 }] },
+    );
+    await r.quiz.start();
+    await redeem(r, "science", "dana", "r4");
+    expect(r.said.join("\n")).toContain("Question high?");
+    expect(r.said.join("\n")).toContain("4★");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-026
+  it("starts nothing from a redemption whose check finishes after the quiz stopped", async () => {
+    const r = rig([own("a", "Beatles")]);
+    let release!: (barred: boolean) => void;
+    r.deps.isBarred = () => new Promise((resolve) => (release = resolve));
+    await r.quiz.start();
+    const pending = redeem(r, "music");
+    r.quiz.stop();
+    release(false);
+    await pending;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said).toHaveLength(0);
+  });
+
+  // @spec QZ-026
+  it("does nothing more once stopped, even if a lookup was still waiting", async () => {
+    const r = rig([], { serviceOn: true });
+    let release!: (question: Question) => void;
+    r.deps.serviceQuestion = () => new Promise((resolve) => (release = resolve));
+    await r.quiz.start();
+    await toNextRound(r);
+    r.quiz.stop();
+    release({ ...own("svc:x", "Paris"), source: "service" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said).toHaveLength(0);
+    expect(r.paused.at(-1)).toBe(false);
+  });
+
+  // @spec QZ-037
+  it("starts no round for a barred account", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.barred.add("botty");
+    await r.quiz.start();
+    await redeem(r, "music", "botty");
+    expect(r.said.join("\n")).not.toContain("Question");
+    r.quiz.stop();
+  });
+
+  it("ignores a redemption of a reward that is not a quiz reward", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    await redeem(r, "music", "dana", "other");
+    expect(r.said).toHaveLength(0);
+    r.quiz.stop();
+  });
+});

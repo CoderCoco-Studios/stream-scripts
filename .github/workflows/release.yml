@@ -125,8 +125,10 @@ jobs:
         with:
           name: summary
           path: ${{ runner.temp }}/summary
+      # @spec REL-013
       - name: Build every script
         run: |
+          export STREAM_SCRIPTS_VERSION="${TAG#v}"
           for dir in firebot/*/; do
             (
               cd "$dir"

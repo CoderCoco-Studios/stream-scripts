@@ -21,6 +21,9 @@ gives a summary and links to it.
 The same guides are published as MDX pages in `mintlify/`, which the CoderCoco Studios docs site
 gathers in as this repository's product; a push that changes them asks that site to rebuild.
 
+A trivia quiz runs as a startup script of its own, which hears chat and channel point redemptions itself, posts
+questions and hints in chat, and records each winner as leaderboard points through the leaderboard service.
+
 A script that has to remember things between streams keeps them in a data file in the Firebot
 profile, separate from the installed scripts, so installing an update leaves it alone.
 
@@ -73,6 +76,8 @@ flowchart LR
 | leaderboard | [design](intent/leaderboard/leaderboard-design.md) | [`LB-*`](intent/leaderboard/leaderboard-specs.md) |
 | leaderboard service | [design](intent/leaderboard-service/leaderboard-service-design.md) | [`LBS-*`](intent/leaderboard-service/leaderboard-service-specs.md) |
 | web UI | [design](intent/web-ui/web-ui-design.md) | [`WUI-*`](intent/web-ui/web-ui-specs.md) |
+| placement rewards | [design](intent/placement-rewards/placement-rewards-design.md) | [`LBR-*`](intent/placement-rewards/placement-rewards-specs.md) |
+| quiz | [design](intent/quiz/quiz-design.md) | [`QZ-*`](intent/quiz/quiz-specs.md) |
 | installer | [design](intent/installer/installer-design.md) | [`INST-*`](intent/installer/installer-specs.md) |
 | release | [design](intent/release/release-design.md) | [`REL-*`](intent/release/release-specs.md) |
 | generic | [design](intent/generic/generic-design.md) | [`GEN-*`](intent/generic/generic-specs.md) |

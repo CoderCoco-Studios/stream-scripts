@@ -66,7 +66,7 @@ prefix: LBS
 
 - [x] **LBS-032**: When the detailed view is requested with the query parameter `period` equal to `month`, the service shall show this month, and with any other value or none it shall show all-time.
 - [x] **LBS-033**: The detailed view shall show one table of every viewer in the period, best first, with each viewer's rank, name and total points, and shall link to the other period and to the top 5 view.
-- [x] **LBS-034**: The detailed view shall show each viewer's points in six columns: Placements (records of type `placement`), Chat (`first-chat`, `top-chatter`), Lurk (`lurk`), Fishing (`fishing`), Streaks (`watch-streak`, `sub-streak`) and Support (`sub`, `gift`, `bits`, `raid`).
+- [x] **LBS-034**: The detailed view shall show each viewer's points in seven columns: Placements (records of type `placement`), Chat (`first-chat`, `top-chatter`), Lurk (`lurk`), Fishing (`fishing`), Quiz (`quiz`), Streaks (`watch-streak`, `sub-streak`) and Support (`sub`, `gift`, `bits`, `raid`).
 - [x] **LBS-035**: Where any viewer in the period has a record of a type that LBS-034 does not name, the detailed view shall add an Other column that holds the points of those records.
 - [x] **LBS-036**: Each row of the detailed view shall have its column values add up to the viewer's total points.
 - [x] **LBS-037**: The detailed view shall show each viewer's number of first, second and third place redemptions.

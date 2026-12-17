@@ -1,6 +1,6 @@
 # stream-scripts
 
-Scripts for my streams (Firebot, OBS).
+Scripts for my streams (Firebot, OBS): a points leaderboard, a trivia quiz and a countdown.
 
 The guides live on the documentation site: <https://coder-coco.mintlify.app/stream-scripts/>. To install or update the scripts, see the
 [install guide](https://coder-coco.mintlify.app/stream-scripts/install).
@@ -34,6 +34,9 @@ gh workflow run release.yml
 `auto` picks the version from the Conventional Commit messages; `major`, `minor` and `patch`
 override it. The first release is `v0.1.0`. Publishing needs the tests and the generic check to
 pass.
+
+Every script is built with the release version, without its `v`, in `STREAM_SCRIPTS_VERSION`, so the
+version Firebot lists for each script equals the git tag. A build without it reports `0.0.0-dev`.
 
 The notes start with a Claude-written summary if the repository has a
 `CLAUDE_CODE_OAUTH_TOKEN` Actions secret (create one with `claude setup-token`). Without it, or if

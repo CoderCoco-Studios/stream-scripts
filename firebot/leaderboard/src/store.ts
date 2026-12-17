@@ -91,6 +91,10 @@ export const SESSION_SCHEMA = `
     last_counted_at TEXT NOT NULL,
     PRIMARY KEY (session_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS lurk_seen (
+    user_id TEXT PRIMARY KEY,
+    seen_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS viewer_activity (
     month   TEXT NOT NULL,
     user_id TEXT NOT NULL,

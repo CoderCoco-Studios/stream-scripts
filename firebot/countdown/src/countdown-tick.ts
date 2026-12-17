@@ -1,3 +1,4 @@
+import { VERSION } from "./version";
 import {
   DEFAULT_COUNTDOWN_TEXT,
   DEFAULT_FINISHED_TEXT,
@@ -41,7 +42,7 @@ export function getScriptManifest() {
     name: "Countdown Tick",
     description: "Writes the remaining time to an OBS text source.",
     author: "me",
-    version: "1.0",
+    version: VERSION,
   };
 }
 

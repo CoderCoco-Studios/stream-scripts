@@ -6,9 +6,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Database, SqlJsStatic } from "sql.js";
 import { monthName, monthOf, monthSpan } from "./month";
+import { PAGE_ASSETS } from "./assets";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
 import { startPlacementRewards, type RewardModules } from "./rewards";
-import { rankedViewers, standings, type Standing } from "./ranking";
+import { rankedViewers } from "./ranking";
 import {
   DATABASE_NAME,
   loadFileRecords,
@@ -280,11 +281,32 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
   }
 }
 
-// @spec LBS-020, LBS-021
+// The shell that loads the interface. It names the script and stylesheet by this build's version so
+// a browser keeps them until the service is updated.
+// @spec WUI-006
+function shell(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaderboard</title>
+<link rel="stylesheet" href="app.css?v=${encodeURIComponent(VERSION)}">
+</head>
+<body>
+<div id="root"></div>
+<script src="app.js?v=${encodeURIComponent(VERSION)}"></script>
+</body>
+</html>`;
+}
+
+// @spec LBS-020, LBS-021, WUI-006, WUI-007, WUI-008
 function registerPages(modules: ServiceModules | undefined, owner: Owner, handle: ServiceHandle): void {
-  const pages: [string, (request: PageRequest) => Page][] = [
-    ["", () => topFive(handle)],
-    ["details", (request) => details(handle, request.query?.period === "month")],
+  const pages: [string, (request: PageRequest) => Reply][] = [
+    ["", () => ({ type: "text/html; charset=utf-8", body: shell() })],
+    ["app.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.js, cache: true })],
+    ["app.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.css, cache: true })],
+    ["data", () => ({ type: "application/json; charset=utf-8", body: JSON.stringify(standingsData(handle)) })],
   ];
   for (const [route, build] of pages) {
     let registered = false;
@@ -299,19 +321,20 @@ function registerPages(modules: ServiceModules | undefined, owner: Owner, handle
   }
 }
 
-interface Page {
-  title: string;
+interface Reply {
+  type: string;
   body: string;
+  cache?: boolean;
 }
 
-const PAGE_HEADERS = {
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
-  "Cache-Control": "no-store",
-};
+// The interface may run its own script and style, and talk only to this server.
+// @spec WUI-010
+const PAGE_POLICY =
+  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'";
 
 // Only the streaming machine may see the page: its source address and the host it names must
 // both be this machine.
-// @spec LBS-022, LBS-023
+// @spec LBS-022, LBS-023, WUI-009
 function isLocal(request: PageRequest): boolean {
   const address = request.socket?.remoteAddress;
   if (!address || !LOOPBACK_ADDRESSES.has(address)) return false;
@@ -321,110 +344,29 @@ function isLocal(request: PageRequest): boolean {
   return LOCAL_HOSTS.has(name.toLowerCase());
 }
 
-// @spec LBS-022, LBS-023, LBS-024, LBS-025, LBS-038, LBS-040
-function answer(owner: Owner, request: PageRequest, response: PageResponse, build: (request: PageRequest) => Page): void {
+// @spec LBS-022, LBS-023, LBS-024, LBS-025, WUI-009, WUI-010
+function answer(owner: Owner, request: PageRequest, response: PageResponse, build: (request: PageRequest) => Reply): void {
+  const headers = { "Content-Security-Policy": PAGE_POLICY, "Cache-Control": "no-store" };
   if (!isLocal(request)) {
     response
       .status(403)
-      .set({ ...PAGE_HEADERS, "Content-Type": "text/plain; charset=utf-8" })
+      .set({ ...headers, "Content-Type": "text/plain; charset=utf-8" })
       .send("Forbidden");
     return;
   }
-  let page: Page;
-  let status = 200;
   try {
-    page = build(request);
+    const reply = build(request);
+    response
+      .status(200)
+      .set({ ...headers, ...(reply.cache ? { "Cache-Control": "max-age=31536000, immutable" } : {}), "Content-Type": reply.type })
+      .send(reply.body);
   } catch (error) {
     owner.log("error", `the page could not read the leaderboard (${error instanceof Error && /malformed|not a version|not valid/.test(error.message) ? "the history did not pass its checks" : reason(error)}).`);
-    status = 503;
-    page = { title: "Leaderboard", body: "<p>The leaderboard could not be read. This page tries again shortly.</p>" };
+    response
+      .status(503)
+      .set({ ...headers, "Content-Type": "application/json; charset=utf-8" })
+      .send(JSON.stringify({ error: "The leaderboard could not be read." }));
   }
-  response
-    .status(status)
-    .set({ ...PAGE_HEADERS, "Content-Type": "text/html; charset=utf-8" })
-    .send(html(page));
-}
-
-// @spec LBS-039
-function escape(text: string | number): string {
-  return String(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-const STYLE = `
-  :root { color-scheme: dark; }
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 2rem; background: #14141c; color: #ececf4; }
-  h1 { font-size: 1.6rem; margin: -2rem -2rem 1.25rem; padding: 1.5rem 2rem; background: linear-gradient(120deg, #6a3df0, #c23fa1); }
-  h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
-  a { color: #b9a4ff; }
-  nav { margin-bottom: 1.5rem; }
-  nav a { margin-right: 1rem; }
-  .lists { display: flex; flex-wrap: wrap; gap: 2rem; }
-  section { background: #1f1f2b; border-radius: 12px; padding: 1rem 1.25rem; min-width: 16rem; }
-  table { border-collapse: collapse; background: #1f1f2b; border-radius: 12px; }
-  th, td { padding: 0.35rem 0.75rem; text-align: left; }
-  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
-  tr + tr td { border-top: 1px solid #2d2d3f; }
-  p.empty { color: #8b8ba3; }
-`;
-
-// A whole page with no script that the browser reloads every 10 seconds.
-// @spec LBS-038
-function html({ title, body }: Page): string {
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="refresh" content="10">
-<title>${escape(title)}</title>
-<style>${STYLE}</style>
-</head>
-<body>
-${body}
-</body>
-</html>`;
-}
-
-const LINKS = {
-  top: PAGE_ROOT,
-  allTime: `${PAGE_ROOT}details`,
-  month: `${PAGE_ROOT}details?period=month`,
-};
-
-// @spec LBS-030
-function emptyText(month: string | undefined): string {
-  return month ? `No points yet in ${month}` : "No points yet";
-}
-
-function shortList(heading: string, list: Standing[], month: string | undefined): string {
-  const rows = list
-    .map(
-      ({ name, score }, index) =>
-        `<tr><td class="n">${index + 1}</td><td>${escape(name)}</td><td class="n">${escape(score)}</td></tr>`,
-    )
-    .join("\n");
-  const content = list.length ? `<table>\n${rows}\n</table>` : `<p class="empty">${escape(emptyText(month))}</p>`;
-  return `<section>\n<h2>${escape(heading)}</h2>\n${content}\n</section>`;
-}
-
-// @spec LBS-026, LBS-027, LBS-028, LBS-029, LBS-030, LBS-031
-function topFive(handle: ServiceHandle): Page {
-  const month = monthOf(new Date());
-  const name = monthName(month);
-  const [allTime, thisMonth] = handle.read(handle.dataDir, (db) => [standings(db), standings(db, monthSpan(month))]);
-  return {
-    title: "Leaderboard",
-    body: `<h1>Leaderboard</h1>
-<nav><a href="${LINKS.allTime}">Details</a></nav>
-<div class="lists">
-${shortList("All time", allTime, undefined)}
-${shortList(name, thisMonth, name)}
-</div>`,
-  };
 }
 
 // The detailed view's columns and the types of record each adds up. Any other type is Other.
@@ -472,33 +414,30 @@ function detailRows(db: Database, between?: [number, number]): DetailRow[] {
   }));
 }
 
-// @spec LBS-030, LBS-032, LBS-033, LBS-034, LBS-035, LBS-037
-function details(handle: ServiceHandle, monthly: boolean): Page {
-  const month = monthOf(new Date());
-  const name = monthName(month);
-  const rows = handle.read(handle.dataDir, (db) => detailRows(db, monthly ? monthSpan(month) : undefined));
+interface PeriodData {
+  titles: string[];
+  rows: { name: string; score: number; places: [number, number, number]; columns: number[] }[];
+}
+
+// Every viewer in the span, with the column titles that apply: Other only when someone has points in it.
+// @spec LBS-033, LBS-034, LBS-035, LBS-036, LBS-037
+function periodData(db: Database, between?: [number, number]): PeriodData {
+  const rows = detailRows(db, between);
   const withOther = rows.some((row) => row.columns[OTHER] !== 0);
-  const titles = [...COLUMNS.map(([title]) => title), ...(withOther ? ["Other"] : [])];
-  const header = `<tr><th class="n">Rank</th><th>Viewer</th><th class="n">Points</th>${titles
-    .map((title) => `<th class="n">${title}</th>`)
-    .join("")}<th class="n">1st</th><th class="n">2nd</th><th class="n">3rd</th></tr>`;
-  const body = rows
-    .map(({ name: viewer, score, places, columns }, index) => {
-      const values = withOther ? columns : columns.slice(0, OTHER);
-      const numbers = [score, ...values, ...places].map((value) => `<td class="n">${escape(value)}</td>`);
-      return `<tr><td class="n">${index + 1}</td><td>${escape(viewer)}</td>${numbers.join("")}</tr>`;
-    })
-    .join("\n");
-  const content = rows.length
-    ? `<table>\n${header}\n${body}\n</table>`
-    : `<p class="empty">${escape(emptyText(monthly ? name : undefined))}</p>`;
-  const other = monthly
-    ? `<a href="${LINKS.allTime}">All time</a>`
-    : `<a href="${LINKS.month}">${escape(name)}</a>`;
+  const keep = withOther ? OTHER + 1 : OTHER;
   return {
-    title: `Leaderboard: ${monthly ? name : "all time"}`,
-    body: `<h1>Leaderboard: ${escape(monthly ? name : "all time")}</h1>
-<nav><a href="${LINKS.top}">Top 5</a>${other}</nav>
-${content}`,
+    titles: [...COLUMNS.map(([title]) => title), ...(withOther ? ["Other"] : [])],
+    rows: rows.map((row) => ({ ...row, columns: row.columns.slice(0, keep) })),
   };
+}
+
+// What the page shows: all time and this month, as the leaderboard ranks them.
+// @spec LBS-026, LBS-027, LBS-029, WUI-008
+function standingsData(handle: ServiceHandle): { monthName: string; allTime: PeriodData; month: PeriodData } {
+  const month = monthOf(new Date());
+  return handle.read(handle.dataDir, (db) => ({
+    monthName: monthName(month),
+    allTime: periodData(db),
+    month: periodData(db, monthSpan(month)),
+  }));
 }

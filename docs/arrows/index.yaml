@@ -2,7 +2,7 @@ schema_version: 2
 last_updated: 2026-12-16
 
 taxonomy:
-  scripts: [countdown, leaderboard, leaderboard-service, placement-rewards, quiz]
+  scripts: [countdown, leaderboard, leaderboard-service, placement-rewards, quiz, web-ui]
   delivery: [release, installer, site, mintlify]
   repository: [generic]
 
@@ -61,6 +61,17 @@ arrows:
     blockedBy: [leaderboard-service]
     detail: placement-rewards.md
     next: "Run in a live Firebot"
+    drift: null
+  web-ui:
+    status: PARTIAL
+    parent: null
+    sampled: 2026-12-17
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: []
+    detail: web-ui.md
+    next: "Test the interface's behaviour (WUI-012 to WUI-016), then move the quiz page and add the overlay"
     drift: null
   installer:
     status: MAPPED

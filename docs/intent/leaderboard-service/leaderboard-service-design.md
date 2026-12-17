@@ -102,12 +102,20 @@ looking in the wrong place. The service creates the folder and file only when a 
 
 ## The page
 
-The service registers two `GET` routes on Firebot's web server, under the prefix `leaderboard`:
+The service registers four `GET` routes on Firebot's web server, under the prefix `leaderboard`:
 
-| Address | View |
+| Address | Answer |
 |---|---|
-| `/integrations/leaderboard/` | Top 5 |
-| `/integrations/leaderboard/details` | Detailed |
+| `/integrations/leaderboard/` | The page: a small HTML shell |
+| `/integrations/leaderboard/app.js` | The page's script |
+| `/integrations/leaderboard/app.css` | The page's stylesheet |
+| `/integrations/leaderboard/data` | The standings, as JSON |
+
+The page is a React interface built from the shared [web UI](../web-ui/web-ui-design.md) package
+and embedded in the service script. It fetches `data`, shows the standings as podium cards for
+the top three and a table, and lets the streamer switch between this month and all time and
+between the top 5 and everyone. How it looks and behaves, and how it is delivered and secured,
+is the web UI design's; this section covers what the service answers.
 
 The address begins with `http://localhost:` and Firebot's web server port, which is 7472 unless
 the streamer changed it in Firebot's settings.
@@ -122,11 +130,12 @@ streaming machine. Anything else gets a plain `403` with no leaderboard data and
 
 ### Reading
 
-The page only calls `read`. It never records or repairs anything, and writes nothing, with one
-exception: when its read is the service's first load and the folder holds only a JSON history,
-that load imports it, as any first call does. With no history it shows `No points yet`. A read that fails gets a `503` page that says
-the leaderboard could not be read and tries again shortly; the failure is logged without viewer
-names or IDs, and no earlier result is shown in its place.
+Every route only calls `read`. It never records or repairs anything, and writes nothing, with one
+exception: when a read is the service's first load and the folder holds only a JSON history, that
+load imports it, as any first call does. With no history, `data` holds no viewers. A read that
+fails gets a `503` JSON answer that says the leaderboard could not be read; the failure is logged
+without viewer names or IDs, and no earlier result is shown in its place. The page itself, the
+script and the stylesheet read nothing, so they load even when the history cannot be read.
 
 ### Ranking
 
@@ -136,20 +145,12 @@ redemptions, then second, then third, then by name (see the leaderboard design,
 shown under their most recent name. This month is the current calendar month in the streaming
 machine's local time, and it counts every type of record.
 
-### Top 5 view
+### Standings
 
-Two lists side by side, all-time and this month, each the top 5 with rank, name and points. The
-month list is headed with the month's name. A list with no records says `No points yet` (all-time)
-or `No points yet in <month>`. The page links to the detailed view.
-
-### Detailed view
-
-One table of every viewer in the chosen period, best first. The period is chosen with the `period`
-query parameter, `all-time` or `month`; a missing parameter or any other value means all-time, and
-links on the page switch between the two. Each row shows:
-
-- rank, name and total points;
-- points by kind of event, in seven columns, with the types of record each column adds up:
+`data` holds the name of the current month and two periods, all-time and this month. Each period
+has its column titles and every viewer in it, best first. A viewer has a name, total points,
+their number of first, second and third place redemptions, and their points by kind of event in
+seven columns, with the types of record each column adds up:
 
 | Column | Types of record |
 |---|---|
@@ -161,22 +162,9 @@ links on the page switch between the two. Each row shows:
 | Streaks | `watch-streak`, `sub-streak` |
 | Support | `sub`, `gift`, `bits`, `raid` |
 
-- the number of first, second and third place redemptions.
-
 A record of any other type, such as one a later version of the leaderboard script adds, counts in
-an Other column, so each row's columns always add up to its total. The table has an Other column
-only when some viewer in the period has such a record.
-
-A period with no records says what the top 5 view's list for that period says: `No points yet`
-(all-time) or `No points yet in <month>`.
-
-### Page behaviour
-
-Each view is a complete HTML page built on the server. It has no script, and it refreshes itself
-by asking the browser to reload every 10 seconds. Every viewer name, and every other piece of text
-that comes from the history, is escaped, because a viewer chooses their own display name. Each
-response is sent with a content security policy that allows nothing but the page's own inline
-style, and with no caching, so a reload always shows the service's current copy.
+an Other column, so each viewer's columns always add up to their total. A period has an Other
+column only when some viewer in it has such a record. A period with no records holds no viewers.
 
 ## Build and delivery
 
@@ -200,7 +188,7 @@ manifest name is `Leaderboard Service`, with `startupOnly` set.
 | Where the page lives | In the service | A third script | The service already holds the data and a web route is the only extra, so a third script would need its own way to reach the service |
 | Who may ask | Requests from the streaming machine only | Anyone on the network | The page is for the streamer, and the list of every viewer and their points is not for the rest of a home network |
 | Host header check | Required, alongside the source address | Source address alone | A browser page can make the streaming machine look like the source of a request that names a hostname it does not control |
-| Updating the view | The browser reloads every 10 seconds | A script that polls; a push connection | Server-built HTML needs no script, and a reload is also what recovers from a failed read |
+| Updating the view | The page fetches `data` every 10 seconds | Reloading the page; a push connection | Firebot's route API answers requests only, and the page keeps its state and the last good view when a read fails |
 | Detail columns | Six groups plus Other | One column per type of record; no breakdown | Eleven types is too wide for a table, and Other keeps every row summing to its total when a type is added |
 | Month and ranking | Same as the leaderboard | Own rules for the page | The page must never disagree with what OBS and chat show |
 | Where the script is added | The installer registers it in the profile while Firebot is closed; the streamer adds it by hand only when it could not | Only by the streamer in Firebot's settings; in the setup file | One command should leave the service running with nothing to click. The setup file does not create startup scripts, and the by-hand route stays as the fallback when the profile's files cannot be changed safely |
@@ -217,8 +205,7 @@ manifest name is `Leaderboard Service`, with `startupOnly` set.
    keeps the change in memory and does not save, so it is lost on restart. Merging the waiting
    records into the new file, since records are appended, would avoid that.
 3. Past months, and a view of one viewer's history.
-4. A page for OBS: a transparent background and a layout sized to a browser source.
-5. Showing the page to others, which would need somewhere outside Firebot to serve it from and a
+4. Showing the page to others, which would need somewhere outside Firebot to serve it from and a
    decision on publishing viewer names.
-6. If Firebot reloads the startup script while running, the object on `globalThis` is replaced
+5. If Firebot reloads the startup script while running, the object on `globalThis` is replaced
    and changes waiting to be saved belong to the old copy.

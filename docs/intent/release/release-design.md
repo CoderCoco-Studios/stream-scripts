@@ -16,6 +16,10 @@ all the folders, so a new script needs no workflow change. A folder may also hol
 files (`*.firebotsetup`); the release carries them in the zip, for the installer, and as separate
 assets, for downloading one by hand.
 
+The pages some scripts serve share one interface, built in `web-ui/` (see the
+[web UI design](../web-ui/web-ui-design.md)). Both workflows install that package's dependencies
+before going through the script folders, and a script's `build` runs the interface's build first.
+
 ## Workflows
 
 `ci.yml` typechecks and builds every folder under `firebot/`, then runs the tests, on Linux and

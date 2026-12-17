@@ -1,6 +1,6 @@
 # Release specs
 
-- [x] **REL-001**: When a pull request is opened or commits are pushed to `main`, CI shall typecheck and build every script folder under `firebot/`, and run the tests, on Linux and Windows.
+- [x] **REL-001**: When a pull request is opened or commits are pushed to `main`, CI shall typecheck the web UI package, typecheck and build every script folder under `firebot/`, and run the tests, on Linux and Windows.
 - [x] **REL-002**: When a release runs, the release workflow shall package the built scripts and the Firebot setup files of every folder under `firebot/`, `install.ps1` and a `VERSION` file holding the release version as `stream-scripts.zip`.
 - [x] **REL-003**: When packaging succeeds, the release workflow shall tag the verified commit with the release version and publish a GitHub release with `stream-scripts.zip`, `install.cmd` and each Firebot setup file.
 - [x] **REL-004**: If the tests or the generic check fail for the commit being released, then the release workflow shall not publish.

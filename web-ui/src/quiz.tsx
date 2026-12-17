@@ -170,17 +170,23 @@ function App() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const save: Save = async (route, fields) => {
-    try {
-      const next = await send(route, fields);
-      latest.current += 1; // a read that started before this change must not undo it
-      setData(next);
-      setProblem(undefined);
-      return true;
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "That change could not be saved.");
-      return false;
-    }
+  // Changes are sent one at a time, so each answer is shown before the next change starts and an older answer never replaces a newer one.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const save: Save = (route, fields) => {
+    const run = queue.current.then(async () => {
+      try {
+        const next = await send(route, fields);
+        latest.current += 1; // a read that started before this change must not undo it
+        setData(next);
+        setProblem(undefined);
+        return true;
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : "That change could not be saved.");
+        return false;
+      }
+    });
+    queue.current = run;
+    return run;
   };
 
   if (!data) return <main className="p-10 text-muted">{stale ? "The quiz could not be read. Trying again shortly." : "Loading…"}</main>;

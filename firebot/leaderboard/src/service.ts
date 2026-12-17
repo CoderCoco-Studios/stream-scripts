@@ -284,28 +284,31 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
 // The shell that loads the interface. It names the script and stylesheet by this build's version so
 // a browser keeps them until the service is updated.
 // @spec WUI-006
-function shell(): string {
+function shell(title: string, name: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leaderboard</title>
-<link rel="stylesheet" href="app.css?v=${encodeURIComponent(VERSION)}">
+<title>${title}</title>
+<link rel="stylesheet" href="${name}.css?v=${encodeURIComponent(VERSION)}">
 </head>
 <body>
 <div id="root"></div>
-<script src="app.js?v=${encodeURIComponent(VERSION)}"></script>
+<script src="${name}.js?v=${encodeURIComponent(VERSION)}"></script>
 </body>
 </html>`;
 }
 
-// @spec LBS-020, LBS-021, WUI-006, WUI-007, WUI-008
+// @spec LBS-020, LBS-021, WUI-006, WUI-007, WUI-008, WUI-018
 function registerPages(modules: ServiceModules | undefined, owner: Owner, handle: ServiceHandle): void {
   const pages: [string, (request: PageRequest) => Reply][] = [
-    ["", () => ({ type: "text/html; charset=utf-8", body: shell() })],
-    ["app.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.js, cache: true })],
-    ["app.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.css, cache: true })],
+    ["", () => ({ type: "text/html; charset=utf-8", body: shell("Leaderboard", "app") })],
+    ["app.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.standings.js, cache: true })],
+    ["app.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.standings.css, cache: true })],
+    ["overlay", () => ({ type: "text/html; charset=utf-8", body: shell("Leaderboard overlay", "overlay") })],
+    ["overlay.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.overlay.js, cache: true })],
+    ["overlay.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.overlay.css, cache: true })],
     ["data", () => ({ type: "application/json; charset=utf-8", body: JSON.stringify(standingsData(handle)) })],
   ];
   for (const [route, build] of pages) {

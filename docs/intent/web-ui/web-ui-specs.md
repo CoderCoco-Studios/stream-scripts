@@ -21,7 +21,7 @@ prefix: WUI
 - [x] **WUI-008**: When a request for `data` comes from the streaming machine, the page script shall answer with JSON built by the rules the page used before the interface, so that the page agrees with OBS and chat.
 - [x] **WUI-009**: If a request comes from anywhere other than the streaming machine, then the page script shall answer 403 and nothing else (LBS-022, LBS-023).
 - [x] **WUI-010**: The page script shall answer every page, script, stylesheet and data request with a Content-Security-Policy of `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'`.
-- [ ] **WUI-011**: The page script shall accept a request that changes data only from a page it served itself.
+- [x] **WUI-011**: The page script shall accept a request that changes data only from a page it served itself.
 
 ## Behaviour
 
@@ -30,5 +30,5 @@ prefix: WUI
 - [ ] **WUI-014**: The interface shall draw every viewer name and quiz text as text, never as markup.
 - [ ] **WUI-015**: The interface shall show the Top 5 view and the full view of the standings and let the viewer switch between them without a reload.
 - [ ] **WUI-016**: The interface shall use a dark theme, and a light theme when the system setting asks for one.
-- [ ] **WUI-017**: When a person changes the quiz settings on the quiz page, the interface shall send the change as a JSON request and show the saved result.
-- [ ] **WUI-018**: The interface shall provide an overlay page with a transparent background, sized for an OBS browser source.
+- [ ] **WUI-017**: When a person changes the quiz settings on the quiz page, the interface shall send the change to the page script as a form request and show the data it answers with.
+- [x] **WUI-018**: The interface shall provide an overlay page with a transparent background, sized for an OBS browser source.

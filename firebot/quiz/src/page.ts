@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import type { Question } from "./choose";
 import type { Quiz } from "./engine";
 import type { QuizData, RewardSetting } from "./model";
+import { PAGE_ASSETS } from "./assets";
 import { normalise } from "./text";
+import { VERSION } from "./version";
 
 export const ROUTE_PREFIX = "quiz";
 export const PAGE_ROOT = `/integrations/${ROUTE_PREFIX}/`;
@@ -46,7 +48,11 @@ export interface PageActions {
   log(message: string): void;
 }
 
-const HEADERS = { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'", "Cache-Control": "no-store" };
+// @spec WUI-010
+const HEADERS = {
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'",
+  "Cache-Control": "no-store",
+};
 
 const hostName = (host: string) => (host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0]).toLowerCase();
 const header = (request: PageRequest, name: string): string | undefined => {
@@ -192,98 +198,49 @@ export async function applyChange(route: string, form: Form, actions: PageAction
   return undefined;
 }
 
-const STYLE = `
-  :root { color-scheme: dark; }
-  body { font-family: system-ui, sans-serif; margin: 0; background: #14141c; color: #ececf4; }
-  header { padding: 1.5rem 2rem; background: linear-gradient(120deg, #6a3df0, #c23fa1); }
-  header h1 { margin: 0; font-size: 1.6rem; }
-  main { padding: 1.5rem 2rem; display: grid; gap: 1.25rem; max-width: 60rem; }
-  section { background: #1f1f2b; border-radius: 12px; padding: 1rem 1.25rem; }
-  h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
-  label { display: block; margin: 0.5rem 0 0.15rem; font-size: 0.85rem; color: #a9a9c0; }
-  input[type=text], input[type=number], textarea { width: 100%; box-sizing: border-box; padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #3a3a52; background: #14141c; color: inherit; }
-  textarea { min-height: 3.5rem; }
-  button { margin-top: 0.75rem; padding: 0.4rem 1rem; border: 0; border-radius: 6px; background: #8a63ff; color: #fff; cursor: pointer; }
-  button.quiet { background: #3a3a52; margin: 0 0 0 0.5rem; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; border-top: 1px solid #2d2d3f; }
-  .stars { color: #ffcf4a; white-space: nowrap; }
-  .error { background: #5a1f2b; border-radius: 8px; padding: 0.6rem 1rem; }
-  .muted { color: #8b8ba3; }
-  .row { display: flex; gap: 1rem; flex-wrap: wrap; } .row > div { flex: 1 1 10rem; }
-`;
-
-const stars = (count: number) => `<span class="stars">${count <= 5 ? "★".repeat(count) : `${count}★`}</span>`;
-
-function questionForm(question?: Question): string {
-  const v = (value: string | undefined) => escape(value ?? "");
-  return `<form method="post" action="${PAGE_ROOT}question">
-${question ? `<input type="hidden" name="id" value="${escape(question.id)}">` : ""}
-<label>Question</label><input type="text" name="question" value="${v(question?.question)}" required>
-<label>Answer</label><input type="text" name="answer" value="${v(question?.answer)}" required>
-<label>Other accepted answers (one per line)</label><textarea name="extra">${v(question?.extra.join("\n"))}</textarea>
-<label>Hint phrases, in order (one per line; letters are used when there are none)</label><textarea name="hints">${v(question?.hints.join("\n"))}</textarea>
-<div class="row"><div><label>Category</label><input type="text" name="category" value="${v(question?.category)}" required></div>
-<div><label>Stars</label><input type="number" name="stars" min="1" step="1" value="${question?.stars ?? 1}" required></div></div>
-<label><input type="checkbox" name="quote"${question?.quote ? " checked" : ""}> The answer is a quote: spelling must be exact</label>
-<button type="submit">${question ? "Save question" : "Add question"}</button>${question ? ` <a href="${PAGE_ROOT}" class="muted">Cancel</a>` : ""}
-</form>`;
-}
-
-// @spec QZ-054, QZ-055, QZ-056, QZ-058
-export function render(quiz: Quiz, query: Record<string, unknown> | undefined): string {
+// What the page shows: the open round, the last winners, the streamer's questions and the settings.
+// It carries no viewer user IDs.
+// @spec QZ-056, QZ-058, WUI-008
+export function pageData(quiz: Quiz) {
   const { data } = quiz;
   const { settings } = data;
-  const editing = data.questions.find(({ id }) => id === query?.edit);
   const open = quiz.open;
-  const error = typeof query?.error === "string" ? `<p class="error">${escape(query.error)}</p>` : "";
-  const questions = data.questions.length
-    ? `<table><tr><th>Question</th><th>Answer</th><th>Category</th><th>Stars</th><th></th></tr>${data.questions
-        .map(
-          (q) => `<tr><td>${escape(q.question)}</td><td>${escape(q.answer)}</td><td>${escape(q.category)}</td><td>${stars(q.stars)}</td>
-<td><a href="${PAGE_ROOT}?edit=${encodeURIComponent(q.id)}">Edit</a>
-<form method="post" action="${PAGE_ROOT}question-delete" style="display:inline"><input type="hidden" name="id" value="${escape(q.id)}"><button class="quiet" type="submit">Delete</button></form></td></tr>`,
-        )
-        .join("")}</table>`
-    : `<p class="muted">No questions of your own yet. Until you add some, questions come from the trivia service.</p>`;
-  const rewards = settings.rewards
-    .map(
-      (r: RewardSetting) => `<tr><td>${escape(r.name)}</td><td>${escape(r.cost)}</td><td>${stars(r.stars)}</td>
-<td><form method="post" action="${PAGE_ROOT}reward-delete"><input type="hidden" name="key" value="${escape(r.key)}"><button class="quiet" type="submit">Remove</button></form></td></tr>`,
-    )
-    .join("");
-  const winners = data.winners.length
-    ? `<table>${data.winners.map((w) => `<tr><td>${escape(w.user)}</td><td>${escape(w.points)} points</td><td>${stars(w.stars)}</td></tr>`).join("")}</table>`
-    : `<p class="muted">No winners yet.</p>`;
-  const check = (on: boolean) => (on ? " checked" : "");
+  return {
+    open: open
+      ? { question: open.question.question, answer: open.question.answer, category: open.question.category, stars: open.question.stars }
+      : null,
+    winners: data.winners.map(({ user, points, stars }) => ({ user, points, stars })),
+    questions: data.questions.map(({ id, question, answer, extra, hints, category, stars, quote }) => ({ id, question, answer, extra, hints, category, stars, quote })),
+    settings: {
+      enabled: settings.enabled,
+      serviceOn: settings.serviceOn,
+      intervalMinutes: settings.intervalMinutes,
+      roundMinutes: settings.roundMinutes,
+      hintMinutes: settings.hintMinutes,
+      ownWeight: settings.ownWeight,
+      worth: settings.worth,
+      excluded: settings.excluded,
+      rewards: settings.rewards.map(({ key, name, cost, stars }: RewardSetting) => ({ key, name, cost, stars })),
+    },
+  };
+}
+
+// The shell that loads the interface, naming its script and stylesheet by this build's version.
+// @spec WUI-006
+function shell(): string {
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Quiz</title><style>${STYLE}</style></head>
-<body><header><h1>🧠 Quiz</h1></header><main>
-${error}
-<section><h2>Right now</h2>${
-    open
-      ? `<p>${stars(open.question.stars)} [${escape(open.question.category)}] ${escape(open.question.question)}<br><span class="muted">Answer: ${escape(open.question.answer)}</span></p>`
-      : `<p class="muted">No round is open.</p>`
-  }<h2>Last winners</h2>${winners}</section>
-<section><h2>${editing ? "Edit question" : "Add a question"}</h2>${questionForm(editing)}</section>
-<section><h2>Your questions</h2>${questions}</section>
-<section><h2>Settings</h2><form method="post" action="${PAGE_ROOT}settings">
-<label><input type="checkbox" name="enabled"${check(settings.enabled)}> The quiz is on</label>
-<label><input type="checkbox" name="serviceOn"${check(settings.serviceOn)}> Use the trivia service (Open Trivia Database) as well as your own questions</label>
-<div class="row"><div><label>Minutes between questions</label><input type="number" name="intervalMinutes" min="1" step="any" value="${settings.intervalMinutes}"></div>
-<div><label>Round length in minutes</label><input type="number" name="roundMinutes" min="1" step="any" value="${settings.roundMinutes}"></div>
-<div><label>Minutes between hints</label><input type="number" name="hintMinutes" min="0.1" step="any" value="${settings.hintMinutes}"></div>
-<div><label>Your questions are this many times as likely</label><input type="number" name="ownWeight" min="0" step="any" value="${settings.ownWeight}"></div></div>
-<label>Worth of a star level, where it is not 1,000 for each star (stars=points, one per line)</label><textarea name="worth">${escape(Object.entries(settings.worth).map(([s, p]) => `${s}=${p}`).join("\n"))}</textarea>
-<label>Accounts that cannot win or start a quiz (usernames, separated by commas)</label><input type="text" name="excluded" value="${escape(settings.excluded.join(", "))}">
-<button type="submit">Save settings</button></form></section>
-<section><h2>Quiz rewards</h2><p class="muted">Each one is a channel point reward the quiz makes for you. The viewer types a category.</p>
-${rewards ? `<table><tr><th>Name</th><th>Cost</th><th>Stars</th><th></th></tr>${rewards}</table>` : ""}
-<form method="post" action="${PAGE_ROOT}reward"><div class="row"><div><label>Name</label><input type="text" name="name" required></div>
-<div><label>Cost in channel points</label><input type="number" name="cost" min="1" step="1" required></div>
-<div><label>Stars it buys</label><input type="number" name="stars" min="1" step="1" value="1" required></div></div>
-<button type="submit">Create reward</button></form></section>
-</main></body></html>`;
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz</title>
+<link rel="stylesheet" href="app.css?v=${encodeURIComponent(VERSION)}">
+</head>
+<body>
+<div id="root"></div>
+<script src="app.js?v=${encodeURIComponent(VERSION)}"></script>
+</body>
+</html>`;
 }
 
 const reply = (response: PageResponse, status: number, headers: Record<string, string>, body = "") =>
@@ -306,11 +263,23 @@ export function registerPage(modules: PageModules | undefined, actions: PageActi
     }
     if (!registered) actions.log(`Firebot did not register the page route ${PAGE_ROOT}${route}.`);
   };
-  register("", "GET", (request, response) => reply(response, 200, { "Content-Type": "text/html; charset=utf-8" }, render(actions.quiz, request.query)));
+  const json = (response: PageResponse, status: number, body: unknown) =>
+    reply(response, status, { "Content-Type": "application/json; charset=utf-8" }, JSON.stringify(body));
+  register("", "GET", (_request, response) => reply(response, 200, { "Content-Type": "text/html; charset=utf-8" }, shell()));
+  register("app.js", "GET", (_request, response) =>
+    reply(response, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "max-age=31536000, immutable" }, PAGE_ASSETS.js),
+  );
+  register("app.css", "GET", (_request, response) =>
+    reply(response, 200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "max-age=31536000, immutable" }, PAGE_ASSETS.css),
+  );
+  register("data", "GET", (_request, response) => json(response, 200, pageData(actions.quiz)));
+  // A change answers with the new page data, or with why it was refused.
+  // @spec QZ-057, WUI-017
   for (const route of ["question", "question-delete", "settings", "reward", "reward-delete"]) {
     register(route, "POST", async (request, response) => {
       const problem = await applyChange(route, await parseBody(request), actions).catch(() => "That change could not be saved.");
-      reply(response, 303, { Location: problem ? `${PAGE_ROOT}?error=${encodeURIComponent(problem)}` : PAGE_ROOT });
+      if (problem) json(response, 400, { error: problem });
+      else json(response, 200, pageData(actions.quiz));
     });
   }
 }

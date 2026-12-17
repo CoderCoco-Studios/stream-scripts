@@ -17,3 +17,41 @@ export interface StandingsData {
   allTime: Period;
   month: Period;
 }
+
+// The shape of the quiz page's `data` answer.
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  answer: string;
+  extra: string[];
+  hints: string[];
+  category: string;
+  stars: number;
+  quote: boolean;
+}
+
+export interface QuizReward {
+  key: string;
+  name: string;
+  cost: number;
+  stars: number;
+}
+
+export interface QuizSettings {
+  enabled: boolean;
+  serviceOn: boolean;
+  intervalMinutes: number;
+  roundMinutes: number;
+  hintMinutes: number;
+  ownWeight: number;
+  worth: Record<string, number>;
+  excluded: string[];
+  rewards: QuizReward[];
+}
+
+export interface QuizPageData {
+  open: { question: string; answer: string; category: string; stars: number } | null;
+  winners: { user: string; points: number; stars: number }[];
+  questions: QuizQuestion[];
+  settings: QuizSettings;
+}

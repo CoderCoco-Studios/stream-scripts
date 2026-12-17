@@ -5,6 +5,8 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDefaultParameters, getScriptManifest, run, stop, type QuizModules } from "../src/quiz";
 
+vi.mock("../src/assets", () => ({ PAGE_ASSETS: { js: "ui-script", css: "ui-style" } }));
+
 const SERVICE = Symbol.for("stream-scripts.leaderboard.service");
 const MINUTE = 60 * 1000;
 let dir: string;

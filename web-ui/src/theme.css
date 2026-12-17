@@ -29,3 +29,4 @@
 }
 body { margin: 0; background: var(--color-ground); color: #e8eaf0; font-family: var(--font-sans); }
 @media (prefers-color-scheme: light) { body { color: #14161c; } }
+body.overlay { background: transparent; }

@@ -39,7 +39,8 @@ The script answers three kinds of request under its route, each only from the st
 |---|---|
 | The page address | A small HTML shell that names the script and stylesheet |
 | `app.js` and `app.css` | The embedded files, with a long cache time keyed by the script's version |
-| `data` and the quiz's change requests | JSON, built from the same reads and rules the current pages use |
+| `data` | JSON, built from the same reads and rules the pages used before the interface |
+| The quiz's change requests | A form `POST`, which Firebot's web server parses, answered with the new `data` as JSON, or with `400` and why |
 
 The application fetches `data` when it opens and again on an interval, and redraws only what
 changed. A failed read keeps the last good view on screen with a notice that it is out of date,
@@ -75,9 +76,15 @@ generated files are not committed.
 1. The leaderboard standings page and the quiz page are being changed by the quiz work. The
    interface work starts after that lands, so the two do not rewrite the same pages.
 2. The package, the theme and the serving mechanism come first, proved on the standings page.
-3. The quiz page moves to it next, replacing its form posts with JSON change requests.
-4. A page sized for an OBS browser source follows, as it is the page most worth looking good on
-   stream.
+3. The quiz page moves to it next, its form posts becoming requests from the interface.
+4. The OBS overlay follows.
+
+## The OBS overlay
+
+The leaderboard service also serves an overlay at `overlay`, for an OBS browser source on the
+streaming machine. It draws this month's top 5 on a transparent background, in a fixed dark style
+whatever the system theme, and draws nothing while no one has points. It uses the same `data` and
+the same checks as the standings page.
 
 ## Documentation
 
@@ -102,10 +109,8 @@ the pages are server-built and need no script, and point here instead.
 ## Open Questions & Future Decisions
 
 ### Open
-1. Whether Firebot's route API can serve a binary or a long-cached file. If it cannot, the
-   fonts are inlined into the stylesheet as data addresses.
-2. The size of the script once React is embedded, and whether it is acceptable for the installer's
-   download.
+1. Fonts: the pages use the system's typefaces. Bundled fonts would have to be inlined into the
+   stylesheet, as Firebot's route API is only known to answer text.
 
 ### Deferred
 1. Showing the pages to anyone other than the streamer.

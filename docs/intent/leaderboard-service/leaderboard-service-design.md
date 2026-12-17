@@ -102,13 +102,14 @@ looking in the wrong place. The service creates the folder and file only when a 
 
 ## The page
 
-The service registers four `GET` routes on Firebot's web server, under the prefix `leaderboard`:
+The service registers seven `GET` routes on Firebot's web server, under the prefix `leaderboard`:
 
 | Address | Answer |
 |---|---|
 | `/integrations/leaderboard/` | The page: a small HTML shell |
 | `/integrations/leaderboard/app.js` | The page's script |
 | `/integrations/leaderboard/app.css` | The page's stylesheet |
+| `/integrations/leaderboard/overlay`, `overlay.js`, `overlay.css` | The [OBS overlay](../web-ui/web-ui-design.md#the-obs-overlay): this month's top 5 on a transparent background, from the same `data` |
 | `/integrations/leaderboard/data` | The standings, as JSON |
 
 The page is a React interface built from the shared [web UI](../web-ui/web-ui-design.md) package

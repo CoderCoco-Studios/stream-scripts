@@ -10,7 +10,7 @@ import * as service from "../src/service";
 
 // A file another program holds open: renaming over it fails, as it does on Windows.
 const lock = vi.hoisted(() => ({ on: false, statFailures: 0, statSkips: 0 }));
-vi.mock("../src/assets", () => ({ PAGE_ASSETS: { js: "ui-script", css: "ui-style" } }));
+vi.mock("../src/assets", () => ({ PAGE_ASSETS: { standings: { js: "ui-script", css: "ui-style" }, overlay: { js: "overlay-script", css: "overlay-style" } } }));
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
@@ -181,7 +181,7 @@ function fakeResponse(): FakeResponse & Record<string, unknown> {
 
 // An address or host given as undefined is left out of the request, not defaulted.
 async function get(
-  route: "" | "app.js" | "app.css" | "data",
+  route: (typeof ROUTES)[number],
   options: { address?: string; host?: string; query?: Record<string, string> } = {},
 ): Promise<FakeResponse> {
   const address = "address" in options ? options.address : "127.0.0.1";
@@ -198,7 +198,7 @@ async function get(
   return res;
 }
 
-const ROUTES = ["", "app.js", "app.css", "data"] as const;
+const ROUTES = ["", "app.js", "app.css", "overlay", "overlay.js", "overlay.css", "data"] as const;
 
 interface Viewer {
   name: string;
@@ -602,9 +602,9 @@ describe("changes to the file by someone else", () => {
 
 describe("page routes and access", () => {
   // @spec LBS-020, WUI-006, WUI-007, WUI-008
-  it("LBS-020: registers the page, its script, its stylesheet and its data as GET routes under leaderboard", async () => {
+  it("LBS-020: registers the page, the overlay, their scripts and stylesheets and the data as GET routes under leaderboard", async () => {
     await launch();
-    for (const route of ["", "app.js", "app.css", "data"]) {
+    for (const route of ROUTES) {
       expect(registerCustomRoute).toHaveBeenCalledWith("leaderboard", route, "GET", expect.any(Function));
     }
   });
@@ -870,6 +870,17 @@ describe("serving the interface", () => {
     const css = await get("app.css");
     expect(css.headers["content-type"]).toMatch(/^text\/css/);
     expect(css.body).toBe("ui-style");
+  });
+
+  // @spec WUI-018
+  it("WUI-018: serves an overlay shell with its own script and stylesheet", async () => {
+    await launch();
+    const shellPage = await get("overlay");
+    expect(shellPage.headers["content-type"]).toMatch(/^text\/html/);
+    expect(shellPage.body).toMatch(/href="overlay\.css\?v=/);
+    expect(shellPage.body).toMatch(/<script src="overlay\.js\?v=/);
+    expect((await get("overlay.js")).body).toBe("overlay-script");
+    expect((await get("overlay.css")).body).toBe("overlay-style");
   });
 
   // @spec WUI-008

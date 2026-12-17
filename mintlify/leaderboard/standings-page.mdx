@@ -46,6 +46,14 @@ The table's columns add up the kinds of record:
 | Support | Subs, gifted subs, bits and raids |
 | Other | Anything else; shown only when someone has such points |
 
+## Show the top 5 in OBS
+
+Add a **Browser** source in OBS with this address:
+
+`http://localhost:7472/integrations/leaderboard/overlay`
+
+Set its width to 400 and its height to 420. The background is transparent, so only the top 5 of the current month shows, and it updates every 10 seconds. It shows nothing until someone has points this month. It answers OBS on the streaming machine like the standings page does.
+
 ## If an award cannot be saved
 
 If another program has `points.sqlite` open when an award is saved, the award still counts and shows on the page, and the service tries to save it again every 5 seconds. Each failed try is written to Firebot's log. An award not yet saved when Firebot closes is lost.

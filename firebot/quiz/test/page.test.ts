@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../src/assets", () => ({ PAGE_ASSETS: { js: "ui-script", css: "ui-style" } }));
 import { Quiz } from "../src/engine";
 import { DEFAULT_SETTINGS, type Deps, type QuizData } from "../src/model";
-import { applyChange, fromOwnPage, isLocal, registerPage, render, type PageActions, type PageRequest, type PageResponse } from "../src/page";
+import { applyChange, fromOwnPage, isLocal, pageData, registerPage, type PageActions, type PageRequest, type PageResponse } from "../src/page";
 
 const deps = {} as Deps;
 function actions(data?: Partial<QuizData>, options: { canSave?: boolean; deletes?: boolean } = {}) {
@@ -151,22 +153,25 @@ describe("changes", () => {
 
 describe("the page", () => {
   // @spec QZ-056, QZ-058
-  it("shows the open round to the streamer and the last winners, without IDs", () => {
+  it("gives the streamer the open round and the last winners, without IDs", () => {
     const { quiz } = actions({ winners: [{ user: "bob", points: 1500, stars: 2, at: "2026-07-15T12:00:00Z" }] });
-    const html = render(quiz, undefined);
-    expect(html).toContain("bob");
-    expect(html).toContain("No round is open");
-    expect(html).not.toMatch(/user[_ ]?id/i);
+    const data = pageData(quiz);
+    expect(data.open).toBeNull();
+    expect(data.winners).toEqual([{ user: "bob", points: 1500, stars: 2 }]);
+    expect(JSON.stringify(data)).not.toMatch(/user[_ ]?id|"at"/i);
   });
 
-  it("escapes what the streamer typed", () => {
+  // @spec QZ-054, QZ-055
+  it("gives the streamer's questions and settings", () => {
     const { quiz } = actions({
-      questions: [{ id: "1", question: "<script>x</script>", answer: "A", extra: [], hints: [], category: "C", stars: 1, quote: false, source: "own" }],
+      questions: [{ id: "1", question: "Q", answer: "A", extra: ["B"], hints: [], category: "C", stars: 2, quote: false, source: "own", lastAsked: "2026-07-01T00:00:00Z" }],
     });
-    expect(render(quiz, undefined)).not.toContain("<script>x");
+    const data = pageData(quiz);
+    expect(data.questions).toEqual([{ id: "1", question: "Q", answer: "A", extra: ["B"], hints: [], category: "C", stars: 2, quote: false }]);
+    expect(data.settings).toMatchObject({ enabled: true, intervalMinutes: 40, rewards: [] });
   });
 
-  // @spec QZ-051, QZ-052, QZ-053
+  // @spec QZ-051, QZ-052, QZ-053, WUI-006, WUI-007, WUI-008, WUI-010, WUI-011, WUI-017
   it("registers its routes, refusing other machines and other origins", async () => {
     const { a } = actions();
     const routes = new Map<string, (request: PageRequest, response: PageResponse) => unknown>();
@@ -174,8 +179,9 @@ describe("the page", () => {
       { httpServer: { registerCustomRoute: (prefix, route, method, callback) => (routes.set(`${method} ${prefix}/${route}`, callback), true) } },
       a,
     );
-    expect([...routes.keys()]).toContain("GET quiz/");
-    expect([...routes.keys()]).toContain("POST quiz/settings");
+    for (const route of ["GET quiz/", "GET quiz/app.js", "GET quiz/app.css", "GET quiz/data", "POST quiz/settings"]) {
+      expect([...routes.keys()]).toContain(route);
+    }
     const result = () => {
       const out: { status?: number; headers?: Record<string, string>; body?: string } = {};
       const response: PageResponse = {
@@ -186,17 +192,30 @@ describe("the page", () => {
       return { out, response };
     };
     const refused = result();
-    await routes.get("GET quiz/")!({ ...local(), socket: { remoteAddress: "10.0.0.5" } }, refused.response);
+    await routes.get("GET quiz/data")!({ ...local(), socket: { remoteAddress: "10.0.0.5" } }, refused.response);
     expect(refused.out.status).toBe(403);
     const crossSite = result();
     await routes.get("POST quiz/question-delete")!({ ...local({ headers: { host: "localhost:7472", origin: "https://evil.example" } }), body: { id: "x" } }, crossSite.response);
     expect(crossSite.out.status).toBe(403);
     const fine = result();
     await routes.get("POST quiz/question-delete")!({ ...local(), body: { id: "x" } }, fine.response);
-    expect(fine.out.status).toBe(303);
-    const page = result();
-    await routes.get("GET quiz/")!(local(), page.response);
-    expect(page.out.status).toBe(200);
-    expect(page.out.body).toContain("Quiz");
+    expect(fine.out.status).toBe(200);
+    expect(JSON.parse(fine.out.body!).questions).toEqual([]);
+    const invalid = result();
+    await routes.get("POST quiz/question")!({ ...local(), body: { question: "Q", answer: "", category: "C", stars: "1" } }, invalid.response);
+    expect(invalid.out.status).toBe(400);
+    expect(JSON.parse(invalid.out.body!).error).toMatch(/answer/);
+    const shell = result();
+    await routes.get("GET quiz/")!(local(), shell.response);
+    expect(shell.out.status).toBe(200);
+    expect(shell.out.headers?.["Content-Type"]).toMatch(/^text\/html/);
+    expect(shell.out.body).toMatch(/<script src="app\.js\?v=[^"]+"><\/script>/);
+    expect(shell.out.body).not.toMatch(/<style|\son[a-z]+=/i);
+    const js = result();
+    await routes.get("GET quiz/app.js")!(local(), js.response);
+    expect(js.out.body).toBe("ui-script");
+    const policy = shell.out.headers?.["Content-Security-Policy"] ?? "";
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toMatch(/unsafe|https?:/);
   });
 });

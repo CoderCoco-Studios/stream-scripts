@@ -866,7 +866,7 @@ describe("serving the interface", () => {
     const js = await get("app.js");
     expect(js.headers["content-type"]).toMatch(/^text\/javascript/);
     expect(js.body).toBe("ui-script");
-    expect(js.headers["cache-control"]).toMatch(/max-age/);
+    expect(js.headers["cache-control"]).toMatch(/no-store/); // an unreleased build must not be kept by the browser
     const css = await get("app.css");
     expect(css.headers["content-type"]).toMatch(/^text\/css/);
     expect(css.body).toBe("ui-style");

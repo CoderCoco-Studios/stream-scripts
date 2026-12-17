@@ -1,6 +1,6 @@
 // The OBS overlay: this month's top 5 on a transparent background, sized for a browser source.
 // @spec WUI-012, WUI-014, WUI-018
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { StandingsData } from "./api";
 import { cn } from "./lib";
@@ -11,12 +11,16 @@ const COLORS = ["border-amber-400 text-amber-300", "border-slate-300 text-slate-
 function App() {
   const [data, setData] = useState<StandingsData | undefined>();
 
+  const latest = useRef(0);
   useEffect(() => {
     document.body.classList.add("overlay");
     const load = async () => {
+      const mine = ++latest.current;
       try {
         const response = await fetch("data", { cache: "no-store" });
-        if (response.ok) setData((await response.json()) as StandingsData);
+        if (!response.ok) return;
+        const next = (await response.json()) as StandingsData;
+        if (mine === latest.current) setData(next);
       } catch {
         // The overlay keeps the last good view.
       }

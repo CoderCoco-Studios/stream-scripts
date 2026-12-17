@@ -4,7 +4,7 @@ prefix: WUI
 
 # Web UI specs
 
-"The interface" is the shared React package `firebot/web-ui/`. "A page script" is a Firebot script that serves a page: the leaderboard service and the quiz.
+"The interface" is the shared React package `web-ui/`. "A page script" is a Firebot script that serves a page: the leaderboard service and the quiz.
 
 ## Delivery
 
@@ -17,7 +17,7 @@ prefix: WUI
 ## Serving
 
 - [x] **WUI-006**: When a request for a page's address comes from the streaming machine, the page script shall answer with an HTML shell that names the page's script and stylesheet.
-- [x] **WUI-007**: When a request for `app.js` or `app.css` comes from the streaming machine, the page script shall answer with the embedded file.
+- [x] **WUI-007**: When a request for `app.js` or `app.css` comes from the streaming machine, the page script shall answer with the embedded file, which a browser may keep for a released build, named by its version, and shall not keep for an unreleased one.
 - [x] **WUI-008**: When a request for `data` comes from the streaming machine, the page script shall answer with JSON built by the rules the page used before the interface, so that the page agrees with OBS and chat.
 - [x] **WUI-009**: If a request comes from anywhere other than the streaming machine, then the page script shall answer 403 and nothing else (LBS-022, LBS-023).
 - [x] **WUI-010**: The page script shall answer every page, script, stylesheet and data request with a Content-Security-Policy of `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'`.

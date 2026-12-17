@@ -361,7 +361,7 @@ function answer(owner: Owner, request: PageRequest, response: PageResponse, buil
     const reply = build(request);
     response
       .status(200)
-      .set({ ...headers, ...(reply.cache ? { "Cache-Control": "max-age=31536000, immutable" } : {}), "Content-Type": reply.type })
+      .set({ ...headers, ...(reply.cache && VERSION !== "0.0.0-dev" ? { "Cache-Control": "max-age=31536000, immutable" } : {}), "Content-Type": reply.type })
       .send(reply.body);
   } catch (error) {
     owner.log("error", `the page could not read the leaderboard (${error instanceof Error && /malformed|not a version|not valid/.test(error.message) ? "the history did not pass its checks" : reason(error)}).`);

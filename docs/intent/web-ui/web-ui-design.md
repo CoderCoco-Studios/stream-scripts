@@ -27,7 +27,7 @@ Two facts about delivery shape the design:
 
 ## The interface bundle
 
-A shared package, `firebot/web-ui/`, holds the interface: the theme, the components, and one
+A shared package, `web-ui/`, holds the interface: the theme, the components, and one
 React application per page. Its build produces, for each application, one JavaScript file and one
 stylesheet. A script's build embeds those two files as strings, so the finished script is still a
 single file with no dependency on the repository at run time.

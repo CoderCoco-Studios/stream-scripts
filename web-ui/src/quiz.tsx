@@ -1,6 +1,6 @@
 // The quiz page: the open round, last winners, the streamer's questions, the settings and the rewards.
 // @spec WUI-012, WUI-013, WUI-014, WUI-016, WUI-017
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { QuizPageData, QuizQuestion, QuizSettings } from "./api";
 import { Card } from "./components/card";
@@ -24,7 +24,8 @@ function Heading({ children }: { children: string }) {
   return <h2 className="mb-3 text-lg font-semibold">{children}</h2>;
 }
 
-function QuestionForm({ question, save, done }: { question?: QuizQuestion; save: Save; done: () => void }) {
+function QuestionForm({ question, save, done, cancel }: { question?: QuizQuestion; save: Save; done: () => void; cancel: () => void }) {
+  const [busy, setBusy] = useState(false);
   const [v, setV] = useState({
     question: question?.question ?? "",
     answer: question?.answer ?? "",
@@ -37,10 +38,16 @@ function QuestionForm({ question, save, done }: { question?: QuizQuestion; save:
   const set = (key: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [key]: e.target.value });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const ok = await save("question", { ...(question ? { id: question.id } : {}), ...v, quote: v.quote ? "on" : "" });
-    if (ok) {
-      if (!question) setV({ ...v, question: "", answer: "", extra: "", hints: "" });
-      done();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const ok = await save("question", { ...(question ? { id: question.id } : {}), ...v, quote: v.quote ? "on" : "" });
+      if (ok) {
+        if (!question) setV({ ...v, question: "", answer: "", extra: "", hints: "" });
+        done();
+      }
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -59,8 +66,8 @@ function QuestionForm({ question, save, done }: { question?: QuizQuestion; save:
       </div>
       <Check label="The answer is a quote: spelling must be exact" checked={v.quote} onChange={(e) => setV({ ...v, quote: e.target.checked })} />
       <div className="mt-4 flex gap-2">
-        <Button type="submit">{question ? "Save question" : "Add question"}</Button>
-        {question && <Button type="button" variant="quiet" onClick={done}>Cancel</Button>}
+        <Button type="submit" disabled={busy}>{question ? "Save question" : "Add question"}</Button>
+        {question && <Button type="button" variant="quiet" onClick={cancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -110,12 +117,19 @@ function SettingsForm({ settings, save }: { settings: QuizSettings; save: Save }
 
 function RewardForm({ save }: { save: Save }) {
   const [v, setV] = useState({ name: "", cost: "", stars: "1" });
+  const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [key]: e.target.value });
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await save("reward", v)) setV({ name: "", cost: "", stars: "1" });
+        if (busy) return;
+        setBusy(true);
+        try {
+          if (await save("reward", v)) setV({ name: "", cost: "", stars: "1" });
+        } finally {
+          setBusy(false);
+        }
       }}
     >
       <div className="grid gap-4 sm:grid-cols-3">
@@ -123,7 +137,7 @@ function RewardForm({ save }: { save: Save }) {
         <div><Label htmlFor="rc">Cost in channel points</Label><Input id="rc" type="number" min={1} step={1} value={v.cost} onChange={set("cost")} required /></div>
         <div><Label htmlFor="rs">Stars it buys</Label><Input id="rs" type="number" min={1} step={1} value={v.stars} onChange={set("stars")} required /></div>
       </div>
-      <Button type="submit" className="mt-4">Create reward</Button>
+      <Button type="submit" className="mt-4" disabled={busy}>Create reward</Button>
     </form>
   );
 }
@@ -134,14 +148,19 @@ function App() {
   const [problem, setProblem] = useState<string | undefined>();
   const [editing, setEditing] = useState<string | undefined>();
 
+  // Each read and each saved change takes a number; an answer is used only while it is still the newest.
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
       const response = await fetch("data", { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
-      setData((await response.json()) as QuizPageData);
+      const next = (await response.json()) as QuizPageData;
+      if (mine !== latest.current) return;
+      setData(next);
       setStale(false);
     } catch {
-      setStale(true);
+      if (mine === latest.current) setStale(true);
     }
   }, []);
 
@@ -153,7 +172,9 @@ function App() {
 
   const save: Save = async (route, fields) => {
     try {
-      setData(await send(route, fields));
+      const next = await send(route, fields);
+      latest.current += 1; // a read that started before this change must not undo it
+      setData(next);
       setProblem(undefined);
       return true;
     } catch (error) {
@@ -200,7 +221,13 @@ function App() {
 
       <Card className="p-5">
         <Heading>{editingQuestion ? "Edit question" : "Add a question"}</Heading>
-        <QuestionForm key={editingQuestion?.id ?? "new"} question={editingQuestion} save={save} done={() => setEditing(undefined)} />
+        <QuestionForm
+          key={editingQuestion?.id ?? "new"}
+          question={editingQuestion}
+          save={save}
+          done={() => editingQuestion && setEditing((current) => (current === editingQuestion.id ? undefined : current))}
+          cancel={() => setEditing(undefined)}
+        />
       </Card>
 
       <Card className="p-5">
@@ -230,7 +257,7 @@ function App() {
 
       <Card className="p-5">
         <Heading>Settings</Heading>
-        <SettingsForm key={JSON.stringify(data.settings)} settings={data.settings} save={save} />
+        <SettingsForm key={JSON.stringify({ ...data.settings, rewards: undefined })} settings={data.settings} save={save} />
       </Card>
 
       <Card className="p-5">

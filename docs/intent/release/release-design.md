@@ -17,8 +17,8 @@ files (`*.firebotsetup`); the release carries them in the zip, for the installer
 assets, for downloading one by hand.
 
 The pages some scripts serve share one interface, built in `web-ui/` (see the
-[web UI design](../web-ui/web-ui-design.md)). CI builds that package before going through the script folders, as a script's typecheck needs its
-output, and the release workflow installs its dependencies first, as a script's `build` runs the interface's build.
+[web UI design](../web-ui/web-ui-design.md)). Both workflows build that package before going through the script folders, as a script's typecheck needs its
+output.
 
 ## Workflows
 

@@ -263,14 +263,16 @@ export function registerPage(modules: PageModules | undefined, actions: PageActi
     }
     if (!registered) actions.log(`Firebot did not register the page route ${PAGE_ROOT}${route}.`);
   };
+  // The files are named by the build's version, so a release's copy never changes; a build in progress keeps the no-store default.
+  const immutable: Record<string, string> = VERSION === "0.0.0-dev" ? {} : { "Cache-Control": "max-age=31536000, immutable" };
   const json = (response: PageResponse, status: number, body: unknown) =>
     reply(response, status, { "Content-Type": "application/json; charset=utf-8" }, JSON.stringify(body));
   register("", "GET", (_request, response) => reply(response, 200, { "Content-Type": "text/html; charset=utf-8" }, shell()));
   register("app.js", "GET", (_request, response) =>
-    reply(response, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "max-age=31536000, immutable" }, PAGE_ASSETS.js),
+    reply(response, 200, { "Content-Type": "text/javascript; charset=utf-8", ...immutable }, PAGE_ASSETS.js),
   );
   register("app.css", "GET", (_request, response) =>
-    reply(response, 200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "max-age=31536000, immutable" }, PAGE_ASSETS.css),
+    reply(response, 200, { "Content-Type": "text/css; charset=utf-8", ...immutable }, PAGE_ASSETS.css),
   );
   register("data", "GET", (_request, response) => json(response, 200, pageData(actions.quiz)));
   // A change answers with the new page data, or with why it was refused.

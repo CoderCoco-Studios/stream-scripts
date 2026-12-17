@@ -1,6 +1,6 @@
 // The standings page: the top of the board as podium cards, and a table of everyone.
 // @spec WUI-012, WUI-013, WUI-014, WUI-015, WUI-016
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Period, Row, StandingsData } from "./api";
 import { Card } from "./components/card";
@@ -66,14 +66,18 @@ function App() {
   const [view, setView] = useState("top");
   const [span, setSpan] = useState("month");
 
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
       const response = await fetch("data", { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
-      setData((await response.json()) as StandingsData);
+      const next = (await response.json()) as StandingsData;
+      if (mine !== latest.current) return; // a newer request has started, so this answer is out of date
+      setData(next);
       setStale(false);
     } catch {
-      setStale(true);
+      if (mine === latest.current) setStale(true);
     }
   }, []);
 

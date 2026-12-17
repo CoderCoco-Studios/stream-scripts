@@ -71,7 +71,7 @@ arrows:
     blocks: []
     blockedBy: []
     detail: web-ui.md
-    next: "Test the interface's behaviour (WUI-012 to WUI-016), then move the quiz page and add the overlay"
+    next: "Test the interface's behaviour (WUI-012 to WUI-017) and run the pages in a live Firebot"
     drift: null
   installer:
     status: MAPPED

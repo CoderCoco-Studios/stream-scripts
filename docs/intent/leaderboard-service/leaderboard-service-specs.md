@@ -43,36 +43,25 @@ prefix: LBS
 
 ## Page routes and access
 
-- [x] **LBS-020**: When Firebot launches the service, it shall register two GET routes on Firebot's web server with the prefix `leaderboard`: the top 5 view at the empty route and the detailed view at `details`.
+- [x] **LBS-020**: When Firebot launches the service, it shall register seven GET routes on Firebot's web server with the prefix `leaderboard`: the page at the empty route with its script at `app.js` and stylesheet at `app.css`, the OBS overlay at `overlay` with its script at `overlay.js` and stylesheet at `overlay.css`, and the standings at `data`.
 - [x] **LBS-021**: If Firebot refuses to register a route, then the service shall log an error naming the route.
-- [x] **LBS-022**: If a request to either page comes from a source address that is not `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
-- [x] **LBS-023**: If a request to either page has a `Host` header whose name is not `localhost`, `127.0.0.1` or `[::1]`, with or without a port, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
-- [x] **LBS-024**: While the page answers a request, it shall call only `read` and shall write nothing, except that a `read` that is the service's first load imports `points.json` as LBS-012 requires.
-- [x] **LBS-025**: If the history cannot be read when a page is requested, then the service shall answer `503` with a page that says the leaderboard could not be read and reloads itself, shall log the failure without viewer names or viewer IDs, and shall show no earlier result.
+- [x] **LBS-022**: If a request to any route comes from a source address that is not `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
+- [x] **LBS-023**: If a request to any route has a `Host` header whose name is not `localhost`, `127.0.0.1` or `[::1]`, with or without a port, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
+- [x] **LBS-024**: While the service answers a request on any route, it shall call only `read` and shall write nothing, except that a `read` that is the service's first load imports `points.json` as LBS-012 requires.
+- [x] **LBS-025**: If the history cannot be read when `data` is requested, then the service shall answer `503` with a JSON body that says the leaderboard could not be read, shall log the failure without viewer names or viewer IDs, and shall show no earlier result.
 
 ## Page ranking
 
-- [x] **LBS-026**: Both pages shall order viewers by the leaderboard's order (LB-009), shall show each viewer under the display name on their record with the latest `at` (LB-010), and shall score each Twitch user ID as the sum of the points on its records.
-- [x] **LBS-027**: Where a page shows this month, it shall use only records whose `at` falls in the current calendar month in the streaming machine's local time, of every type of record.
+- [x] **LBS-026**: The standings shall order viewers by the leaderboard's order (LB-009), shall show each viewer under the display name on their record with the latest `at` (LB-010), and shall score each Twitch user ID as the sum of the points on its records.
+- [x] **LBS-027**: The standings for this month shall use only records whose `at` falls in the current calendar month in the streaming machine's local time, of every type of record.
+- [x] **LBS-029**: The standings shall carry the name of the current month.
+- [x] **LBS-030**: While no records exist, the all-time standings shall hold no viewers, and while no records fall in the current month, the month's standings shall hold no viewers.
 
-## Top 5 view
+## Standings columns
 
-- [x] **LBS-028**: When the top 5 view is requested, the service shall show two lists side by side, all-time and this month, each of at most 5 viewers with rank, name and points.
-- [x] **LBS-029**: The top 5 view shall head the month list with the name of the current month.
-- [x] **LBS-030**: While no records exist, the top 5 view's all-time list and the detailed view's all-time table shall say exactly `No points yet`, and while no records fall in the current month, the top 5 view's month list and the detailed view's month table shall say exactly `No points yet in <month name>`.
-- [x] **LBS-031**: The top 5 view shall link to the detailed view.
-
-## Detailed view
-
-- [x] **LBS-032**: When the detailed view is requested with the query parameter `period` equal to `month`, the service shall show this month, and with any other value or none it shall show all-time.
-- [x] **LBS-033**: The detailed view shall show one table of every viewer in the period, best first, with each viewer's rank, name and total points, and shall link to the other period and to the top 5 view.
-- [x] **LBS-034**: The detailed view shall show each viewer's points in seven columns: Placements (records of type `placement`), Chat (`first-chat`, `top-chatter`), Lurk (`lurk`), Fishing (`fishing`), Quiz (`quiz`), Streaks (`watch-streak`, `sub-streak`) and Support (`sub`, `gift`, `bits`, `raid`).
-- [x] **LBS-035**: Where any viewer in the period has a record of a type that LBS-034 does not name, the detailed view shall add an Other column that holds the points of those records.
-- [x] **LBS-036**: Each row of the detailed view shall have its column values add up to the viewer's total points.
-- [x] **LBS-037**: The detailed view shall show each viewer's number of first, second and third place redemptions.
-
-## Page behaviour
-
-- [x] **LBS-038**: Each page shall be a complete HTML page built by the service, with no script, that asks the browser to reload it every 10 seconds.
-- [x] **LBS-039**: Each page shall escape every piece of text that comes from the history, including viewer names.
-- [x] **LBS-040**: Each page response shall carry a content security policy that allows nothing but the page's own inline style, and a header that forbids caching.
+- [x] **LBS-032**: The standings shall hold two periods, all-time and this month, each with its own viewers and its own column titles.
+- [x] **LBS-033**: Each period shall list every viewer in it, best first, with each viewer's name and total points.
+- [x] **LBS-034**: Each viewer's points shall be split into seven columns: Placements (records of type `placement`), Chat (`first-chat`, `top-chatter`), Lurk (`lurk`), Fishing (`fishing`), Quiz (`quiz`), Streaks (`watch-streak`, `sub-streak`) and Support (`sub`, `gift`, `bits`, `raid`).
+- [x] **LBS-035**: Where any viewer in a period has a record of a type that LBS-034 does not name, that period shall add an Other column that holds the points of those records.
+- [x] **LBS-036**: Each viewer's column values shall add up to the viewer's total points.
+- [x] **LBS-037**: Each viewer shall carry their number of first, second and third place redemptions.

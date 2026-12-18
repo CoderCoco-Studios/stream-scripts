@@ -26,6 +26,7 @@ jobs:
       - name: Typecheck and build every script
         shell: bash
         run: |
+          (cd web-ui && npm ci && npm run typecheck && npm run build)
           for dir in firebot/*/; do
             (
               cd "$dir"

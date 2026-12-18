@@ -27,18 +27,22 @@ Without it, the leaderboard works as before: each run opens `points.sqlite` itse
 
 ## Open the page
 
-| Address | Shows |
-|---|---|
-| `http://localhost:7472/integrations/leaderboard/` | The top 5, all-time and this month, side by side |
-| `http://localhost:7472/integrations/leaderboard/details` | Every viewer, with their points by kind of event and their first, second and third places; a link switches between all-time and this month |
+Open `http://localhost:7472/integrations/leaderboard/` in a browser.
 
-`7472` is Firebot's web server port; if you changed it in Firebot's settings, use yours. The page
-reloads itself every 10 seconds.
+`7472` is Firebot's web server port; if you changed it in Firebot's settings, use yours.
+
+The page shows the top three viewers as cards and everyone below as a table. Two switches along
+the top choose this month or all time, and the top 5 or every viewer. The page refreshes itself
+every 10 seconds without reloading. It uses a dark theme, or a light one if your computer is set
+to light. Nothing on it is loaded from the internet, so it works without a connection.
+
+If a refresh fails, the page keeps what it last showed and says it is out of date until the next
+one works.
 
 The page answers only a browser on the streaming machine, at `localhost`, `127.0.0.1` or `[::1]`.
 Anywhere else, including another computer on your network, gets **403 Forbidden**.
 
-The detailed view's columns add up the kinds of record:
+The table's columns add up the kinds of record:
 
 | Column | Records |
 |---|---|
@@ -51,6 +55,14 @@ The detailed view's columns add up the kinds of record:
 | Support | Subs, gifted subs, bits and raids |
 | Other | Anything else; shown only when someone has such points |
 
+## Show the top 5 in OBS
+
+Add a **Browser** source in OBS with this address:
+
+`http://localhost:7472/integrations/leaderboard/overlay`
+
+Set its width to 400 and its height to 420. The background is transparent, so only the top 5 of the current month shows, and it updates every 10 seconds. It shows nothing until someone has points this month. It answers OBS on the streaming machine like the standings page does.
+
 ## If an award cannot be saved
 
 If another program has `points.sqlite` open when an award is saved, the award still counts and
@@ -61,4 +73,4 @@ written to Firebot's log. An award not yet saved when Firebot closes is lost.
 
 The history failed the same checks the leaderboard script makes (see
 [Data and troubleshooting](/leaderboard/data)). Firebot's log has the reason. The page tries
-again on every reload.
+again every 10 seconds.

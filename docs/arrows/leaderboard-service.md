@@ -54,12 +54,10 @@ The Firebot startup script that owns the leaderboard's points history while Fire
 | Saving | LBS-014 to LBS-016 | 3 | 0 | 0 |
 | Changes to the file by someone else | LBS-017 to LBS-019 | 3 | 0 | 0 |
 | Page routes and access | LBS-020 to LBS-025 | 6 | 0 | 0 |
-| Page ranking | LBS-026, LBS-027 | 2 | 0 | 0 |
-| Top 5 view | LBS-028 to LBS-031 | 4 | 0 | 0 |
-| Detailed view | LBS-032 to LBS-037 | 6 | 0 | 0 |
-| Page behaviour | LBS-038 to LBS-040 | 3 | 0 | 0 |
+| Page ranking | LBS-026, LBS-027, LBS-029, LBS-030 | 4 | 0 | 0 |
+| Standings columns | LBS-032 to LBS-037 | 6 | 0 | 0 |
 
-**Summary:** 41 of 41 specs implemented.
+**Summary:** 38 of 38 specs implemented.
 
 ## Key Findings
 

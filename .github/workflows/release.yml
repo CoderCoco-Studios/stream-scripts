@@ -129,6 +129,7 @@ jobs:
       - name: Build every script
         run: |
           export STREAM_SCRIPTS_VERSION="${TAG#v}"
+          (cd web-ui && npm ci && npm run build)
           for dir in firebot/*/; do
             (
               cd "$dir"

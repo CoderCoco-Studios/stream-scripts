@@ -10,6 +10,8 @@ import * as service from "../src/service";
 
 // A file another program holds open: renaming over it fails, as it does on Windows.
 const lock = vi.hoisted(() => ({ on: false, statFailures: 0, statSkips: 0 }));
+vi.mock("../src/assets", () => ({ PAGE_ASSETS: { standings: { js: "ui-script", css: "ui-style" }, overlay: { js: "overlay-script", css: "overlay-style" } } }));
+
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   const renameSync = vi.fn((from: fs.PathLike, to: fs.PathLike) => {
@@ -179,7 +181,7 @@ function fakeResponse(): FakeResponse & Record<string, unknown> {
 
 // An address or host given as undefined is left out of the request, not defaulted.
 async function get(
-  route: "" | "details",
+  route: (typeof ROUTES)[number],
   options: { address?: string; host?: string; query?: Record<string, string> } = {},
 ): Promise<FakeResponse> {
   const address = "address" in options ? options.address : "127.0.0.1";
@@ -196,26 +198,25 @@ async function get(
   return res;
 }
 
-// The page's text as a reader sees it.
-const text = (html: string) =>
-  html
-    .replace(/<(style|head)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+const ROUTES = ["", "app.js", "app.css", "overlay", "overlay.js", "overlay.css", "data"] as const;
 
-// A row as rank, name and points next to each other.
-const row = (rank: number, name: string, points: number) => new RegExp(`(^|\\D)${rank}\\D{0,3}\\s${name}\\s\\D{0,3}${points}(\\D|$)`);
+interface Viewer {
+  name: string;
+  score: number;
+  places: number[];
+  columns: number[];
+}
 
-const cells = (tr: string) => [...tr.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(([, cell]) => text(cell));
-const rows = (html: string) => [...html.matchAll(/<tr[\s\S]*?<\/tr>/gi)].map(([tr]) => tr);
-const rowOf = (html: string, name: string) => rows(html).find((tr) => cells(tr).includes(name)) ?? "";
-const header = (html: string) => cells(rows(html)[0] ?? "");
-// The value in a viewer's row under the named column.
-const column = (html: string, name: string, title: string) => cells(rowOf(html, name))[header(html).indexOf(title)];
-const links = (html: string) => [...html.matchAll(/href="([^"]*)"/gi)].map(([, href]) => href.replace(/&amp;/g, "&"));
-const isTopFiveLink = (href: string) => ["./", ".", "/integrations/leaderboard/", "/integrations/leaderboard"].includes(href);
+// The standings the page would draw, as the data route answers them.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function data(): Promise<any> {
+  const res = await get("data");
+  expect(res.statusCode).toBe(200);
+  return JSON.parse(res.body);
+}
+
+const rowIn = (standings: { allTime: { rows: Viewer[] }; month: { rows: Viewer[] } }, period: "allTime" | "month", name: string) =>
+  standings[period].rows.find((row) => row.name === name);
 
 beforeAll(async () => {
   SQL = await initSqlJs();
@@ -600,60 +601,60 @@ describe("changes to the file by someone else", () => {
 });
 
 describe("page routes and access", () => {
-  // @spec LBS-020
-  it("LBS-020: registers the top 5 and detailed views as GET routes under leaderboard", async () => {
+  // @spec LBS-020, WUI-006, WUI-007, WUI-008
+  it("LBS-020: registers the page, the overlay, their scripts and stylesheets and the data as GET routes under leaderboard", async () => {
     await launch();
-    expect(registerCustomRoute).toHaveBeenCalledWith("leaderboard", "", "GET", expect.any(Function));
-    expect(registerCustomRoute).toHaveBeenCalledWith("leaderboard", "details", "GET", expect.any(Function));
+    for (const route of ROUTES) {
+      expect(registerCustomRoute).toHaveBeenCalledWith("leaderboard", route, "GET", expect.any(Function));
+    }
   });
 
   // @spec LBS-021
   it("LBS-021: logs an error naming a route Firebot refuses", async () => {
-    registerCustomRoute.mockImplementation((_prefix: string, route: string) => route !== "details");
+    registerCustomRoute.mockImplementation((_prefix: string, route: string) => route !== "data");
     await launch();
-    expect(errorsLogged().join("\n")).toMatch(/details/);
+    expect(errorsLogged().join("\n")).toMatch(/data/);
   });
 
-  // @spec LBS-022
+  // @spec LBS-022, WUI-009
   it.each(["127.0.0.1", "::1", "::ffff:127.0.0.1"])("LBS-022: answers a request from %s", async (address) => {
     seed([lurk("Amy", 10)]);
     await launch();
-    expect((await get("", { address })).statusCode).toBe(200);
-    expect((await get("details", { address })).statusCode).toBe(200);
+    for (const route of ROUTES) expect((await get(route, { address })).statusCode).toBe(200);
   });
 
-  // @spec LBS-022
+  // @spec LBS-022, WUI-009
   it.each(["192.168.1.20", "10.0.0.5", "::ffff:192.168.1.20", "fe80::1", undefined])(
     "LBS-022: refuses a request from %s with a plain 403",
     async (address) => {
       seed([lurk("Amy", 10)]);
       await launch();
-      for (const route of ["", "details"] as const) {
+      for (const route of ROUTES) {
         const res = await get(route, { address: address as string });
         expect(res.statusCode).toBe(403);
         expect(res.headers["content-type"]).toMatch(/^text\/plain/);
-        expect(res.body).not.toMatch(/Amy|10/);
+        expect(res.body).not.toMatch(/Amy|10|ui-script|ui-style/);
       }
     },
   );
 
-  // @spec LBS-023
+  // @spec LBS-023, WUI-009
   it.each(["localhost", "localhost:7472", "127.0.0.1", "127.0.0.1:7472", "[::1]", "[::1]:7472"])(
     "LBS-023: answers a request with Host %s",
     async (host) => {
       seed([lurk("Amy", 10)]);
       await launch();
-      expect((await get("", { host })).statusCode).toBe(200);
+      expect((await get("data", { host })).statusCode).toBe(200);
     },
   );
 
-  // @spec LBS-023
+  // @spec LBS-023, WUI-009
   it.each(["evil.example", "evil.example:7472", "localhost.evil.example", "192.168.1.20:7472", "", undefined])(
     "LBS-023: refuses a request with Host %s with a plain 403",
     async (host) => {
       seed([lurk("Amy", 10)]);
       await launch();
-      for (const route of ["", "details"] as const) {
+      for (const route of ROUTES) {
         const res = await get(route, { host: host as string });
         expect(res.statusCode).toBe(403);
         expect(res.headers["content-type"]).toMatch(/^text\/plain/);
@@ -669,9 +670,7 @@ describe("page routes and access", () => {
     const { mtimeMs } = fs.statSync(databaseFile());
     const launched = await launch();
     const update = vi.spyOn(launched, "update");
-    await get("");
-    await get("details");
-    await get("details", { query: { period: "month" } });
+    for (const route of ROUTES) await get(route);
     vi.advanceTimersByTime(60_000);
     expect(update).not.toHaveBeenCalled();
     expect(fs.readFileSync(databaseFile()).equals(before)).toBe(true);
@@ -679,27 +678,26 @@ describe("page routes and access", () => {
   });
 
   // @spec LBS-024, LBS-012
-  it("LBS-024: a page request that is the first load imports points.json", async () => {
+  it("LBS-024: a data request that is the first load imports points.json", async () => {
     fs.mkdirSync(dataDir, { recursive: true });
     const old = { id: "json-1", userId: "id-amy", user: "Amy", at: NOW.toISOString(), points: 40, data: { type: "lurk" } };
     fs.writeFileSync(path.join(dataDir, "points.json"), JSON.stringify({ version: 1, records: [old] }));
     await launch();
-    expect(text((await get("")).body)).toMatch(row(1, "Amy", 40));
+    expect(rowIn(await data(), "allTime", "Amy")?.score).toBe(40);
     expect(savedPoints()).toEqual([40]);
     expect(fs.existsSync(path.join(dataDir, "points.json.imported"))).toBe(true);
   });
 
   // @spec LBS-025
-  it("LBS-025: answers 503 with a reloading page when the history cannot be read", async () => {
+  it("LBS-025: answers a data request 503 when the history cannot be read, and the page itself still loads", async () => {
     seedMalformed();
     await launch();
     const logsBefore = logged().length;
-    for (const route of ["", "details"] as const) {
-      const res = await get(route);
-      expect(res.statusCode).toBe(503);
-      expect(text(res.body)).toMatch(/could not be read/i);
-      expect(res.body).toMatch(/http-equiv="refresh"/i);
-    }
+    const res = await get("data");
+    expect(res.statusCode).toBe(503);
+    expect(res.headers["content-type"]).toMatch(/^application\/json/);
+    expect(JSON.parse(res.body).error).toMatch(/could not be read/i);
+    expect((await get("")).statusCode).toBe(200);
     expect(logged().length).toBeGreaterThan(logsBefore);
   });
 
@@ -707,16 +705,16 @@ describe("page routes and access", () => {
   it("LBS-025: shows nothing from an earlier read when a later one fails", async () => {
     seed([lurk("Amy", 10)]);
     await launch();
-    expect((await get("")).body).toMatch(/Amy/);
+    expect((await get("data")).body).toMatch(/Amy/);
     seedMalformed();
-    const res = await get("");
+    const res = await get("data");
     expect(res.statusCode).toBe(503);
     expect(res.body).not.toMatch(/Amy/);
     expect(logged().join("\n")).not.toMatch(/Amy|id-amy/);
   });
 });
 
-describe("page ranking", () => {
+describe("ranking", () => {
   // @spec LBS-026
   it("LBS-026: ranks as the leaderboard does, under each viewer's latest name", async () => {
     seed([
@@ -727,13 +725,12 @@ describe("page ranking", () => {
       record("Amelia", 0, { type: "lurk" }, new Date(2026, 6, 14), "id-amy"),
     ]);
     await launch();
-    const top = text((await get("")).body);
-    expect(top).toMatch(row(1, "Amelia", 500));
-    expect(top).toMatch(row(2, "Bob", 500));
-    expect(top).toMatch(row(3, "Cat", 300));
-    expect(top).not.toMatch(/\bAmy\b/);
-    const details = (await get("details")).body;
-    expect(rows(details).findIndex((tr) => /Amelia/.test(tr))).toBeLessThan(rows(details).findIndex((tr) => /Bob/.test(tr)));
+    const names = (await data()).allTime.rows.map((r: Viewer) => [r.name, r.score]);
+    expect(names).toEqual([
+      ["Amelia", 500],
+      ["Bob", 500],
+      ["Cat", 300],
+    ]);
   });
 
   // @spec LBS-027
@@ -745,115 +742,58 @@ describe("page ranking", () => {
       record("Bob", 9, { type: "raid" }, new Date(2026, 7, 1, 0, 0, 1)),
     ]);
     await launch();
-    const month = (await get("details", { query: { period: "month" } })).body;
-    expect(text(rowOf(month, "Amy"))).toMatch(row(1, "Amy", 12));
-    expect(rowOf(month, "Bob")).toBe("");
-  });
-});
-
-describe("top 5 view", () => {
-  // @spec LBS-028
-  it("LBS-028: shows all-time and this month, each at most 5 viewers with rank, name and points", async () => {
-    seed([
-      lurk("Ann", 900, JUNE),
-      lurk("Ben", 800, JUNE),
-      lurk("Cal", 700, JUNE),
-      lurk("Dee", 600, JUNE),
-      lurk("Eve", 500, JUNE),
-      lurk("Fay", 400, JUNE),
-      lurk("Gus", 90),
-      lurk("Hal", 80),
-    ]);
-    await launch();
-    const top = text((await get("")).body);
-    expect(top).toMatch(row(1, "Ann", 900));
-    expect(top).toMatch(row(5, "Eve", 500));
-    expect(top).not.toMatch(/Fay/);
-    expect(top).toMatch(row(1, "Gus", 90));
-    expect(top).toMatch(row(2, "Hal", 80));
+    const month = await data();
+    expect(rowIn(month, "month", "Amy")?.score).toBe(12);
+    expect(rowIn(month, "month", "Bob")).toBeUndefined();
+    expect(rowIn(month, "allTime", "Amy")?.score).toBe(312);
   });
 
   // @spec LBS-029
-  it("LBS-029: heads the month list with the current month's name", async () => {
+  it("LBS-029: names the current month", async () => {
     seed([lurk("Amy", 10)]);
     await launch();
-    expect(text((await get("")).body)).toMatch(/July/);
+    expect((await data()).monthName).toBe("July");
   });
 
   // @spec LBS-030
-  it("LBS-030: says so when there are no points at all", async () => {
+  it("LBS-030: has no rows when there are no points, in the period or at all", async () => {
     await launch();
-    const top = text((await get("")).body);
-    expect(top).toMatch(/No points yet(?! in)/);
-    expect(top).toMatch(/No points yet in July/);
-    expect(text((await get("details")).body)).toMatch(/No points yet(?! in)/);
-    expect(text((await get("details", { query: { period: "month" } })).body)).toMatch(/No points yet in July/);
-  });
-
-  // @spec LBS-030
-  it("LBS-030: says so when no points fall in this month", async () => {
+    const none = await data();
+    expect(none.allTime.rows).toEqual([]);
+    expect(none.month.rows).toEqual([]);
     seed([lurk("Amy", 10, JUNE)]);
-    await launch();
-    const top = text((await get("")).body);
-    expect(top).toMatch(row(1, "Amy", 10));
-    expect(top).toMatch(/No points yet in July/);
-    expect(top).not.toMatch(/No points yet(?! in)/);
-    expect(text((await get("details", { query: { period: "month" } })).body)).toMatch(/No points yet in July/);
-  });
-
-  // @spec LBS-031
-  it("LBS-031: links to the detailed view", async () => {
-    await launch();
-    expect(links((await get("")).body).some((href) => /(^|\/)details(\?|$)/.test(href))).toBe(true);
+    const later = await data();
+    expect(later.allTime.rows).toHaveLength(1);
+    expect(later.month.rows).toEqual([]);
   });
 });
 
-describe("detailed view", () => {
+describe("columns", () => {
   beforeEach(() => {
     seed([lurk("Old", 900, JUNE), lurk("Amy", 50), lurk("Bob", 40)]);
   });
 
   // @spec LBS-032
-  it.each([{ period: "month" }])("LBS-032: shows this month for %j", async (query) => {
+  it("LBS-032: holds this month and all time apart", async () => {
     await launch();
-    const page = (await get("details", { query })).body;
-    expect(rowOf(page, "Old")).toBe("");
-    expect(text(rowOf(page, "Amy"))).toMatch(row(1, "Amy", 50));
-  });
-
-  // @spec LBS-032
-  it.each([{}, { period: "all-time" }, { period: "week" }, { period: "MONTH" }])("LBS-032: shows all-time for %j", async (query) => {
-    await launch();
-    const page = (await get("details", { query })).body;
-    expect(text(rowOf(page, "Old"))).toMatch(row(1, "Old", 900));
+    const both = await data();
+    expect(rowIn(both, "month", "Old")).toBeUndefined();
+    expect(rowIn(both, "month", "Amy")?.score).toBe(50);
+    expect(rowIn(both, "allTime", "Old")?.score).toBe(900);
   });
 
   // @spec LBS-033
-  it("LBS-033: one table of every viewer in the period, best first", async () => {
+  it("LBS-033: lists every viewer in the period, best first", async () => {
     const many = Array.from({ length: 12 }, (_, i) => lurk(`Viewer${String(i).padStart(2, "0")}`, 100 - i));
     seed(many);
     await launch();
-    const page = (await get("details")).body;
-    expect(page.match(/<table/gi)).toHaveLength(1);
-    const order = many.map(({ user }) => rows(page).findIndex((tr) => cells(tr).includes(user)));
-    expect(order.every((index) => index > 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(text(rowOf(page, "Viewer11"))).toMatch(row(12, "Viewer11", 89));
-  });
-
-  // @spec LBS-033
-  it("LBS-033: links to the other period and to the top 5 view", async () => {
-    await launch();
-    const allTime = links((await get("details")).body);
-    expect(allTime.some((href) => /details\?(.*&)?period=month/.test(href))).toBe(true);
-    expect(allTime.some(isTopFiveLink)).toBe(true);
-    const month = links((await get("details", { query: { period: "month" } })).body);
-    expect(month.some((href) => /details/.test(href) && !/period=month/.test(href))).toBe(true);
-    expect(month.some(isTopFiveLink)).toBe(true);
+    const rows = (await data()).allTime.rows as Viewer[];
+    expect(rows.map((r) => r.name)).toEqual(many.map(({ user }) => user));
+    expect(rows[11].score).toBe(89);
   });
 
   // @spec LBS-034, LBS-036
-  it("LBS-034: shows points in seven columns by type of record", async () => {
+  it("LBS-034: sums points in seven columns by type of record", async () => {
     seed([
       record("Amy", 300, { type: "placement", place: 2 }),
       record("Amy", 50, { type: "first-chat" }),
@@ -869,34 +809,27 @@ describe("detailed view", () => {
       record("Amy", 60, { type: "raid" }),
     ]);
     await launch();
-    const page = (await get("details")).body;
-    const columns = ["Placements", "Chat", "Lurk", "Fishing", "Quiz", "Streaks", "Support"];
-    expect(columns.map((title) => header(page).indexOf(title))).toEqual(
-      [...columns.map((title) => header(page).indexOf(title))].sort((a, b) => a - b),
-    );
-    expect(columns.map((title) => column(page, "Amy", title))).toEqual(["300", "150", "10", "20", "3000", "70", "365"]);
-    expect(text(rowOf(page, "Amy"))).toMatch(row(1, "Amy", 3915));
-    expect(header(page)).not.toContain("Other");
+    const all = (await data()).allTime;
+    expect(all.titles).toEqual(["Placements", "Chat", "Lurk", "Fishing", "Quiz", "Streaks", "Support"]);
+    expect(rowIn(await data(), "allTime", "Amy")?.columns).toEqual([300, 150, 10, 20, 3000, 70, 365]);
+    expect(rowIn(await data(), "allTime", "Amy")?.score).toBe(3915);
   });
 
   // @spec LBS-035, LBS-036
   it("LBS-035: adds an Other column only when someone in the period has another type", async () => {
     seed([lurk("Amy", 10), record("Amy", 40, { type: "trivia" }), record("Bob", 30, { type: "trivia" }, JUNE), lurk("Bob", 5)]);
     await launch();
-    const allTime = (await get("details")).body;
-    expect(column(allTime, "Amy", "Other")).toBe("40");
-    expect(column(allTime, "Amy", "Lurk")).toBe("10");
-    expect(text(rowOf(allTime, "Amy"))).toMatch(row(1, "Amy", 50));
-    expect(column(allTime, "Bob", "Other")).toBe("30");
-    const month = (await get("details", { query: { period: "month" } })).body;
-    expect(column(month, "Bob", "Lurk")).toBe("5");
-    expect(header(month)).toContain("Other"); // Amy's trivia is this month
+    const both = await data();
+    expect(both.allTime.titles).toContain("Other");
+    expect(rowIn(both, "allTime", "Amy")?.columns.at(-1)).toBe(40);
+    expect(rowIn(both, "allTime", "Bob")?.columns.at(-1)).toBe(30);
+    expect(both.month.titles).toContain("Other"); // Amy's trivia is this month
     seed([lurk("Amy", 10), record("Bob", 30, { type: "trivia" }, JUNE)], new Date(2026, 4, 1));
-    expect(header((await get("details", { query: { period: "month" } })).body)).not.toContain("Other");
+    expect((await data()).month.titles).not.toContain("Other");
   });
 
   // @spec LBS-037
-  it("LBS-037: shows each viewer's first, second and third place redemptions", async () => {
+  it("LBS-037: counts each viewer's first, second and third place redemptions", async () => {
     seed([
       placement("Amy", 1),
       placement("Amy", 1),
@@ -906,46 +839,61 @@ describe("detailed view", () => {
       placement("Amy", 3),
     ]);
     await launch();
-    const amy = text(rowOf((await get("details")).body, "Amy"));
-    expect(amy).toMatch(/Amy\s.*\b3\D+2\D+1\b/);
+    expect(rowIn(await data(), "allTime", "Amy")?.places).toEqual([3, 2, 1]);
   });
 });
 
-describe("page behaviour", () => {
+describe("serving the interface", () => {
   beforeEach(() => {
     seed([lurk("Amy", 10)]);
   });
 
-  // @spec LBS-038
-  it.each([
-    ["", {}],
-    ["details", {}],
-    ["details", { period: "month" }],
-  ] as const)("LBS-038: %s %j is a whole HTML page with no script that reloads every 10 seconds", async (route, query) => {
+  // @spec WUI-006
+  it("WUI-006: the page address answers an HTML shell that names the script and stylesheet", async () => {
     await launch();
-    const res = await get(route, { query: { ...query } });
+    const res = await get("");
     expect(res.headers["content-type"]).toMatch(/^text\/html/);
     expect(res.body).toMatch(/^\s*<!doctype html>/i);
-    expect(res.body).toMatch(/<\/html>\s*$/i);
-    expect(res.body).not.toMatch(/<script|javascript:|\son[a-z]+=/i);
-    const meta = /<meta[^>]+http-equiv="refresh"[^>]+content="10"/i.test(res.body);
-    expect(meta || res.headers.refresh === "10").toBe(true);
+    expect(res.body).toMatch(/<link[^>]+href="app\.css\?v=[^"]+"/);
+    expect(res.body).toMatch(/<script src="app\.js\?v=[^"]+"><\/script>/);
+    expect(res.body).not.toMatch(/<script>|\son[a-z]+=|<style/i);
+    expect(res.body).not.toMatch(/Amy/);
   });
 
-  // @spec LBS-039
-  it("LBS-039: escapes text from the history", async () => {
-    const name = `<img src=x>"Bad'&`;
-    seed([record(name, 10, { type: "lurk" }), record("Zed", 5, { type: "<i>odd</i>" })]);
+  // @spec WUI-007
+  it("WUI-007: answers the embedded script and stylesheet", async () => {
     await launch();
-    for (const page of [(await get("")).body, (await get("details")).body]) {
-      expect(page).not.toContain("<img");
-      expect(page).not.toContain("<i>");
-      expect(page).toMatch(/&lt;img src=x&gt;(&quot;|&#34;|")Bad(&#39;|&#x27;|&apos;|')&amp;/);
-    }
+    const js = await get("app.js");
+    expect(js.headers["content-type"]).toMatch(/^text\/javascript/);
+    expect(js.body).toBe("ui-script");
+    expect(js.headers["cache-control"]).toMatch(/no-store/); // an unreleased build must not be kept by the browser
+    const css = await get("app.css");
+    expect(css.headers["content-type"]).toMatch(/^text\/css/);
+    expect(css.body).toBe("ui-style");
   });
 
-  // @spec LBS-040
-  it.each(["", "details"] as const)("LBS-040: %s allows only its own inline style and forbids caching", async (route) => {
+  // @spec WUI-018
+  it("WUI-018: serves an overlay shell with its own script and stylesheet", async () => {
+    await launch();
+    const shellPage = await get("overlay");
+    expect(shellPage.headers["content-type"]).toMatch(/^text\/html/);
+    expect(shellPage.body).toMatch(/href="overlay\.css\?v=/);
+    expect(shellPage.body).toMatch(/<script src="overlay\.js\?v=/);
+    expect((await get("overlay.js")).body).toBe("overlay-script");
+    expect((await get("overlay.css")).body).toBe("overlay-style");
+  });
+
+  // @spec WUI-008
+  it("WUI-008: answers data as JSON, never cached", async () => {
+    await launch();
+    const res = await get("data");
+    expect(res.headers["content-type"]).toMatch(/^application\/json/);
+    expect(res.headers["cache-control"]).toMatch(/no-store/);
+    expect(JSON.parse(res.body).allTime.rows[0]).toMatchObject({ name: "Amy", score: 10 });
+  });
+
+  // @spec WUI-010
+  it.each(ROUTES)("WUI-010: %s allows only this server's own script, style, data and fonts", async (route) => {
     await launch();
     const res = await get(route);
     const policy = Object.fromEntries(
@@ -956,10 +904,12 @@ describe("page behaviour", () => {
         .map(([directive, ...sources]) => [directive, sources]),
     );
     expect(policy["default-src"]).toEqual(["'none'"]);
-    expect(policy["style-src"]).toEqual(["'unsafe-inline'"]);
-    expect(Object.keys(policy).filter((directive) => directive.endsWith("-src")).sort()).toEqual(["default-src", "style-src"]);
-    expect(res.headers["cache-control"]).toMatch(/no-store/);
+    expect(policy["script-src"]).toEqual(["'self'"]);
+    expect(policy["style-src"]).toEqual(["'self'"]);
+    expect(policy["connect-src"]).toEqual(["'self'"]);
+    expect(Object.values(policy).flat().join(" ")).not.toMatch(/unsafe|https?:|\*/);
   });
+});
 
 describe("placement rewards", () => {
   // @spec LBR-020
@@ -980,6 +930,4 @@ describe("placement rewards", () => {
     expect(handle().contract).toBe(1);
     expect(errorsLogged().join(" ")).toContain("placement rewards");
   });
-});
-
 });

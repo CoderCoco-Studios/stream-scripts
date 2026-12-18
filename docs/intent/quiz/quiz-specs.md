@@ -91,7 +91,7 @@ prefix: QZ
 - [x] **QZ-054**: The page shall let the streamer add, edit and delete own questions, with every field in QZ-047.
 - [x] **QZ-055**: The page shall let the streamer set the time between rounds, the round length, the hint interval, the weight of own questions, the worth of a star level, the accounts that cannot win and the quiz rewards, and turn the trivia service and the whole quiz on or off.
 - [x] **QZ-056**: The page shall show the open round and the last winners.
-- [x] **QZ-057**: The quiz shall reject a change that is not valid, such as a question without an answer, an answer with no letter or digit, a star level below one or a worth that rounds to less than one, and say why on the page. While its file could not be read (QZ-004), it shall reject every change.
+- [x] **QZ-057**: The quiz shall reject a change that is not valid, such as a question without an answer, an answer with no letter or digit, a star level below one or a worth that rounds to less than one, and say why on the page, with a `400` answer to the change. While its file could not be read (QZ-004), it shall reject every change.
 - [x] **QZ-058**: The page shall not show viewer user IDs, and shall show a question's answer only to the streamer on the page itself, never in chat before the round ends.
 
 ## Changes elsewhere

@@ -150,11 +150,14 @@ requests from the streaming machine, as the standings page does. On it the strea
 - lists the usernames that cannot win or start a quiz, and turns the trivia service and the whole quiz on or off;
 - sees the open round and the last winners.
 
+The page is a React interface from the shared [web UI](../web-ui/web-ui-design.md) package, embedded
+in the quiz script. The quiz serves it as a small HTML shell with its script and stylesheet, and
+answers `data` with the open round, the last winners, the streamer's questions and the settings,
+without viewer IDs. Each change is a `POST` that answers with the new `data`, or with why it was
+refused.
+
 Changes made on the page go through requests that change data, so the page accepts them only from
 the streaming machine and only from a page it served itself.
-
-The page is also the pattern for refreshing the [standings page](../leaderboard-service/leaderboard-service-design.md#the-page):
-both use the same look, so the two read as one site.
 
 ## What the quiz does not do
 

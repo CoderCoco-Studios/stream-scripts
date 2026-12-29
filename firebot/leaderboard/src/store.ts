@@ -70,6 +70,10 @@ export const SCHEMA = `
   PRAGMA user_version = ${VERSION};
 `;
 
+// Viewers Firebot has reported as Known Bots, left out of every ranking.
+// @spec LBS-042
+export const KNOWN_BOTS_SCHEMA = "CREATE TABLE IF NOT EXISTS known_bots (user_id TEXT PRIMARY KEY);";
+
 // Added beside `points` without a new user_version, so any version of the script reads the file.
 export const SESSION_SCHEMA = `
   CREATE TABLE IF NOT EXISTS stream_sessions (
@@ -100,6 +104,7 @@ export const SESSION_SCHEMA = `
     user_id TEXT NOT NULL,
     PRIMARY KEY (month, user_id)
   );
+  ${KNOWN_BOTS_SCHEMA}
 `;
 
 // Loaded once and kept between runs, as chat runs the script often.

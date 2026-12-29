@@ -169,6 +169,32 @@ A record of any other type, such as one a later version of the leaderboard scrip
 an Other column, so each viewer's columns always add up to their total. A period has an Other
 column only when some viewer in it has such a record. A period with no records holds no viewers.
 
+### Known Bots
+
+Accounts Firebot shows with its Known Bot role earn nothing, but accounts that earned points
+before that rule existed still hold records, and they would otherwise sit in the standings. The
+history keeps a list of viewer IDs that Firebot has reported as Known Bots (a `known_bots` table
+beside `points`). The ranking leaves every listed viewer out, so the standings page, its podium,
+the overlay and the chat commands all agree, and no record is deleted: a viewer taken off the list
+by hand returns with their points.
+
+The list is filled by a check the service runs when the standings are requested, at most once a
+minute. It asks Firebot about viewers with records that Firebot has not answered for within the
+last day, up to 50 at a time, and adds those that are Known Bots. The check never delays an answer:
+the standings are answered at once, and a bot found by the check disappears at the page's next
+refresh. Where Firebot offers no way to check, nobody is listed.
+
+### Clearing the leaderboard
+
+A `POST` to `clear` empties the leaderboard for a streamer who has been testing. It is refused
+unless the page that sent it was served by this server and the form says `confirm=clear`. Before
+deleting anything it saves a copy of the whole history in the data folder, named
+`points-before-clear-` and the local date and time, so a mistaken clear can be undone by putting
+that file back as `points.sqlite` while Firebot is closed. If the copy cannot be written, nothing is deleted. The clear removes
+every points record and the stream, chatter, lurk and activity records that count towards them,
+so the First? places and the monthly lurk count start again too. It keeps the list of Known Bots.
+Practice mode's own wipe is separate and touches only practice data.
+
 ## Build and delivery
 
 The source is `firebot/leaderboard/src/service.ts`, in the leaderboard package so that it shares

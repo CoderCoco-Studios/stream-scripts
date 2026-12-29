@@ -7,6 +7,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Database, SqlJsStatic } from "sql.js";
 import { standingsData } from "./standings";
+import { knownBotAnswers } from "./knownbots";
+import type { FirebotModules } from "./firebot";
+import { nowDate, nowMs } from "./clock";
 import { PAGE_ASSETS } from "./assets";
 import { PracticeStage } from "./practice";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
@@ -44,7 +47,7 @@ interface PageResponse {
   send(body: string): unknown;
 }
 
-export interface ServiceModules extends Pick<RewardModules, "eventManager" | "twitchApi"> {
+export interface ServiceModules extends Pick<RewardModules, "eventManager" | "twitchApi">, Pick<FirebotModules, "restrictionManager"> {
   logger?: Logger;
   httpServer?: {
     registerCustomRoute?: (
@@ -407,7 +410,14 @@ function registerPages(modules: ServiceModules | undefined, owner: Owner, handle
     [ROUTE_PREFIX, "overlay", () => ({ type: "text/html; charset=utf-8", body: shell("Leaderboard overlay", "overlay") })],
     [ROUTE_PREFIX, "overlay.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.overlay.js, cache: true })],
     [ROUTE_PREFIX, "overlay.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.overlay.css, cache: true })],
-    [ROUTE_PREFIX, "data", () => ({ type: "application/json; charset=utf-8", body: JSON.stringify(standingsData(handle)) })],
+    [
+      ROUTE_PREFIX,
+      "data",
+      () => {
+        sweepKnownBots(modules, owner, handle);
+        return { type: "application/json; charset=utf-8", body: JSON.stringify(standingsData(handle)) };
+      },
+    ],
   ];
   for (const [prefix, route, build] of pages) {
     let registered = false;
@@ -421,6 +431,40 @@ function registerPages(modules: ServiceModules | undefined, owner: Owner, handle
     if (route === WILDCARD) owner.log("warn", `Firebot did not register the wildcard route ${APP_ROOT}${WILDCARD}, so later sections of the page open only from the page itself.`);
     else owner.log("error", `Firebot did not register the page route /integrations/${prefix}/${route}.`);
   }
+}
+
+const SWEEP_EVERY_MS = 60 * 1000;
+const SWEEP_LIMIT = 50;
+const SWEEP_WAIT_MS = 5 * 1000;
+let lastSweep = -Infinity;
+
+// Asks Firebot about viewers it has not answered for, in the background, and lists the Known Bots so that
+// the next standings leave them out. It never delays or fails a request.
+// @spec LBS-044, LBS-045
+function sweepKnownBots(modules: ServiceModules | undefined, owner: Owner, handle: ServiceHandle): void {
+  if (nowMs() - lastSweep < SWEEP_EVERY_MS) return;
+  lastSweep = nowMs();
+  void (async () => {
+    try {
+      const viewers = handle.read(handle.dataDir, (db) => {
+        db.exec("CREATE TABLE IF NOT EXISTS known_bots (user_id TEXT PRIMARY KEY);");
+        return (db.exec("SELECT user_id, max(user) FROM points WHERE user_id NOT IN (SELECT user_id FROM known_bots) GROUP BY user_id")[0]?.values ?? []).map(
+          ([userId, username]) => ({ userId: userId as string, username: username as string }),
+        );
+      });
+      if (viewers.length === 0) return;
+      const answers = await knownBotAnswers(modules as FirebotModules | undefined, viewers, SWEEP_WAIT_MS, SWEEP_LIMIT);
+      const bots = [...answers].filter(([, bot]) => bot).map(([userId]) => userId);
+      if (bots.length === 0) return;
+      handle.update(handle.dataDir, (db) => {
+        for (const userId of bots) db.run("INSERT OR IGNORE INTO known_bots (user_id) VALUES (?)", [userId]);
+        return bots.length;
+      });
+      owner.log("info", `${bots.length} Known Bot account(s) are now left out of the standings.`);
+    } catch (error) {
+      owner.log("warn", `the Known Bot check could not finish (${reason(error)}).`);
+    }
+  })();
 }
 
 // Adds the application to Firebot's sidebar as a page that frames it, where Firebot lets a script do so.
@@ -613,7 +657,33 @@ function registerPracticeRoutes(
     return send(response, 200, { ...readSettings(dir), available: true });
   };
 
+  // Empties the real leaderboard after saving a copy of it. Practice data is not touched.
+  // @spec LBS-046, LBS-047, LBS-048
+  const clear = async (request: PageRequest, response: PageResponse) => {
+    if (!fromOwnPage(request)) return send(response, 403, "Forbidden");
+    const form = await parseBody(request).catch(() => ({}) as Record<string, string>);
+    if (form.confirm !== "clear") return bad(response, "Confirm the clear first.");
+    const stamp = nowDate();
+    const two = (n: number) => String(n).padStart(2, "0");
+    const copy = `points-before-clear-${stamp.getFullYear()}${two(stamp.getMonth() + 1)}${two(stamp.getDate())}-${two(stamp.getHours())}${two(stamp.getMinutes())}${two(stamp.getSeconds())}.sqlite`;
+    try {
+      const removed = owner.update(owner.dataDir, (db) => {
+        const count = Number(db.exec("SELECT count(*) FROM points")[0]?.values[0]?.[0] ?? 0);
+        fs.mkdirSync(owner.dataDir, { recursive: true });
+        fs.writeFileSync(path.join(owner.dataDir, copy), db.export());
+        db.exec("DELETE FROM points; DELETE FROM stream_sessions; DELETE FROM stream_online; DELETE FROM stream_chatters; DELETE FROM lurk_seen; DELETE FROM viewer_activity;");
+        return count + 1; // never undefined, so the change is saved; the count is taken off below
+      });
+      owner.log("info", "the leaderboard was cleared; a copy of the history was saved first.");
+      return send(response, 200, { removed: (removed ?? 1) - 1, copy });
+    } catch (error) {
+      owner.log("error", `the leaderboard was not cleared (${reason(error)}).`);
+      return send(response, 500, { error: "The copy could not be saved, so nothing was cleared." });
+    }
+  };
+
   const table: [string, string, (request: PageRequest, response: PageResponse) => unknown][] = [
+    ["clear", "POST", clear],
     ["practice", "GET", state],
     ["practice-standings", "GET", standings],
     ["practice", "POST", act],

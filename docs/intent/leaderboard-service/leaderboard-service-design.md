@@ -132,10 +132,11 @@ streaming machine. Anything else gets a plain `403` with no leaderboard data and
 
 ### Reading
 
-Every route only calls `read`, except a `POST` to `placement`, which writes the placement reward
-settings file and nothing else. A route never records or repairs anything and writes nothing, with one
-exception: when a read is the service's first load and the folder holds only a JSON history, that
-load imports it, as any first call does. With no history, `data` holds no viewers. A read that
+Every route only calls `read`, with these exceptions: a `POST` to `placement` writes the placement reward
+settings file and nothing else; a `POST` to `clear` empties the history after saving a copy; and a request
+for `data` may start the Known Bot check, which later adds Known Bots to the history's list and nothing
+else. No other route records or repairs anything or writes anything, except that when a read is the
+service's first load and the folder holds only a JSON history, that load imports it, as any first call does. With no history, `data` holds no viewers. A read that
 fails gets a `503` JSON answer that says the leaderboard could not be read; the failure is logged
 without viewer names or IDs, and no earlier result is shown in its place. The page itself, the
 script and the stylesheet read nothing, so they load even when the history cannot be read.

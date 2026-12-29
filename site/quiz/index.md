@@ -6,17 +6,17 @@ It needs the [leaderboard service](/leaderboard/standings-page), because that is
 
 ## Set it up
 
-1. Run the [installer](/install#startup-scripts). On Firebot 5.67 and later it adds `quiz.js` to Firebot's plugins beside the leaderboard service. On earlier versions, add `quiz.js` yourself in Firebot's startup scripts, as for the [standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
+1. Run the [installer](/install#startup-scripts). On Firebot 5.67 and later it adds `quiz.js` to Firebot's plugins beside the leaderboard service. On earlier versions, add `leaderboard-service.js` and `quiz.js` yourself in Firebot's startup scripts, as for the [standings page](/leaderboard/standings-page#add-the-startup-script-yourself).
 2. Restart Firebot.
-3. Open `http://localhost:7472/integrations/quiz/` in a browser on the streaming machine. `7472` is Firebot's web server port; use yours if you changed it.
+3. Open `http://localhost:7472/integrations/stream-scripts/quiz` in a browser on the streaming machine. `7472` is Firebot's web server port; use yours if you changed it.
 4. Optional: add your own questions and create the [quiz rewards](#quiz-rewards) on that page.
 
 ## Add the startup script yourself
 
-Do this if you use Firebot 5.66 or earlier, if the installer told you it could not add the script, or if you did not use the installer (download `quiz.js` from the latest release and put it in the profile's `scripts` folder first). If you delete the **Quiz** plugin on purpose, the installer does not add it back.
+Do this if you use Firebot 5.66 or earlier, if the installer told you it could not add the script, or if you did not use the installer (download `quiz.js`, and `leaderboard-service.js` if you do not have it, from the latest release and put it in the profile's `scripts` folder first). If you delete the **Quiz** plugin on purpose, the installer does not add it back.
 
 1. In Firebot's settings, open **Scripts > Startup Scripts** in Firebot 5.66 and earlier, or **Plugins** in later versions.
-2. Add `quiz.js` from the profile's `scripts` folder and save.
+2. Add `leaderboard-service.js` (unless it is already there) and `quiz.js` from the profile's `scripts` folder and save.
 3. Restart Firebot.
 
 Nothing else is needed. With no questions of your own, questions come from the free [Open Trivia Database](https://opentdb.com/).

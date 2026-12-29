@@ -3,7 +3,7 @@ title: "Standings page"
 description: "Add the optional leaderboard service and open the standings in a browser on the streaming machine."
 ---
 
-The leaderboard service is an optional Firebot startup script, `leaderboard-service.js`, that the installer puts beside `leaderboard.js`. While Firebot runs it keeps the points history in memory, and it shows the standings as a web page you can open in a browser on the streaming machine.
+The leaderboard service is an optional Firebot startup script, `leaderboard-service.js`, that the installer puts beside `leaderboard.js`. While Firebot runs it keeps the points history in memory, and it serves the Stream Scripts page, whose first section shows the standings, which you can open in a browser on the streaming machine.
 
 ## The startup script
 
@@ -23,11 +23,11 @@ Without it, the leaderboard works as before: each run opens `points.sqlite` itse
 
 ## Open the page
 
-Open `http://localhost:7472/integrations/leaderboard/` in a browser.
+Open `http://localhost:7472/integrations/stream-scripts/` in a browser. This is the [Stream Scripts page](/app); Standings is the section it opens on, and the old address `http://localhost:7472/integrations/leaderboard/` takes you there too.
 
 `7472` is Firebot's web server port; if you changed it in Firebot's settings, use yours.
 
-The page shows the top three viewers as cards and everyone below as a table. Two switches along the top choose this month or all time, and the top 5 or every viewer. The page refreshes itself every 10 seconds without reloading. The **Settings** button opens the [First? reward settings](/leaderboard/placement-rewards). It uses a dark theme, or a light one if your computer is set to light. Nothing on it is loaded from the internet, so it works without a connection.
+The page shows the top three viewers as cards and everyone below as a table. Two switches along the top choose this month or all time, and the top 5 or every viewer. The page refreshes itself every 10 seconds without reloading. The **Settings** section of the page has the [First? reward settings](/leaderboard/placement-rewards). It uses a dark theme, or a light one if your computer is set to light. Nothing on it is loaded from the internet, so it works without a connection.
 
 If a refresh fails, the page keeps what it last showed and says it is out of date until the next one works.
 

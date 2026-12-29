@@ -53,6 +53,8 @@ export interface ServiceModules extends Pick<RewardModules, "eventManager" | "tw
       callback: (request: PageRequest, response: PageResponse) => unknown,
     ) => boolean;
   };
+  // Firebot's way for a script to add a page of its own to the sidebar, where Firebot has it.
+  uiExtensionManager?: { registerUIExtension?: (extension: unknown) => unknown };
 }
 
 export interface ServiceRunRequest {
@@ -62,6 +64,12 @@ export interface ServiceRunRequest {
 
 const ROUTE_PREFIX = "leaderboard";
 const PAGE_ROOT = `/integrations/${ROUTE_PREFIX}/`;
+// The application is named for the plugin, not for the script that happens to serve it.
+const APP_PREFIX = "stream-scripts";
+// Express 5's wildcard, which a route string passes through unchanged.
+const WILDCARD = "{*page}";
+const APP_ROOT = `/integrations/${APP_PREFIX}/`;
+const APP_URL = `http://localhost:7472${APP_ROOT}`;
 const RETRY_MS = 5 * 1000;
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -71,7 +79,7 @@ export function getScriptManifest() {
   return {
     name: "Leaderboard Service",
     description:
-      "Keeps the leaderboard's points history while Firebot runs, for the Leaderboard script to read and write, and shows the standings at http://localhost:7472/integrations/leaderboard/.",
+      "Keeps the leaderboard's points history while Firebot runs, for the Leaderboard script to read and write, and serves the Stream Scripts page at http://localhost:7472/integrations/stream-scripts/.",
     author: "me",
     version: VERSION,
     startupOnly: true,
@@ -275,6 +283,7 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
   };
   (globalThis as unknown as Record<symbol, unknown>)[SERVICE_KEY] = handle;
   registerPages(runRequest.modules, owner, handle);
+  registerSidebarPage(runRequest.modules, owner);
   // @spec LBR-015
   let rewards: PlacementRewards | undefined;
   try {
@@ -365,43 +374,65 @@ function registerPlacementRoutes(
 // The shell that loads the interface. It names the script and stylesheet by this build's version so
 // a browser keeps them until the service is updated.
 // @spec WUI-006
-function shell(title: string, name: string): string {
+function shell(title: string, name: string, base = ""): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<link rel="stylesheet" href="${name}.css?v=${encodeURIComponent(VERSION)}">
+<link rel="stylesheet" href="${base}${name}.css?v=${encodeURIComponent(VERSION)}">
 </head>
 <body>
 <div id="root"></div>
-<script src="${name}.js?v=${encodeURIComponent(VERSION)}"></script>
+<script src="${base}${name}.js?v=${encodeURIComponent(VERSION)}"></script>
 </body>
 </html>`;
 }
 
-// @spec LBS-020, LBS-021, WUI-006, WUI-007, WUI-008, WUI-018
+// The application's pages are served under the plugin's own prefix, the data and the overlay under the leaderboard's.
+// The files come before the wildcard, which answers the shell for every other path below the application.
+// @spec LBS-020, LBS-021, WUI-006, WUI-007, WUI-008, WUI-018, WUI-025, WUI-029
 function registerPages(modules: ServiceModules | undefined, owner: Owner, handle: ServiceHandle): void {
-  const pages: [string, (request: PageRequest) => Reply][] = [
-    ["", () => ({ type: "text/html; charset=utf-8", body: shell("Leaderboard", "app") })],
-    ["app.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.standings.js, cache: true })],
-    ["app.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.standings.css, cache: true })],
-    ["overlay", () => ({ type: "text/html; charset=utf-8", body: shell("Leaderboard overlay", "overlay") })],
-    ["overlay.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.overlay.js, cache: true })],
-    ["overlay.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.overlay.css, cache: true })],
-    ["data", () => ({ type: "application/json; charset=utf-8", body: JSON.stringify(standingsData(handle)) })],
+  const appShell = (): Reply => ({ type: "text/html; charset=utf-8", body: shell("Stream Scripts", "app", APP_ROOT) });
+  const pages: [string, string, (request: PageRequest) => Reply][] = [
+    [APP_PREFIX, "", appShell],
+    [APP_PREFIX, "app.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.app.js, cache: true })],
+    [APP_PREFIX, "app.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.app.css, cache: true })],
+    [APP_PREFIX, "quiz", appShell],
+    [APP_PREFIX, "settings", appShell],
+    [APP_PREFIX, WILDCARD, appShell],
+    // The standings' former page address now opens the application.
+    [ROUTE_PREFIX, "", () => ({ type: "text/plain; charset=utf-8", body: "", location: APP_ROOT })],
+    [ROUTE_PREFIX, "overlay", () => ({ type: "text/html; charset=utf-8", body: shell("Leaderboard overlay", "overlay") })],
+    [ROUTE_PREFIX, "overlay.js", () => ({ type: "text/javascript; charset=utf-8", body: PAGE_ASSETS.overlay.js, cache: true })],
+    [ROUTE_PREFIX, "overlay.css", () => ({ type: "text/css; charset=utf-8", body: PAGE_ASSETS.overlay.css, cache: true })],
+    [ROUTE_PREFIX, "data", () => ({ type: "application/json; charset=utf-8", body: JSON.stringify(standingsData(handle)) })],
   ];
-  for (const [route, build] of pages) {
+  for (const [prefix, route, build] of pages) {
     let registered = false;
     try {
-      registered = !!modules?.httpServer?.registerCustomRoute?.(ROUTE_PREFIX, route, "GET", (request, response) =>
-        answer(owner, request, response, build),
-      );
+      registered = !!modules?.httpServer?.registerCustomRoute?.(prefix, route, "GET", (request, response) => answer(owner, request, response, build));
     } catch {
       registered = false;
     }
-    if (!registered) owner.log("error", `Firebot did not register the page route ${PAGE_ROOT}${route}.`);
+    if (registered) continue;
+    // Older Firebot versions may not take a wildcard; the sections it would serve are also registered one by one.
+    if (route === WILDCARD) owner.log("warn", `Firebot did not register the wildcard route ${APP_ROOT}${WILDCARD}, so later sections of the page open only from the page itself.`);
+    else owner.log("error", `Firebot did not register the page route /integrations/${prefix}/${route}.`);
+  }
+}
+
+// Adds the application to Firebot's sidebar as a page that frames it, where Firebot lets a script do so.
+// @spec WUI-030
+function registerSidebarPage(modules: ServiceModules | undefined, owner: Owner): void {
+  try {
+    modules?.uiExtensionManager?.registerUIExtension?.({
+      id: APP_PREFIX,
+      pages: [{ id: APP_PREFIX, name: "Stream Scripts", icon: "fa-trophy", type: "iframe", url: APP_URL, fullPage: true }],
+    });
+  } catch (error) {
+    owner.log("warn", `Firebot did not add the Stream Scripts page to its sidebar (${reason(error)}).`);
   }
 }
 
@@ -409,6 +440,8 @@ interface Reply {
   type: string;
   body: string;
   cache?: boolean;
+  // Answer with a redirect to this address instead of the body.
+  location?: string;
 }
 
 // The interface may run its own script and style, and talk only to this server.
@@ -440,6 +473,13 @@ function answer(owner: Owner, request: PageRequest, response: PageResponse, buil
   }
   try {
     const reply = build(request);
+    if (reply.location) {
+      response
+        .status(302)
+        .set({ ...headers, Location: reply.location, "Content-Type": reply.type })
+        .send("");
+      return;
+    }
     response
       .status(200)
       .set({ ...headers, ...(reply.cache && VERSION !== "0.0.0-dev" ? { "Cache-Control": "max-age=31536000, immutable" } : {}), "Content-Type": reply.type })

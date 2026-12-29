@@ -27,7 +27,8 @@ Two facts about delivery shape the design:
 
 ## One application
 
-The streamer opens one address, `http://localhost:7472/integrations/leaderboard/`, and finds every
+The streamer opens one address, `http://localhost:7472/integrations/stream-scripts/`, named for the plugin and not for any one
+feature, and finds every
 feature of the plugin there. The interface is a single React application with a navigation bar and
 one section for each feature:
 
@@ -49,8 +50,14 @@ sections does not reload the page, keeps what a person has typed in another sect
 can be bookmarked. An unknown fragment opens Standings. A new feature of the plugin is a new
 section here.
 
-The leaderboard service hosts the application, because its address is already the plugin's front
-door. The application reaches the quiz through the quiz script's own routes under
+A script that registers routes chooses its own route prefix, so the application's address does not
+depend on which script serves it. The leaderboard service serves the application under the prefix
+`stream-scripts`, because it is the script every install has. A later script may take over serving
+it without changing the address. The leaderboard service keeps its other routes (`data`, `overlay`,
+`placement`) under `/integrations/leaderboard/`, and its old page address redirects to the
+application's Standings section.
+
+The application reaches the quiz through the quiz script's own routes under
 `/integrations/quiz/`, which are on the same origin, so the security policy below is unchanged and
 the quiz's change requests still pass the "from a page this server served" check. The quiz script
 serves no page of its own: its page address redirects to the application's Quiz section, so
@@ -136,7 +143,8 @@ the pages are server-built and need no script, and point here instead.
 | Components | shadcn/ui on Radix | A packaged component kit | The components are copied into the repository and themed freely, with accessible behaviour from Radix |
 | Delivery | Embedded in each script as strings | A folder of files beside the scripts; files fetched from a CDN | A release is only `.js` files, and the page must work offline |
 | Security policy | Own script and stylesheet only | Keep `unsafe-inline` for script | An allow-list of one origin keeps injected markup from running |
-| One address | One application hosted by the leaderboard service, quiz reached on the same origin | Merge the quiz into the leaderboard script; a third script to host the application | Merging removes the choice to install them separately and is a much larger change; a third script adds an install for no gain |
+| One address | One application at a plugin-named address, served by the leaderboard service, quiz reached on the same origin | Merge the quiz into the leaderboard script; a third script to host the application | Merging removes the choice to install them separately and is a much larger change; a third script adds an install for no gain |
+| Address name | `stream-scripts`, the plugin's name | `leaderboard`, the first feature's name | The application is not the leaderboard; a feature's name would mislead as features are added |
 | Sections | Routes named by the address fragment | Separate pages with links between them | Switching keeps typed input and needs no reload; a fragment is never sent to the server, so serving is unchanged |
 | Quiz's old address | Redirects to the Quiz section | Keep serving the old page | Two pages for one feature drift apart |
 | Updating the view | The application polls `data` | Reloading the page; a push connection | A reload loses state such as an open form, and Firebot's route API answers requests only |

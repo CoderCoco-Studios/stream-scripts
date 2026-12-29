@@ -73,19 +73,23 @@ export function Settings({ active }: { active: boolean }) {
     setSaved(next);
     setForm({ enabled: next.enabled, title: next.title, cost: String(next.cost), places: String(next.places) });
   };
-  // Read when the section is first opened, and not again, so what a person has typed is kept.
-  const [read, setRead] = useState(false);
+  // Read when the section is opened and nothing has been read yet, so what a person has typed is kept. A failed read is
+  // tried again the next time the section is opened, not at once.
+  const read = useRef(false);
   useEffect(() => {
-    if (!active || read) return;
-    setRead(true);
+    if (!active || read.current) return;
+    read.current = true;
     fetch(`${LEADERBOARD}/placement`, { cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<PlacementSettings>) : Promise.reject(new Error(String(response.status)))))
-      .then(show)
+      .then((next) => {
+        show(next);
+        setMessage(undefined);
+      })
       .catch(() => {
-        setRead(false);
+        read.current = false;
         setMessage({ error: true, text: "The settings could not be read." });
       });
-  }, [active, read]);
+  }, [active]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

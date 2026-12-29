@@ -2,7 +2,7 @@
 
 You manage the quiz in the **Quiz** section of the [Stream Scripts page](/app): `http://localhost:7472/integrations/stream-scripts/quiz`. The old address `http://localhost:7472/integrations/quiz/` takes you there too. `7472` is Firebot's web server port; use yours if you changed it. If the quiz is not installed or not running, the section says so.
 
-The page answers only a browser on the streaming machine, at `localhost`, `127.0.0.1` or `[::1]`. Anywhere else gets **403 Forbidden**, and a change is accepted only from the page itself.
+The page answers only a browser on the streaming machine, at `localhost`, `127.0.0.1` or `[::1]`. Anywhere else gets **403 Forbidden**, and a change is accepted only from a browser page on the same address, as the [Stream Scripts page](/app#who-can-open-it) explains.
 
 The page refreshes its round and winners every 10 seconds without reloading, and a change you save shows straight away. If a change is refused, a notice at the top says why. It uses a dark theme, or a light one if your computer is set to light, and loads nothing from the internet.
 

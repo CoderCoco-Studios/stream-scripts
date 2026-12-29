@@ -156,7 +156,10 @@ export function Quiz({ active }: { active: boolean }) {
     try {
       const response = await fetch(`${QUIZ}/data`, { cache: "no-store" });
       if (response.status === 404) {
-        if (mine === latest.current) setMissing(true);
+        if (mine === latest.current) {
+          setMissing(true);
+          setStale(true);
+        }
         return;
       }
       if (!response.ok) throw new Error(String(response.status));
@@ -220,6 +223,11 @@ export function Quiz({ active }: { active: boolean }) {
           {stale ? "Out of date. Trying again…" : "Live"}
         </span>
       </header>
+      {missing && (
+        <div role="status" className="rounded-xl border border-gold/60 bg-gold/10 px-4 py-3 text-sm">
+          The quiz is not installed or not running, so what is shown may be out of date and changes cannot be saved.
+        </div>
+      )}
       {problem && <div role="alert" className="rounded-xl border border-red-500/60 bg-red-500/10 px-4 py-3 text-sm">{problem}</div>}
 
       <Card className="p-5">

@@ -28,4 +28,4 @@ The old addresses still work: `http://localhost:7472/integrations/leaderboard/` 
 
 ## Who can open it
 
-The page answers only a browser on the streaming machine, at `localhost`, `127.0.0.1` or `[::1]`. Anywhere else, including another computer on your network, gets **403 Forbidden**. A change is accepted only from the page itself. It uses a dark theme, or a light one if your computer is set to light, and loads nothing from the internet, so it works without a connection.
+The page answers only requests from the streaming machine, at `localhost`, `127.0.0.1` or `[::1]`. Anywhere else, including another computer on your network, gets **403 Forbidden**. A change is accepted only when its `Origin` or `Referer` header names the same host and port as the request. Browsers set these headers, so a page on another site is refused; a program on the streaming machine can send them too, so this does not protect against programs you run yourself. It uses a dark theme, or a light one if your computer is set to light, and loads nothing from the internet, so it works without a connection.

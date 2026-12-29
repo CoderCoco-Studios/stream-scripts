@@ -32,11 +32,11 @@ feature, and finds every
 feature of the plugin there. The interface is a single React application with a navigation bar and
 one section for each feature:
 
-| Section | Fragment | Shows |
+| Section | Path | Shows |
 |---|---|---|
-| Standings | `#/standings` | This month's top 5 and the full list (the opening section) |
-| Quiz | `#/quiz` | The quiz's questions, categories and settings |
-| Settings | `#/settings` | The `First?` placement reward's switch, title, cost and places |
+| Standings | `/` (the application's root) | This month's top 5 and the full list (the opening section) |
+| Quiz | `/quiz` | The quiz's questions, categories and settings |
+| Settings | `/settings` | The `First?` placement reward's switch, title, cost and places |
 
 ```
  Stream Scripts   [ Standings ]  Quiz   Settings              ● up to date
@@ -45,10 +45,16 @@ one section for each feature:
  └──────────────────────────────────────────────────────────────────────┘
 ```
 
-A section is a route inside the application, named by the fragment of the address, so switching
-sections does not reload the page, keeps what a person has typed in another section, and a section
-can be bookmarked. An unknown fragment opens Standings. A new feature of the plugin is a new
-section here.
+A section is a route inside the application with an ordinary path under the application's address
+(`/integrations/stream-scripts/quiz`), so switching sections does not reload the page, keeps what
+a person has typed in another section, and a section can be bookmarked. The application changes
+the path with the browser's history, so Back and Forward move between sections. An unknown path
+opens Standings. A new feature of the plugin is a new section here, with no change to the server.
+
+The page script registers one wildcard route under the prefix, so every path below the application's
+address answers the same HTML shell and the application decides what to show. The files and data
+(`app.js`, `app.css`, `data`, and the change routes) are registered first, so they are never taken
+by the wildcard, and section paths must not collide with them.
 
 A script that registers routes chooses its own route prefix, so the application's address does not
 depend on which script serves it. The leaderboard service serves the application under the prefix
@@ -145,7 +151,7 @@ the pages are server-built and need no script, and point here instead.
 | Security policy | Own script and stylesheet only | Keep `unsafe-inline` for script | An allow-list of one origin keeps injected markup from running |
 | One address | One application at a plugin-named address, served by the leaderboard service, quiz reached on the same origin | Merge the quiz into the leaderboard script; a third script to host the application | Merging removes the choice to install them separately and is a much larger change; a third script adds an install for no gain |
 | Address name | `stream-scripts`, the plugin's name | `leaderboard`, the first feature's name | The application is not the leaderboard; a feature's name would mislead as features are added |
-| Sections | Routes named by the address fragment | Separate pages with links between them | Switching keeps typed input and needs no reload; a fragment is never sent to the server, so serving is unchanged |
+| Sections | Routes named by the address path, one wildcard route on the server | Routes named by the address fragment; a server route for each section | Paths are real addresses that the quiz's redirect and bookmarks can use, and a new section needs no server change; a fragment would need no wildcard but is not a route |
 | Quiz's old address | Redirects to the Quiz section | Keep serving the old page | Two pages for one feature drift apart |
 | Updating the view | The application polls `data` | Reloading the page; a push connection | A reload loses state such as an open form, and Firebot's route API answers requests only |
 | Fonts and icons | Bundled | Loaded from a font service | The page must work with no connection, and the policy names no outside host |

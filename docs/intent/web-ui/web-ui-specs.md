@@ -26,13 +26,14 @@ prefix: WUI
 ## One application
 
 - [ ] **WUI-021**: The application shall show a navigation with the sections Standings, Quiz and Settings, mark the open one, and switch between them without reloading the page.
-- [ ] **WUI-022**: The application shall name the open section in the fragment of its address (`#/standings`, `#/quiz`, `#/settings`), open the section a fragment names, and open Standings for an empty or unknown fragment.
+- [ ] **WUI-022**: The application shall name the open section in the path of its address (`/`, `/quiz`, `/settings` below the application's address), change the path with the browser's history so that Back and Forward move between sections, open the section a path names, and open Standings for an unknown path.
 - [ ] **WUI-023**: When a person leaves a section and returns to it without reloading, the application shall keep what they had typed there.
 - [ ] **WUI-024**: While a section is open, the application shall fetch only that section's data.
 - [ ] **WUI-025**: The leaderboard service shall serve the application at `/integrations/stream-scripts/`, and shall answer a request for its own former page address with a redirect to the application's Standings section, and the Standings, Quiz and Settings sections shall use the routes of the script that owns their data, on the same origin.
-- [ ] **WUI-026**: When a request for the quiz script's page address comes from the streaming machine, the quiz script shall answer with a redirect to the application's `#/quiz` section, and shall serve no page, script or stylesheet of its own.
+- [ ] **WUI-026**: When a request for the quiz script's page address comes from the streaming machine, the quiz script shall answer with a redirect to the application's `/quiz` section, and shall serve no page, script or stylesheet of its own.
 - [ ] **WUI-027**: If the quiz script's data route does not answer, then the Quiz section shall say that the quiz is not installed or not running, and the other sections shall keep working.
 - [ ] **WUI-028**: The overlay shall keep its own address, page and bundle, outside the application.
+- [ ] **WUI-029**: When a request comes from the streaming machine for any path below the application's address that is not a file, `data` or a change route, the leaderboard service shall answer with the application's HTML shell, so that every section can be opened directly by its address.
 
 ## Behaviour
 

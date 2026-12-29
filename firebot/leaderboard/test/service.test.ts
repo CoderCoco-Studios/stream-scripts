@@ -62,6 +62,7 @@ let serviceDir: string;
 let dataDir: string;
 let logger: { info: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; debug: ReturnType<typeof vi.fn> };
 let routes: Map<string, (request: unknown, response: unknown) => unknown>;
+let posts: Map<string, (request: unknown, response: unknown) => unknown>;
 let registerCustomRoute: ReturnType<typeof vi.fn>;
 
 const databaseFile = () => path.join(dataDir, "points.sqlite");
@@ -229,8 +230,10 @@ beforeEach(() => {
   dataDir = path.join(root, "leaderboard");
   logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   routes = new Map();
+  posts = new Map();
   registerCustomRoute = vi.fn((prefix: string, route: string, method: string, callback: (request: unknown, response: unknown) => unknown) => {
     if (prefix === "leaderboard" && method.toUpperCase() === "GET") routes.set(route, callback);
+    if (prefix === "leaderboard" && method.toUpperCase() === "POST") posts.set(route, callback);
     return true;
   });
   lock.on = false;
@@ -929,5 +932,157 @@ describe("placement rewards", () => {
     expect(on).toHaveBeenCalledWith("event-triggered", expect.any(Function));
     expect(handle().contract).toBe(1);
     expect(errorsLogged().join(" ")).toContain("placement rewards");
+  });
+});
+
+describe("placement reward settings routes", () => {
+  const settingsFile = () => path.join(serviceDir, "placement-rewards.json");
+  const SAME = "http://localhost:7472";
+
+  async function post(
+    form: Record<string, string>,
+    options: { address?: string; host?: string; origin?: string | null } = {},
+  ): Promise<FakeResponse> {
+    const handler = posts.get("placement");
+    if (!handler) throw new Error("No POST placement route was registered.");
+    const res = fakeResponse();
+    const headers: Record<string, string> = { host: options.host ?? "localhost:7472" };
+    if (options.origin !== null) headers.origin = options.origin ?? SAME;
+    await handler(
+      { method: "POST", headers, body: form, socket: { remoteAddress: options.address ?? "127.0.0.1" } },
+      res,
+    );
+    return res;
+  }
+
+  const rewardApi = () => {
+    const update = vi.fn(async () => true);
+    const reward = {
+      id: "r1", title: "First?", cost: 100, isEnabled: true, isPaused: false, shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
+    };
+    const list = vi.fn(async () => [reward]);
+    return { update, list, reward };
+  };
+
+  async function launchWith(extra: Record<string, unknown> = {}) {
+    await service.run({ scriptDataDir: serviceDir, modules: { logger, httpServer: { registerCustomRoute }, ...extra } } as never);
+  }
+
+  const valid = { enabled: "on", title: "First?", cost: "250", places: "7" };
+
+  // @spec LBR-019
+  it("LBR-019: registers a GET and a POST route named placement", async () => {
+    await launchWith();
+    expect(routes.has("placement")).toBe(true);
+    expect(posts.has("placement")).toBe(true);
+  });
+
+  // @spec LBR-020
+  it("LBR-020: answers the settings, with the defaults when there is no file, and that rewards are not available", async () => {
+    await launchWith();
+    const res = await get("placement" as never);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ enabled: false, title: "First?", cost: 100, places: 10, available: false });
+  });
+
+  // @spec LBR-020
+  it("LBR-020: says rewards are available when Firebot offers the rewards API, and carries over a file that exists", async () => {
+    fs.mkdirSync(serviceDir, { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify({ enabled: true, title: "Early", cost: 300, places: 4 }));
+    const { update, list } = rewardApi();
+    await launchWith({
+      eventManager: { on: vi.fn() },
+      twitchApi: { streams: { getStreamersCurrentStream: async () => null }, channelRewards: { getCustomChannelRewards: list, updateCustomChannelReward: update } },
+    });
+    const res = await get("placement" as never);
+    expect(JSON.parse(res.body)).toEqual({ enabled: true, title: "Early", cost: 300, places: 4, available: true });
+  });
+
+  // @spec LBR-021
+  it.each([
+    ["a remote address", { address: "203.0.113.5" }],
+    ["a host that is not this machine", { host: "example.com" }],
+    ["no origin", { origin: null }],
+    ["another site as its origin", { origin: "http://evil.example" }],
+  ])("LBR-021: refuses a POST from %s and writes nothing", async (_name, options) => {
+    await launchWith();
+    const res = await post(valid, options);
+    expect(res.statusCode).toBe(403);
+    expect(fs.existsSync(settingsFile())).toBe(false);
+  });
+
+  // @spec LBR-021
+  it("LBR-021: refuses a GET from a remote address", async () => {
+    await launchWith();
+    expect((await get("placement" as never, { address: "203.0.113.5" })).statusCode).toBe(403);
+  });
+
+  // @spec LBR-022
+  it.each([
+    ["a blank title", { title: "  " }],
+    ["a title over 45 characters", { title: "x".repeat(46) }],
+    ["a cost of zero", { cost: "0" }],
+    ["a cost that is not a number", { cost: "lots" }],
+    ["a fractional cost", { cost: "1.5" }],
+    ["places of zero", { places: "0" }],
+    ["places over 1000", { places: "1001" }],
+  ])("LBR-022: refuses %s with a message and writes nothing", async (_name, change) => {
+    await launchWith();
+    const res = await post({ ...valid, ...change });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).error).toEqual(expect.any(String));
+    expect(fs.existsSync(settingsFile())).toBe(false);
+  });
+
+  // @spec LBR-023
+  it("LBR-023: writes the four settings, replacing the file, and answers them", async () => {
+    fs.mkdirSync(serviceDir, { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify({ enabled: false, titles: ["old"], extra: 1 }));
+    await launchWith();
+    const res = await post(valid);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ enabled: true, title: "First?", cost: 250, places: 7, available: false });
+    expect(JSON.parse(fs.readFileSync(settingsFile(), "utf8"))).toEqual({ enabled: true, title: "First?", cost: 250, places: 7 });
+  });
+
+  // @spec LBR-023
+  it("LBR-023: saves the switch off when it is left out of the form", async () => {
+    await launchWith();
+    await post({ title: "First?", cost: "100", places: "10" });
+    expect(JSON.parse(fs.readFileSync(settingsFile(), "utf8")).enabled).toBe(false);
+  });
+
+  // @spec LBR-024
+  it("LBR-024: says the settings could not be saved when the file cannot be written", async () => {
+    // A file where the data folder should be.
+    fs.writeFileSync(serviceDir, "not a folder");
+    await launchWith();
+    const res = await post(valid);
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).error).toMatch(/could not be saved/);
+  });
+
+  // @spec LBR-025
+  it("LBR-025: looks at the reward at once after switching it on while live", async () => {
+    const { update, list, reward } = rewardApi();
+    reward.isEnabled = false;
+    await launchWith({
+      eventManager: { on: vi.fn() },
+      twitchApi: { streams: { getStreamersCurrentStream: async () => ({}) }, channelRewards: { getCustomChannelRewards: list, updateCustomChannelReward: update } },
+    });
+    await post({ ...valid, cost: "100", places: "10" });
+    await vi.waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ isEnabled: true })));
+  });
+
+  // @spec LBR-026
+  it("LBR-026: disables the reward after switching it off", async () => {
+    const { update, list } = rewardApi();
+    await launchWith({
+      eventManager: { on: vi.fn() },
+      twitchApi: { streams: { getStreamersCurrentStream: async () => ({}) }, channelRewards: { getCustomChannelRewards: list, updateCustomChannelReward: update } },
+    });
+    await post({ title: "First?", cost: "100", places: "10" });
+    await vi.waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ isEnabled: false })));
   });
 });

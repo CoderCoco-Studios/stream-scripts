@@ -1,9 +1,10 @@
 // The standings page: the top of the board as podium cards, and a table of everyone.
-// @spec WUI-012, WUI-013, WUI-014, WUI-015, WUI-016
-import { useCallback, useEffect, useRef, useState } from "react";
+// @spec WUI-012, WUI-013, WUI-014, WUI-015, WUI-016, WUI-019, WUI-020
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import type { Period, Row, StandingsData } from "./api";
+import type { Period, PlacementSettings, Row, StandingsData } from "./api";
 import { Card } from "./components/card";
+import { Button, Check, Input, Label } from "./components/form";
 import { Tabs, TabsList, TabsTrigger } from "./components/tabs";
 import { cn } from "./lib";
 
@@ -60,11 +61,80 @@ function Table({ period, limit }: { period: Period; limit?: number }) {
   );
 }
 
+// The placement reward's settings: read from the `placement` route and saved back to it as a form.
+// @spec WUI-019, WUI-020
+function Settings() {
+  const [saved, setSaved] = useState<PlacementSettings | undefined>();
+  const [form, setForm] = useState({ enabled: false, title: "", cost: "", places: "" });
+  const [message, setMessage] = useState<{ error: boolean; text: string } | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  const show = (next: PlacementSettings) => {
+    setSaved(next);
+    setForm({ enabled: next.enabled, title: next.title, cost: String(next.cost), places: String(next.places) });
+  };
+  useEffect(() => {
+    fetch("placement", { cache: "no-store" })
+      .then((response) => (response.ok ? (response.json() as Promise<PlacementSettings>) : Promise.reject(new Error(String(response.status)))))
+      .then(show)
+      .catch(() => setMessage({ error: true, text: "The settings could not be read." }));
+  }, []);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const response = await fetch("placement", {
+        method: "POST",
+        body: new URLSearchParams({ enabled: form.enabled ? "on" : "", title: form.title, cost: form.cost, places: form.places }),
+        cache: "no-store",
+      });
+      const body = (await response.json().catch(() => ({}))) as PlacementSettings & { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "The settings could not be saved.");
+      show(body);
+      setMessage({ error: false, text: "Saved." });
+    } catch (error) {
+      setMessage({ error: true, text: error instanceof Error ? error.message : "The settings could not be saved." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const set = (key: "title" | "cost" | "places") => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+  return (
+    <Card className="max-w-xl p-6">
+      <h2 className="mb-1 text-lg font-semibold">First? reward</h2>
+      <p className="mb-3 text-sm text-muted">One reward the first viewers each stream can redeem. Viewers learn their place only after they redeem.</p>
+      {saved && !saved.available && (
+        <p className="mb-3 text-sm text-gold" role="status">Firebot is not offering channel point rewards to scripts, so the reward cannot be managed from here.</p>
+      )}
+      <form onSubmit={submit}>
+        <fieldset disabled={busy || !saved} className="min-w-0 border-0 p-0">
+        <Check label="Manage the reward (create it while live, hide it when offline)" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+        <Label htmlFor="title">Reward title</Label>
+        <Input id="title" value={form.title} onChange={set("title")} maxLength={45} required />
+        <Label htmlFor="cost">Cost in channel points</Label>
+        <Input id="cost" type="number" min={1} value={form.cost} onChange={set("cost")} required />
+        <Label htmlFor="places">Places per stream</Label>
+        <Input id="places" type="number" min={1} max={1000} value={form.places} onChange={set("places")} required />
+        </fieldset>
+        <div className="mt-4 flex items-center gap-3">
+          <Button type="submit" disabled={busy || !saved}>Save</Button>
+          {message && <span className={cn("text-sm", message.error ? "text-gold" : "text-muted")} role="status">{message.text}</span>}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 function App() {
   const [data, setData] = useState<StandingsData | undefined>();
   const [stale, setStale] = useState(false);
   const [view, setView] = useState("top");
   const [span, setSpan] = useState("month");
+  const [screen, setScreen] = useState("standings");
 
   const latest = useRef(0);
   const load = useCallback(async () => {
@@ -87,6 +157,17 @@ function App() {
     return () => clearInterval(timer);
   }, [load]);
 
+  if (screen === "settings") {
+    return (
+      <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <h1 className="text-4xl font-bold">Settings</h1>
+          <Button variant="quiet" onClick={() => setScreen("standings")}>Back to standings</Button>
+        </header>
+        <Settings />
+      </main>
+    );
+  }
   if (!data) return <main className="p-10 text-muted">{stale ? "The leaderboard could not be read. Trying again shortly." : "Loading…"}</main>;
   const period = span === "month" ? data.month : data.allTime;
   return (
@@ -107,6 +188,7 @@ function App() {
           <Tabs value={view} onValueChange={setView}>
             <TabsList><TabsTrigger value="top">Top 5</TabsTrigger><TabsTrigger value="all">Everyone</TabsTrigger></TabsList>
           </Tabs>
+          <Button variant="quiet" onClick={() => setScreen("settings")}>Settings</Button>
         </div>
       </header>
       {period.rows.length === 0 ? (

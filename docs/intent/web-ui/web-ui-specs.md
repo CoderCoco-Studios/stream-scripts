@@ -31,4 +31,6 @@ prefix: WUI
 - [ ] **WUI-015**: The interface shall show the Top 5 view and the full view of the standings and let the viewer switch between them without a reload.
 - [ ] **WUI-016**: The interface shall use a dark theme, and a light theme when the system setting asks for one.
 - [ ] **WUI-017**: When a person changes the quiz settings on the quiz page, the interface shall send the change to the page script as a form request and show the data it answers with.
+- [x] **WUI-019**: The standings page shall offer a Settings screen that shows the placement reward's switch, title, cost and number of places as the `placement` route answers them, and shall say so when the answer's `available` is false.
+- [x] **WUI-020**: When a person saves the Settings screen, the interface shall send the four values to the `placement` route as a form request, show the saved values when it succeeds, and show the `error` it answers with, keeping what the person typed, when it is refused.
 - [x] **WUI-018**: The interface shall provide an overlay page with a transparent background, sized for an OBS browser source.

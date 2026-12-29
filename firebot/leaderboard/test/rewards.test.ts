@@ -31,6 +31,7 @@ let create: ReturnType<typeof vi.fn>;
 let update: ReturnType<typeof vi.fn>;
 let warn: ReturnType<typeof vi.fn>;
 let nextId: number;
+let gate: Promise<void> | undefined;
 
 const settings = (value: unknown) => fs.writeFileSync(path.join(dir, "placement-rewards.json"), JSON.stringify(value));
 const on = (extra: Record<string, unknown> = {}) => settings({ enabled: true, ...extra });
@@ -41,6 +42,7 @@ const modules = () => ({
   twitchApi: {
     streams: {
       getStreamersCurrentStream: async () => {
+        await gate;
         if (live === "unknown") throw new Error("offline api");
         return live ? { startDate: new Date() } : null;
       },
@@ -62,6 +64,7 @@ beforeEach(() => {
   created = [];
   updates = [];
   nextId = 0;
+  gate = undefined;
   warn = vi.fn();
   list = vi.fn(async (onlyManageable?: boolean) => rewards.filter((reward) => !onlyManageable || manageable.has(reward.id)).map((reward) => ({ ...reward })));
   create = vi.fn(async (reward: Omit<FakeReward, "id">) => {
@@ -343,5 +346,162 @@ describe("failures", () => {
   // @spec LBR-015
   it("does not start without the Twitch rewards API", () => {
     expect(startPlacementRewards({ eventManager: { on: () => undefined }, twitchApi: {} }, dir, 0)).toBeUndefined();
+  });
+});
+
+describe("after the settings are saved", () => {
+  const mine = (extra: Partial<FakeReward> = {}) => {
+    rewards.push({
+      id: "mine", title: "First?", cost: 100, isEnabled: true, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 }, ...extra,
+    });
+    manageable.add("mine");
+  };
+
+  // @spec LBR-025
+  it("applies a new cost and number of places while live, without a stream event", async () => {
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    on({ cost: 400, places: 3 });
+    service.saved("First?");
+    await service.idle();
+    expect(rewards[0]).toMatchObject({ cost: 400, maxPerStreamSetting: { maxPerStream: 3 } });
+  });
+
+  // @spec LBR-026
+  it("disables the reward when saved switched off, and creates nothing", async () => {
+    settings({ enabled: false });
+    live = true;
+    mine();
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(rewards[0]!.isEnabled).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-026
+  it("creates nothing when saved switched off and there is no reward", async () => {
+    settings({ enabled: false });
+    live = true;
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-027
+  it("renames the reward it made when the title is saved, and makes no second one", async () => {
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    on({ title: "Early bird" });
+    service.saved("First?");
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]!.title).toBe("Early bird");
+  });
+
+  // @spec LBR-025
+  it("keeps a reward disabled when saved switched on while the stream is offline", async () => {
+    on();
+    live = false;
+    mine({ isEnabled: false });
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(rewards[0]!.isEnabled).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-014
+  it("changes nothing after a save when it cannot tell whether the stream is live", async () => {
+    on();
+    live = "unknown";
+    mine({ isEnabled: false });
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-027
+  it("renames the one reward when a save is made while an earlier one is still being applied", async () => {
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    let release!: () => void;
+    gate = new Promise<void>((resolve) => (release = resolve));
+    on({ title: "Early bird" });
+    service.saved("First?");
+    on({ title: "Front row" });
+    service.saved("Early bird");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    on({ title: "Back row" });
+    service.saved("Front row");
+    release();
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]!.title).toBe("Back row");
+  });
+
+  // @spec LBR-027
+  it("keeps the reward it made, with its title, when a live save names a title another reward has", async () => {
+    on();
+    live = true;
+    mine();
+    rewards.push({ id: "other", title: "Early bird", cost: 100, isEnabled: false, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true });
+    manageable.add("other");
+    const service = start();
+    await service.idle();
+    on({ title: "Early bird" });
+    service.saved("First?");
+    await service.idle();
+    expect(rewards.find((r) => r.id === "mine")).toMatchObject({ title: "First?", isEnabled: true });
+    expect(rewards.find((r) => r.id === "other")!.isEnabled).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-027
+  it("renames the reward while it is switched off, so switching it on later makes no second one", async () => {
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    on({ title: "Early bird", enabled: false });
+    service.saved("First?");
+    await service.idle();
+    expect(rewards[0]).toMatchObject({ title: "Early bird", isEnabled: false });
+    on({ title: "Early bird" });
+    service.saved("Early bird");
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]).toMatchObject({ title: "Early bird", isEnabled: true });
+  });
+
+  // @spec LBR-026
+  it("switches off the reward it made when the new title is one another reward already has", async () => {
+    settings({ enabled: false, title: "Early bird" });
+    live = true;
+    mine();
+    rewards.push({ id: "other", title: "Early bird", cost: 100, isEnabled: true, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true });
+    manageable.add("other");
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(rewards.find((r) => r.id === "mine")).toMatchObject({ title: "First?", isEnabled: false });
+    expect(rewards.find((r) => r.id === "other")!.isEnabled).toBe(true);
   });
 });

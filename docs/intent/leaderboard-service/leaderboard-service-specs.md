@@ -43,11 +43,11 @@ prefix: LBS
 
 ## Page routes and access
 
-- [x] **LBS-020**: When Firebot launches the service, it shall register seven GET routes on Firebot's web server with the prefix `leaderboard`: the page at the empty route with its script at `app.js` and stylesheet at `app.css`, the OBS overlay at `overlay` with its script at `overlay.js` and stylesheet at `overlay.css`, and the standings at `data`.
+- [x] **LBS-020**: When Firebot launches the service, it shall register seven GET routes on Firebot's web server with the prefix `leaderboard`: the page at the empty route with its script at `app.js` and stylesheet at `app.css`, the OBS overlay at `overlay` with its script at `overlay.js` and stylesheet at `overlay.css`, and the standings at `data`. It also registers the `placement` routes of LBR-019.
 - [x] **LBS-021**: If Firebot refuses to register a route, then the service shall log an error naming the route.
 - [x] **LBS-022**: If a request to any route comes from a source address that is not `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
 - [x] **LBS-023**: If a request to any route has a `Host` header whose name is not `localhost`, `127.0.0.1` or `[::1]`, with or without a port, then the service shall answer `403` with a plain text body holding no leaderboard data and no viewer names.
-- [x] **LBS-024**: While the service answers a request on any route, it shall call only `read` and shall write nothing, except that a `read` that is the service's first load imports `points.json` as LBS-012 requires.
+- [x] **LBS-024**: While the service answers a request on any route other than a POST to `placement`, it shall call only `read` and shall write nothing, except that a `read` that is the service's first load imports `points.json` as LBS-012 requires.
 - [x] **LBS-025**: If the history cannot be read when `data` is requested, then the service shall answer `503` with a JSON body that says the leaderboard could not be read, shall log the failure without viewer names or viewer IDs, and shall show no earlier result.
 
 ## Page ranking

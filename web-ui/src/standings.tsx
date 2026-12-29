@@ -141,6 +141,15 @@ export function Settings({ active }: { active: boolean }) {
   // @spec WUI-033, WUI-034
   const [asking, setAsking] = useState(false);
   const [cleared, setCleared] = useState<{ error: boolean; text: string } | undefined>();
+  // Focus moves to Cancel when the question opens and back to the opening button when it closes.
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasAsking = useRef(false);
+  useEffect(() => {
+    if (asking) cancelRef.current?.focus();
+    else if (wasAsking.current) openRef.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
   const clear = async () => {
     if (busy) return;
     setBusy(true);
@@ -207,11 +216,11 @@ export function Settings({ active }: { active: boolean }) {
           </p>
           <div className="flex gap-3">
             <Button type="button" disabled={busy} onClick={() => void clear()}>Yes, clear everything</Button>
-            <Button type="button" variant="quiet" disabled={busy} onClick={() => setAsking(false)}>Cancel</Button>
+            <Button ref={cancelRef} type="button" variant="quiet" disabled={busy} onClick={() => setAsking(false)}>Cancel</Button>
           </div>
         </div>
       ) : (
-        <Button type="button" variant="quiet" disabled={busy} onClick={() => { setCleared(undefined); setAsking(true); }}>Clear the leaderboard…</Button>
+        <Button ref={openRef} type="button" variant="quiet" disabled={busy} onClick={() => { setCleared(undefined); setAsking(true); }}>Clear the leaderboard…</Button>
       )}
       {cleared && <p className={cn("mt-3 text-sm", cleared.error ? "text-gold" : "text-muted")} role="status">{cleared.text}</p>}
     </Card>

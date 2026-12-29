@@ -167,14 +167,27 @@ describe("clearing the leaderboard", () => {
   it("LBS-048: deletes nothing when the copy cannot be saved", async () => {
     seed([["1", "Real", 100]]);
     await launch();
-    // A folder already has the copy's name, so the copy cannot be written.
+    // Folders already have every name the copy could take, so it cannot be written.
     vi.useFakeTimers({ now: new Date(2026, 6, 15, 12, 0, 0), toFake: ["Date"] });
-    fs.mkdirSync(path.join(historyDir, "points-before-clear-20260715-120000.sqlite"));
+    for (let n = 0; n < 100; n++) fs.mkdirSync(path.join(historyDir, `points-before-clear-20260715-120000${n ? `-${n + 1}` : ""}.sqlite`));
     const res = await post({ confirm: "clear" });
     vi.useRealTimers();
     expect(res.statusCode).toBe(500);
     expect(JSON.parse(res.body).error).toMatch(/copy could not be saved/);
     expect(count()).toEqual([1, 1]);
+  });
+
+  // @spec LBS-046
+  it("LBS-046: never replaces an earlier copy made in the same second", async () => {
+    seed([["1", "Real", 100]]);
+    await launch();
+    vi.useFakeTimers({ now: new Date(2026, 6, 15, 12, 0, 0), toFake: ["Date"] });
+    const first = JSON.parse((await post({ confirm: "clear" })).body);
+    const second = JSON.parse((await post({ confirm: "clear" })).body);
+    vi.useRealTimers();
+    expect(second.copy).not.toBe(first.copy);
+    const kept = new SQL.Database(fs.readFileSync(path.join(historyDir, first.copy)));
+    expect(kept.exec("SELECT count(*) FROM points")[0].values[0][0]).toBe(1);
   });
 
   const post = (form: Record<string, string>, origin: string | null = SAME) => call(posts, "clear", form, origin);

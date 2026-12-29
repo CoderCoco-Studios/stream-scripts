@@ -273,6 +273,7 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
   // The database engine is made ready now, as the calls cannot wait for it; the history itself
   // is loaded only when first asked for.
   const sqlite = await openSqlite();
+  lastSweep = -Infinity; // a launch starts with no check behind it
   const dataDir = path.join(path.dirname(runRequest.scriptDataDir), folderName(LEADERBOARD_SCRIPT_NAME));
   const owner = new Owner(sqlite, dataDir, runRequest.modules?.logger);
   // @spec LOG-005
@@ -666,16 +667,28 @@ function registerPracticeRoutes(
     const stamp = nowDate();
     const two = (n: number) => String(n).padStart(2, "0");
     const copy = `points-before-clear-${stamp.getFullYear()}${two(stamp.getMonth() + 1)}${two(stamp.getDate())}-${two(stamp.getHours())}${two(stamp.getMinutes())}${two(stamp.getSeconds())}.sqlite`;
+    let saved = copy;
     try {
       const removed = owner.update(owner.dataDir, (db) => {
         const count = Number(db.exec("SELECT count(*) FROM points")[0]?.values[0]?.[0] ?? 0);
         fs.mkdirSync(owner.dataDir, { recursive: true });
-        fs.writeFileSync(path.join(owner.dataDir, copy), db.export());
+        // Exclusive creation: a copy already there is never replaced, and the next free name is used.
+        const bytes = db.export();
+        for (let n = 0; ; n++) {
+          const name = n === 0 ? copy : copy.replace(/\.sqlite$/, `-${n + 1}.sqlite`);
+          try {
+            fs.writeFileSync(path.join(owner.dataDir, name), bytes, { flag: "wx" });
+            saved = name;
+            break;
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST" || n >= 99) throw error;
+          }
+        }
         db.exec("DELETE FROM points; DELETE FROM stream_sessions; DELETE FROM stream_online; DELETE FROM stream_chatters; DELETE FROM lurk_seen; DELETE FROM viewer_activity;");
         return count + 1; // never undefined, so the change is saved; the count is taken off below
       });
       owner.log("info", "the leaderboard was cleared; a copy of the history was saved first.");
-      return send(response, 200, { removed: (removed ?? 1) - 1, copy });
+      return send(response, 200, { removed: (removed ?? 1) - 1, copy: saved });
     } catch (error) {
       owner.log("error", `the leaderboard was not cleared (${reason(error)}).`);
       return send(response, 500, { error: "The copy could not be saved, so nothing was cleared." });

@@ -42,7 +42,7 @@ one works.
 The page answers only a browser on the streaming machine, at `localhost`, `127.0.0.1` or `[::1]`.
 Anywhere else, including another computer on your network, gets **403 Forbidden**.
 
-The page, its top cards, the OBS overlay and the chat standings leave out accounts Firebot shows with its **Known Bot** role, including bots that earned points before the script learned to skip them. While Firebot runs, the service asks Firebot about viewers it has not checked in the last day, a few at a time, so a bot disappears from the page within a minute or two of the page being opened. Their points are not deleted. If Firebot cannot check, nobody is hidden.
+The page, its top cards, the OBS overlay and the chat standings hide accounts Firebot shows with its **Known Bot** role, including bots that earned points before the script learned to skip them. While Firebot runs, the service asks Firebot about viewers it has not checked in the last day, at most 50 a minute, so a bot disappears from the page on a refresh after it has been checked. How soon depends on how many viewers are still unchecked and on how quickly Firebot answers. Their points are not deleted. If Firebot cannot check, nobody is hidden.
 
 The table's columns add up the kinds of record:
 

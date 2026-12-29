@@ -40,7 +40,17 @@ export interface ScriptResult {
 
 export interface RunRequest<P> {
   parameters: P;
+  // Where Firebot keeps this script's data, and Firebot's logger; absent where Firebot gives none.
+  scriptDataDir?: string;
+  modules?: { logger?: { info?: (message: string) => void; warn?: (message: string) => void; error?: (message: string) => void } };
 }
+
+// The countdown that is running, kept between runs of the two scripts.
+export interface CountdownState {
+  endTime: number;
+  finished: boolean;
+}
+export const COUNTDOWN_STATE = Symbol.for("stream-scripts.countdown");
 
 export interface ParameterDefinition {
   type: "string" | "number";

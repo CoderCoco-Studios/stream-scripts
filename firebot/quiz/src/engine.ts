@@ -241,6 +241,8 @@ export class Quiz {
       this.deps.save(this.data);
     }
     this.nextAt = this.deps.now() + settings.intervalMinutes * MINUTE;
+    // @spec LOG-008
+    this.deps.note?.(`round started: stars=${question.stars} category=${question.category} source=${question.source} minutes=${settings.roundMinutes}`);
     this.deps.setRewardsPaused(true);
     const choices = question.choices?.length ? ` (${question.choices.join(" / ")})` : "";
     if (note) this.deps.say(note);
@@ -259,6 +261,7 @@ export class Quiz {
       this.timers.setTimeout(() => {
         if (round.over) return;
         this.deps.say(`⏰ Time's up! The answer was: ${question.answer}`);
+        this.deps.note?.("round ended: nobody answered in time");
         void this.close(round);
       }, roundMs),
     );
@@ -278,6 +281,8 @@ export class Quiz {
       seconds: Math.round(elapsed / 1000),
     });
     if (!saved) this.deps.log("a quiz win could not be recorded in the points history");
+    // @spec LOG-008, QZ-059
+    this.deps.note?.(`round ended: answered in ${Math.round(elapsed / 1000)}s`);
     this.data.winners = [
       { user: chatter.display, points, stars: question.stars, at: new Date(this.deps.now()).toISOString() },
       ...this.data.winners,

@@ -3,6 +3,7 @@
 // between runs.
 import type { SqlJsStatic } from "sql.js";
 import { nowMs, scopedMemory } from "./clock";
+import type { Log } from "../../../shared/log";
 
 export interface FirebotModules {
   // Firebot's logger, a winston logger.
@@ -64,6 +65,11 @@ interface Shared {
   dialogOpen?: boolean;
   // A leaderboard service with an unknown contract has been reported since Firebot started.
   serviceIgnored?: boolean;
+  // The version has been logged since Firebot started.
+  startLogged?: boolean;
+  // The log of the latest run, and when each fallback was last logged.
+  log?: Log;
+  fallbackAt?: Map<string, number>;
   // Whether a viewer is a Known Bot, by user ID, and when that was asked.
   knownBots?: Map<string, { bot: boolean; askedAt: number }>;
   // Advanced when a stream starts or ends, so a lurk run that began earlier can tell.
@@ -86,6 +92,23 @@ export function shared(): Shared {
   return (holder[Symbol.for("stream-scripts.leaderboard")] ??= {});
 }
 
+const FALLBACK_QUIET_MS = 10 * 60_000;
+
+// Logs a fallback that would otherwise be silent, at most once every ten minutes for each kind.
+// @spec LOG-006
+export function noteFallback(kind: string, message: string): void {
+  const state = shared();
+  const now = Date.now();
+  const last = state.fallbackAt?.get(kind);
+  if (last !== undefined && now - last < FALLBACK_QUIET_MS) return;
+  (state.fallbackAt ??= new Map()).set(kind, now);
+  try {
+    state.log?.warn(message);
+  } catch {
+    // Logging must never break a run.
+  }
+}
+
 async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStream | null> {
   try {
     const stream = await modules!.twitchApi!.streams!.getStreamersCurrentStream!();
@@ -93,6 +116,7 @@ async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStrea
     const startedAt = stream.startDate?.getTime();
     return { startedAt: Number.isFinite(startedAt) ? (startedAt as number) : nowMs() };
   } catch {
+    noteFallback("live", "could not ask Twitch whether the stream is live, so the stream is treated as offline.");
     return null;
   }
 }
@@ -101,7 +125,10 @@ async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStrea
 async function askTwitchInTime(modules: FirebotModules | undefined): Promise<LiveStream | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(resolve, LOOKUP_TIMEOUT_MS, null);
+    timer = setTimeout(() => {
+      noteFallback("live", "Twitch did not say in time whether the stream is live, so the stream is treated as offline.");
+      resolve(null);
+    }, LOOKUP_TIMEOUT_MS);
   });
   try {
     return await Promise.race([askTwitch(modules), timeout]);
@@ -136,11 +163,15 @@ export function forgetLiveStream(): void {
 export async function chattersNow(modules: FirebotModules | undefined): Promise<ListedChatter[]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<ListedChatter[]>((resolve) => {
-    timer = setTimeout(resolve, LOOKUP_TIMEOUT_MS, []);
+    timer = setTimeout(() => {
+      noteFallback("chatters", "Twitch did not list the chatters in time, so nobody is counted as present.");
+      resolve([]);
+    }, LOOKUP_TIMEOUT_MS);
   });
   try {
     return await Promise.race([modules!.twitchApi!.chat!.getAllChatters!(), timeout]);
   } catch {
+    noteFallback("chatters", "Twitch could not list the chatters, so nobody is counted as present.");
     return [];
   } finally {
     clearTimeout(timer);

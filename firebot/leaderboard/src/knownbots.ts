@@ -2,7 +2,7 @@
 // is not told a viewer's roles, but it is given Firebot's restriction manager, whose Roles & Ranks
 // restriction checks them.
 import { nowMs } from "./clock";
-import { shared, type FirebotModules } from "./firebot";
+import { noteFallback, shared, type FirebotModules } from "./firebot";
 
 const KEPT_FOR_MS = 24 * 60 * 60 * 1000;
 export const CHAT_CHECK_MS = 3 * 1000;
@@ -44,6 +44,7 @@ async function ask(modules: FirebotModules, { userId, username }: Asked): Promis
     );
     return result ? result.success === true : undefined;
   } catch {
+    noteFallback("known-bot", "the Known Bot check failed, so the viewer's status is unknown.");
     return undefined;
   }
 }
@@ -85,6 +86,9 @@ export async function knownBotAnswers(
   });
   try {
     await Promise.race([Promise.all(asked), new Promise<void>((resolve) => (timer = setTimeout(resolve, limitMs)))]);
+    if ([...missing.keys()].some((userId) => !answers.has(userId))) {
+      noteFallback("known-bot", "Firebot did not answer the Known Bot check in time, so the viewer's status is unknown.");
+    }
   } finally {
     open = false;
     clearTimeout(timer);

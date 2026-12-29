@@ -81,6 +81,7 @@ flowchart LR
 | web UI | [design](intent/web-ui/web-ui-design.md) | [`WUI-*`](intent/web-ui/web-ui-specs.md) |
 | placement rewards | [design](intent/placement-rewards/placement-rewards-design.md) | [`LBR-*`](intent/placement-rewards/placement-rewards-specs.md) |
 | quiz | [design](intent/quiz/quiz-design.md) | [`QZ-*`](intent/quiz/quiz-specs.md) |
+| logging | [design](intent/logging/logging-design.md) | [`LOG-*`](intent/logging/logging-specs.md) |
 | practice mode | [design](intent/practice-mode/practice-mode-design.md) | [`PRC-*`](intent/practice-mode/practice-mode-specs.md) |
 | installer | [design](intent/installer/installer-design.md) | [`INST-*`](intent/installer/installer-specs.md) |
 | release | [design](intent/release/release-design.md) | [`REL-*`](intent/release/release-specs.md) |

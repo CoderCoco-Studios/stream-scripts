@@ -3,6 +3,7 @@
 // place and refuse a second redemption by the same viewer.
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { logFor } from "../../../shared/log";
 
 export const SETTINGS_FILE = "placement-rewards.json";
 const DEFAULT_TITLE = "First?";
@@ -63,11 +64,13 @@ export interface Settings {
 }
 
 // @spec LBR-001, LBR-002, LBR-003, LBR-004
-export function readSettings(dir: string): Settings {
+export function readSettings(dir: string, problem?: (message: string) => void): Settings {
   let raw: unknown;
   try {
     raw = JSON.parse(fs.readFileSync(path.join(dir, SETTINGS_FILE), "utf8"));
-  } catch {
+  } catch (error) {
+    // A file that is not there is the normal case; one that is there but unreadable is not.
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") problem?.(`${SETTINGS_FILE} could not be read, so placement rewards stay off.`);
     return { enabled: false, title: DEFAULT_TITLE, cost: DEFAULT_COST, places: DEFAULT_PLACES };
   }
   const file = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -153,7 +156,7 @@ export class PlacementRewards {
   }
 
   private log(level: "info" | "warn" | "error", message: string): void {
-    this.modules.logger?.[level]?.(message);
+    logFor("placement", undefined, this.dir, this.modules.logger)[level](message);
   }
 
   // Looks at the reward again after the settings were saved.
@@ -170,7 +173,7 @@ export class PlacementRewards {
 
   // @spec LBR-009, LBR-015
   private async apply(change: Change): Promise<void> {
-    const settings = readSettings(this.dir);
+    const settings = readSettings(this.dir, (message) => this.log("warn", `Placement rewards: ${message}`));
     const previewing = typeof change === "object" && "preview" in change ? change : undefined;
     const saved = typeof change === "object" && "saved" in change ? change : undefined;
     if (!settings.enabled && !saved && !previewing) return;
@@ -284,6 +287,11 @@ export function startPlacementRewards(
   const on = modules?.eventManager?.on;
   if (!modules || !on || !channelRewards?.getCustomChannelRewards || !channelRewards.updateCustomChannelReward) return undefined;
   const rewards = new PlacementRewards(modules, dir, retryMs);
+  // @spec LOG-005
+  const settings = readSettings(dir);
+  logFor("placement", undefined, dir, modules.logger).info(
+    `started; settings: enabled=${settings.enabled} title="${settings.title}" cost=${settings.cost} places=${settings.places}`,
+  );
   modules.eventManager!.on!("event-triggered", (event) => rewards.handle(event));
   rewards.enqueue("start");
   return rewards;

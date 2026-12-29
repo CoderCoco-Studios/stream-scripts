@@ -2,6 +2,7 @@
 export default [
   { text: "Install", link: "/install" },
   { text: "Stream Scripts page", link: "/app" },
+  { text: "Troubleshooting", link: "/troubleshooting" },
   {
     text: "Leaderboard",
     items: [

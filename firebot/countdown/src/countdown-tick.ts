@@ -1,9 +1,12 @@
 import { VERSION } from "./version";
+import { logFor } from "../../../shared/log";
 import {
   DEFAULT_COUNTDOWN_TEXT,
   DEFAULT_FINISHED_TEXT,
   STOP_COUNTDOWN,
   TEXT_PARAMETERS,
+  COUNTDOWN_STATE,
+  type CountdownState,
   type ParameterDefinition, type RunRequest, type ScriptResult,
 } from "./types";
 
@@ -74,6 +77,12 @@ export function run(runRequest: RunRequest<TickParams>): ScriptResult {
   ];
   if (msLeft <= 0) {
     effects.push({ ...STOP_COUNTDOWN });
+    // @spec LOG-009
+    const state = (globalThis as unknown as Record<symbol, CountdownState | undefined>)[COUNTDOWN_STATE];
+    if (!state?.finished || state.endTime !== endTime) {
+      if (state && state.endTime === endTime) state.finished = true;
+      logFor("countdown", "Countdown", runRequest.scriptDataDir, runRequest.modules?.logger).info("finished");
+    }
   }
 
   return { success: true, effects };

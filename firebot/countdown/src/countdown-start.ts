@@ -1,4 +1,5 @@
 import { VERSION } from "./version";
+import { logFor } from "../../../shared/log";
 import {
   DEFAULT_COUNTDOWN_TEXT,
   DEFAULT_FINISHED_TEXT,
@@ -6,6 +7,8 @@ import {
   STOP_COUNTDOWN,
   TEXT_PARAMETERS,
   type ParameterDefinition,
+  COUNTDOWN_STATE,
+  type CountdownState,
   type RunRequest,
   type ScriptResult,
 } from "./types";
@@ -49,6 +52,13 @@ export function run(runRequest: RunRequest<StartParams>): ScriptResult {
   }
 
   const endTime = Date.now() + minutes * 60000;
+  // @spec LOG-005, LOG-009
+  const log = logFor("countdown", "Countdown", runRequest.scriptDataDir, runRequest.modules?.logger);
+  const holder = globalThis as unknown as Record<symbol, CountdownState | undefined>;
+  const running = holder[COUNTDOWN_STATE];
+  if (running && !running.finished && running.endTime > Date.now()) log.info("replaced the countdown that was still running");
+  holder[COUNTDOWN_STATE] = { endTime, finished: false };
+  log.info(`version ${VERSION} started a countdown of ${minutes} minutes for the text source "${sourceName}"`);
   // An upper bound: the tick ends the loop when it reaches zero. The two spare passes cover
   // the tick at zero and a delay that fires slightly early.
   const ticks = Math.ceil(minutes * 60) + 2;

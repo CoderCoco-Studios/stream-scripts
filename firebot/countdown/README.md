@@ -22,3 +22,7 @@ The output is `dist/countdown-tick.js` and `dist/countdown-start.js`.
 ## Notes
 
 - If you rename the tick file, update `TICK_SCRIPT` in `src/countdown-start.ts`.
+
+## Logs
+
+This script writes its own daily log file to `stream-scripts-logs` in the profile's `script-data` folder, and passes warnings and errors to Firebot's log. See the [troubleshooting page](../../mintlify/troubleshooting.mdx).

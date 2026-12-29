@@ -25,11 +25,11 @@ prefix: WUI
 
 ## One application
 
-- [x] **WUI-021**: The application shall show a navigation with the sections Standings, Quiz and Settings, mark the open one, and switch between them without reloading the page.
-- [x] **WUI-022**: The application shall name the open section in the path of its address (`/`, `/quiz`, `/settings` below the application's address), change the path with the browser's history so that Back and Forward move between sections, open the section a path names, and open Standings for an unknown path.
+- [x] **WUI-021**: The application shall show a navigation with the sections Standings, Quiz, Practice and Settings, mark the open one, and switch between them without reloading the page.
+- [x] **WUI-022**: The application shall name the open section in the path of its address (`/`, `/quiz`, `/practice`, `/settings` below the application's address), change the path with the browser's history so that Back and Forward move between sections, open the section a path names, and open Standings for an unknown path.
 - [x] **WUI-023**: When a person leaves a section and returns to it without reloading, the application shall keep what they had typed there.
 - [x] **WUI-024**: While a section is open, the application shall fetch only that section's data.
-- [x] **WUI-025**: The leaderboard service shall serve the application at `/integrations/stream-scripts/`, and shall answer a request for its own former page address with a redirect to the application's Standings section, and the Standings, Quiz and Settings sections shall use the routes of the script that owns their data, on the same origin.
+- [x] **WUI-025**: The leaderboard service shall serve the application at `/integrations/stream-scripts/`, and shall answer a request for its own former page address with a redirect to the application's Standings section, and the Standings, Quiz, Practice and Settings sections shall use the routes of the script that owns their data, on the same origin.
 - [x] **WUI-026**: When a request for the quiz script's page address comes from the streaming machine, the quiz script shall answer with a redirect to the application's `/quiz` section, and shall serve no page, script or stylesheet of its own.
 - [x] **WUI-027**: If the quiz script's data route does not answer, then the Quiz section shall say that the quiz is not installed or not running, and the other sections shall keep working.
 - [x] **WUI-028**: The overlay shall keep its own address, page and bundle, outside the application.

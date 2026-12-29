@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
+import { inPractice, nowDate } from "./clock";
 import { activeViewers, isRecordedActive, isRedemptionEvent, markActive } from "./activity";
 import {
   askIfStreamIsOver,
@@ -241,7 +242,7 @@ function recordPlacement(sqlite: SqlJsStatic, runRequest: RunRequest): string | 
     return undefined;
   }
   const name = viewer?.name ?? (trigger.metadata.userDisplayName || trigger.metadata.username);
-  const place = updateStore(sqlite, scriptDataDir, (db) => placeViewer(db, { userId, name }, new Date(), redemptionId));
+  const place = updateStore(sqlite, scriptDataDir, (db) => placeViewer(db, { userId, name }, nowDate(), redemptionId));
   return place === undefined ? undefined : placementMessage(name, place);
 }
 
@@ -261,7 +262,7 @@ function recordEvent(sqlite: SqlJsStatic, { scriptDataDir, trigger }: RunRequest
   if (awards.length === 0) return;
 
   const user = (eventData.userDisplayName as string | undefined) || username;
-  const at = new Date().toISOString();
+  const at = nowDate().toISOString();
   appendRecords(
     sqlite,
     scriptDataDir,
@@ -278,7 +279,7 @@ interface Board {
 // @spec LB-055, LB-056
 function boardFor({ parameters }: RunRequest, db: Database): Board {
   if (parameters.period !== "month") return { standings: standings(db) };
-  const month = monthOf(new Date());
+  const month = monthOf(nowDate());
   return { standings: standings(db, monthSpan(month)), month: monthName(month) };
 }
 
@@ -423,7 +424,7 @@ async function performCatch(
   measurements: Measurements,
 ): Promise<ScriptResult> {
   const { parameters, scriptDataDir, modules } = runRequest;
-  const arrivedAt = new Date();
+  const arrivedAt = nowDate();
   const viewer = await viewerNamed(modules, name);
   if (!viewer) {
     log(runRequest, "fishing catch not recorded: neither Twitch nor Firebot's viewer database found the viewer");
@@ -533,7 +534,8 @@ async function performChat(
 
 // @spec LOG-001, LOG-004
 function logOf({ modules, scriptDataDir }: RunRequest): Log {
-  return logFor("leaderboard", "Leaderboard", scriptDataDir, modules?.logger);
+  // A practice run writes no log file: its folder is not where the logs belong.
+  return logFor("leaderboard", "Leaderboard", inPractice() ? undefined : scriptDataDir, modules?.logger);
 }
 
 function log(runRequest: RunRequest, message: string): void {
@@ -549,7 +551,7 @@ function finishStream(
   sessionId?: string,
 ): { effects: Effect[]; records: number } | undefined {
   const dataDir = runRequest.scriptDataDir;
-  const ended = updateStore(sqlite, dataDir, (db) => endSession(db, new Date(), sessionId));
+  const ended = updateStore(sqlite, dataDir, (db) => endSession(db, nowDate(), sessionId));
   if (!ended) return undefined;
   const { board, records } = readBoard(sqlite, runRequest);
   return { effects: [...obsEffects(runRequest, board), botMessage(announcement(ended.winner))], records };
@@ -598,7 +600,7 @@ async function performStreamStarted(runRequest: RunRequest, measurements: Measur
   const sqlite = await openTimed(measurements);
   timed(measurements, () => {
     updateStore(sqlite, runRequest.scriptDataDir, forgetLurkSeen);
-    return updateStore(sqlite, runRequest.scriptDataDir, (db) => markStreamStarted(db, new Date()));
+    return updateStore(sqlite, runRequest.scriptDataDir, (db) => markStreamStarted(db, nowDate()));
   });
   return nothing();
 }
@@ -701,7 +703,7 @@ async function performGiveaway(
   // @spec LB-135
   let botsNotChecked = false;
   if (excludedIds && canCheckKnownBots(modules)) {
-    const month = monthAt(new Date());
+    const month = monthAt(nowDate());
     const saved = !practice && !redraw && readStore(sqlite, scriptDataDir, (db) => savedGiveaway(db, month));
     if (!saved) {
       const asked = rankedFor(month, loadRecords(sqlite, scriptDataDir)).map(({ userId, name }) => ({ userId, username: name }));
@@ -715,7 +717,7 @@ async function performGiveaway(
   // @spec LB-117
   const message = await afterWaitingChat(() =>
     timed(measurements, () => {
-      const now = new Date();
+      const now = nowDate();
       const month = monthAt(now);
       const records = loadRecords(sqlite, scriptDataDir);
       measurements.records = records.length;
@@ -747,7 +749,7 @@ async function performGiveaway(
 async function performLurk(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   const { trigger, parameters, scriptDataDir, modules } = runRequest;
   if (trigger.type !== "timer" && trigger.type !== "scheduled_task") return nothing();
-  const arrivedAt = new Date();
+  const arrivedAt = nowDate();
   const epoch = shared().lurkEpoch ?? 0;
 
   const sqlite = await openTimed(measurements);
@@ -844,7 +846,7 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
   try {
     if (isTwitchEvent(trigger)) {
       const event = trigger.metadata.event?.id;
-      const arrivedAt = new Date();
+      const arrivedAt = nowDate();
       const bot = fromKnownBot(runRequest);
       if (event === "chat-message") return await performMessage(runRequest, measurements, arrivedAt, bot);
       if (await bot) return unchanged(measurements);

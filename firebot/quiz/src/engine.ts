@@ -1,7 +1,7 @@
 // The quiz: when a round starts, what it asks, and who wins. Everything outside it (chat, Twitch,
 // the points history) is reached through `Deps`.
 import { chooseSource, matchCategory, nearestStars, pickOwn, type Question } from "./choose";
-import type { Chatter, Deps, QuizData } from "./model";
+import type { Chatter, Deps, QuizData, Timers } from "./model";
 import { speedScaled, worth } from "./scoring";
 import { isCorrect, letterHint, shuffledOrder } from "./text";
 
@@ -15,7 +15,7 @@ interface Round {
   question: Question;
   startedAt: number;
   order: number[];
-  timers: ReturnType<typeof setTimeout>[];
+  timers: unknown[];
   over: boolean;
 }
 
@@ -42,17 +42,26 @@ export class Quiz {
   private lastChat = 0;
   private nextAt = 0;
   private live = false;
-  private ticker: ReturnType<typeof setInterval> | undefined;
+  private ticker: unknown;
   private starting = false;
   // Changes when the quiz stops, so work still waiting on Firebot or the trivia service does not resume.
   private lifecycle = 0;
   // Answers are checked one at a time, in the order they arrived.
   private checks: Promise<void> = Promise.resolve();
 
+  private readonly timers: Timers;
+
   constructor(
     readonly data: QuizData,
     private readonly deps: Deps,
-  ) {}
+  ) {
+    this.timers = deps.timers ?? {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clearInterval: (id) => clearInterval(id as ReturnType<typeof setInterval>),
+    };
+  }
 
   // @spec QZ-045, QZ-005
   async start(): Promise<void> {
@@ -62,16 +71,16 @@ export class Quiz {
     if (lifecycle !== this.lifecycle) return;
     this.live = live;
     this.nextAt = this.deps.now() + this.data.settings.intervalMinutes * MINUTE;
-    this.ticker = setInterval(() => void this.tick(), TICK_MS);
+    this.ticker = this.timers.setInterval(() => void this.tick(), TICK_MS);
   }
 
   // @spec QZ-026
   stop(): void {
     this.lifecycle += 1;
     this.line = [];
-    if (this.ticker) clearInterval(this.ticker);
+    if (this.ticker) this.timers.clearInterval(this.ticker);
     this.ticker = undefined;
-    this.round?.timers.forEach(clearTimeout);
+    this.round?.timers.forEach((id) => this.timers.clearTimeout(id));
     this.round = undefined;
   }
 
@@ -241,7 +250,7 @@ export class Quiz {
     const levels = Math.max(1, Math.floor(roundMs / hintMs));
     for (let level = 1; level * hintMs < roundMs; level += 1) {
       round.timers.push(
-        setTimeout(() => {
+        this.timers.setTimeout(() => {
           if (round.over) return;
           const phrase = question.hints[level - 1];
           this.deps.say(`💡 Hint ${level}: ${phrase ?? letterHint(question.answer, round.order, level, levels)}`);
@@ -249,7 +258,7 @@ export class Quiz {
       );
     }
     round.timers.push(
-      setTimeout(() => {
+      this.timers.setTimeout(() => {
         if (round.over) return;
         this.deps.say(`⏰ Time's up! The answer was: ${question.answer}`);
         this.deps.note?.("round ended: nobody answered in time");
@@ -285,7 +294,7 @@ export class Quiz {
 
   private async close(round: Round): Promise<void> {
     round.over = true;
-    round.timers.forEach(clearTimeout);
+    round.timers.forEach((id) => this.timers.clearTimeout(id));
     if (this.round !== round) return;
     this.round = undefined;
     this.deps.setRewardsPaused(false);

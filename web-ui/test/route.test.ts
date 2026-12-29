@@ -8,6 +8,8 @@ describe("which section an address names", () => {
     [BASE, "standings"],
     [`${BASE}/quiz`, "quiz"],
     [`${BASE}/quiz/`, "quiz"],
+    [`${BASE}/practice`, "practice"],
+    [`${BASE}/practice/`, "practice"],
     [`${BASE}/settings`, "settings"],
     [`${BASE}/settings/`, "settings"],
   ])("WUI-022: %s opens %s", (path, section) => {
@@ -22,7 +24,7 @@ describe("which section an address names", () => {
   );
 
   it("WUI-022: gives each section the path that opens it again", () => {
-    for (const section of ["standings", "quiz", "settings"] as const) expect(sectionOf(pathOf(section))).toBe(section);
+    for (const section of ["standings", "quiz", "practice", "settings"] as const) expect(sectionOf(pathOf(section))).toBe(section);
     expect(pathOf("standings")).toBe(`${BASE}/`);
     expect(pathOf("quiz")).toBe(`${BASE}/quiz`);
     expect(pathOf("settings")).toBe(`${BASE}/settings`);

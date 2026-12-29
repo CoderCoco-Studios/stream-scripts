@@ -117,7 +117,7 @@ const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // A save carries the title the reward had before, so a rename finds it.
-type Change = "online" | "offline" | "start" | { saved: string };
+type Change = "online" | "offline" | "start" | { saved: string } | { preview: boolean };
 
 type RewardsApi = NonNullable<NonNullable<RewardModules["twitchApi"]>["channelRewards"]>;
 
@@ -165,13 +165,20 @@ export class PlacementRewards {
     this.enqueue({ saved: previousTitle });
   }
 
+  // Shows or hides the reward whatever the stream's state, so it can be looked at while offline.
+  // @spec PRC-049, PRC-050
+  preview(show: boolean): void {
+    this.enqueue({ preview: show });
+  }
+
   // @spec LBR-009, LBR-015
   private async apply(change: Change): Promise<void> {
     const settings = readSettings(this.dir, (message) => this.log("warn", `Placement rewards: ${message}`));
-    const saved = typeof change === "object" ? change : undefined;
-    if (!settings.enabled && !saved) return;
+    const previewing = typeof change === "object" && "preview" in change ? change : undefined;
+    const saved = typeof change === "object" && "saved" in change ? change : undefined;
+    if (!settings.enabled && !saved && !previewing) return;
     const api = this.modules.twitchApi!.channelRewards!;
-    let live = change !== "offline";
+    let live = previewing ? previewing.preview : change !== "offline";
     if ((change === "start" || saved) && settings.enabled) {
       try {
         live = !!(await this.modules.twitchApi!.streams!.getStreamersCurrentStream!());

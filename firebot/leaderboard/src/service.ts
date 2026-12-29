@@ -6,11 +6,11 @@ import { logFor } from "../../../shared/log";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Database, SqlJsStatic } from "sql.js";
-import { monthName, monthOf, monthSpan } from "./month";
+import { standingsData } from "./standings";
 import { PAGE_ASSETS } from "./assets";
+import { PracticeStage } from "./practice";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
 import { checkSettings, readSettings, startPlacementRewards, writeSettings, type PlacementRewards, type RewardModules } from "./rewards";
-import { rankedViewers } from "./ranking";
 import {
   DATABASE_NAME,
   loadFileRecords,
@@ -291,6 +291,7 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
     owner.log("error", `The placement rewards did not start: ${String(error)}`);
   }
   registerPlacementRoutes(runRequest.modules, owner, runRequest.scriptDataDir, rewards);
+  registerPracticeRoutes(runRequest.modules, owner, runRequest.scriptDataDir, rewards);
 }
 
 // Whether a form was sent from the page this server itself served.
@@ -492,75 +493,142 @@ function answer(owner: Owner, request: PageRequest, response: PageResponse, buil
   }
 }
 
-// The detailed view's columns and the types of record each adds up. Any other type is Other.
-// @spec LBS-034
-const COLUMNS: [string, string[]][] = [
-  ["Placements", ["placement"]],
-  ["Chat", ["first-chat", "top-chatter"]],
-  ["Lurk", ["lurk"]],
-  ["Fishing", ["fishing"]],
-  ["Quiz", ["quiz"]],
-  ["Streaks", ["watch-streak", "sub-streak"]],
-  ["Support", ["sub", "gift", "bits", "raid"]],
-];
-const COLUMN_OF = new Map(COLUMNS.flatMap(([title, types], index) => types.map((type) => [type, index] as const)));
-const OTHER = COLUMNS.length;
 
-interface DetailRow {
-  name: string;
-  score: number;
-  places: [number, number, number];
-  columns: number[]; // one per COLUMNS entry, then Other
-}
-
-// Every viewer in the span, best first, with their points by column.
-// @spec LBS-026, LBS-027, LBS-033, LBS-034, LBS-035, LBS-036, LBS-037
-function detailRows(db: Database, between?: [number, number]): DetailRow[] {
-  const viewers = rankedViewers(db, between);
-  db.create_function("instant", (at: string) => Date.parse(at));
-  const sums =
-    db.exec(
-      `SELECT user_id, type, sum(points) FROM points ${between ? "WHERE instant(at) >= ? AND instant(at) < ?" : ""} GROUP BY user_id, type`,
-      between,
-    )[0]?.values ?? [];
-  const columns = new Map<string, number[]>();
-  for (const [userId, type, points] of sums) {
-    let row = columns.get(userId as string);
-    if (!row) columns.set(userId as string, (row = new Array(OTHER + 1).fill(0)));
-    row[COLUMN_OF.get(type as string) ?? OTHER] += points as number;
-  }
-  return viewers.map(({ userId, name, score, places }) => ({
-    name,
-    score,
-    places,
-    columns: columns.get(userId) ?? new Array(OTHER + 1).fill(0),
-  }));
-}
-
-interface PeriodData {
-  titles: string[];
-  rows: { name: string; score: number; places: [number, number, number]; columns: number[] }[];
-}
-
-// Every viewer in the span, with the column titles that apply: Other only when someone has points in it.
-// @spec LBS-033, LBS-034, LBS-035, LBS-036, LBS-037
-function periodData(db: Database, between?: [number, number]): PeriodData {
-  const rows = detailRows(db, between);
-  const withOther = rows.some((row) => row.columns[OTHER] !== 0);
-  const keep = withOther ? OTHER + 1 : OTHER;
-  return {
-    titles: [...COLUMNS.map(([title]) => title), ...(withOther ? ["Other"] : [])],
-    rows: rows.map((row) => ({ ...row, columns: row.columns.slice(0, keep) })),
+// The routes the Settings and Practice screens use that are not about the standings: showing the
+// reward while offline, and practice mode.
+// @spec PRC-031, PRC-048
+function registerPracticeRoutes(
+  modules: ServiceModules | undefined,
+  owner: Owner,
+  dir: string,
+  rewards: PlacementRewards | undefined,
+): void {
+  const headers = { "Content-Security-Policy": PAGE_POLICY, "Cache-Control": "no-store" };
+  const send = (response: PageResponse, status: number, body: unknown) =>
+    response
+      .status(status)
+      .set({ ...headers, "Content-Type": typeof body === "string" ? "text/plain; charset=utf-8" : "application/json; charset=utf-8" })
+      .send(typeof body === "string" ? body : JSON.stringify(body));
+  let stage: PracticeStage | undefined;
+  let creating: Promise<PracticeStage> | undefined;
+  const open = async (): Promise<PracticeStage> => {
+    if (stage) return stage;
+    const mine = (creating ??= PracticeStage.create({ dataDir: dir, settings: () => readSettings(dir) }));
+    const made = await mine;
+    // Practice ended or wiped while this stage was still being made: the stage is not kept.
+    if (creating !== mine) return made;
+    return (stage ??= made);
   };
-}
+  const snapshot = () => (stage ? { active: true, state: stage.state() } : { active: false });
+  const bad = (response: PageResponse, error: string) => send(response, 400, { error });
 
-// What the page shows: all time and this month, as the leaderboard ranks them.
-// @spec LBS-026, LBS-027, LBS-029, WUI-008
-function standingsData(handle: ServiceHandle): { monthName: string; allTime: PeriodData; month: PeriodData } {
-  const month = monthOf(new Date());
-  return handle.read(handle.dataDir, (db) => ({
-    monthName: monthName(month),
-    allTime: periodData(db),
-    month: periodData(db, monthSpan(month)),
-  }));
+  // @spec PRC-033
+  const state = (_request: PageRequest, response: PageResponse) => send(response, 200, snapshot());
+  // @spec PRC-034
+  const standings = (_request: PageRequest, response: PageResponse) =>
+    stage ? send(response, 200, stage.standings()) : send(response, 200, { active: false });
+
+  // @spec PRC-035
+  const act = async (request: PageRequest, response: PageResponse) => {
+    if (!fromOwnPage(request)) return send(response, 403, "Forbidden");
+    const form = await parseBody(request).catch(() => ({}) as Record<string, string>);
+    const action = form.action ?? "";
+    if (action === "begin") {
+      await open();
+      return send(response, 200, snapshot());
+    }
+    if (action === "end") {
+      stage?.end();
+      stage = undefined;
+      creating = undefined;
+      return send(response, 200, snapshot());
+    }
+    if (action === "wipe") {
+      const was = stage ?? (fs.existsSync(path.join(dir, "practice")) ? await open() : undefined);
+      await was?.wipe();
+      was?.end();
+      stage = undefined;
+      creating = undefined;
+      return send(response, 200, snapshot());
+    }
+    if (!stage) return bad(response, "Practice has not been started.");
+    const known = (name: string | undefined) => !!name && stage!.state().viewers.some((viewer) => viewer.name === name);
+    const run = async (work: () => Promise<unknown>) => {
+      try {
+        const result = await work();
+        return send(response, 200, { result, ...snapshot() });
+      } catch (error) {
+        owner.log("error", `practice mode could not run an action (${reason(error)}).`);
+        return bad(response, "The action failed.");
+      }
+    };
+    switch (action) {
+      case "start-stream":
+        return run(() => stage!.startStream());
+      case "end-stream":
+        return run(() => stage!.endStream());
+      case "chat":
+        if (!known(form.viewer)) return bad(response, "That viewer is not in practice.");
+        return run(() => stage!.chat(form.viewer, (form.text ?? "").slice(0, 500)));
+      case "redeem":
+        if (!known(form.viewer)) return bad(response, "That viewer is not in practice.");
+        return run(() => stage!.redeem(form.viewer));
+      case "redeem-quiz":
+        if (!known(form.viewer)) return bad(response, "That viewer is not in practice.");
+        return run(() => stage!.redeemQuiz(form.viewer, (form.text ?? "").slice(0, 200), form.reward ?? ""));
+      case "lurk": {
+        const names = (form.viewers ?? "").split(",").filter(Boolean);
+        if (!names.every((name) => known(name))) return bad(response, "That viewer is not in practice.");
+        return run(() => stage!.lurk(names));
+      }
+      case "advance": {
+        const minutes = Number(form.minutes);
+        if (![1, 5, 10, 40].includes(minutes)) return bad(response, "Choose 1, 5, 10 or 40 minutes.");
+        return run(() => stage!.advance(minutes));
+      }
+      case "add-viewer":
+        if (!stage.addViewer(form.name ?? "")) return bad(response, "That name cannot be added.");
+        return send(response, 200, snapshot());
+      case "remove-viewer":
+        if (!known(form.viewer)) return bad(response, "That viewer is not in practice.");
+        stage.removeViewer(form.viewer);
+        return send(response, 200, snapshot());
+      case "mark-bot":
+        if (!known(form.viewer)) return bad(response, "That viewer is not in practice.");
+        stage.markBot(form.viewer, form.bot === "true");
+        return send(response, 200, snapshot());
+      default:
+        return bad(response, "That action is not known.");
+    }
+  };
+
+  // @spec PRC-049, PRC-050, PRC-051, PRC-052
+  const preview = async (request: PageRequest, response: PageResponse) => {
+    if (!fromOwnPage(request)) return send(response, 403, "Forbidden");
+    const form = await parseBody(request).catch(() => ({}) as Record<string, string>);
+    if (form.show !== "true" && form.show !== "false") return bad(response, "Say whether to show or hide the reward.");
+    if (!rewards) return bad(response, "Firebot does not offer channel point rewards to scripts.");
+    if (form.show === "true" && !readSettings(dir).enabled) return bad(response, "Switch the reward on in Settings first.");
+    rewards.preview(form.show === "true");
+    return send(response, 200, { ...readSettings(dir), available: true });
+  };
+
+  const table: [string, string, (request: PageRequest, response: PageResponse) => unknown][] = [
+    ["practice", "GET", state],
+    ["practice-standings", "GET", standings],
+    ["practice", "POST", act],
+    ["placement-preview", "POST", preview],
+  ];
+  for (const [route, method, handler] of table) {
+    let registered = false;
+    try {
+      registered = !!modules?.httpServer?.registerCustomRoute?.(ROUTE_PREFIX, route, method, (request, response) => {
+        if (!isLocal(request)) return send(response, 403, "Forbidden");
+        return handler(request, response);
+      });
+    } catch {
+      registered = false;
+    }
+    if (!registered) owner.log("error", `Firebot did not register the page route ${PAGE_ROOT}${route}.`);
+  }
 }

@@ -30,7 +30,7 @@ function Podium({ rows }: { rows: Row[] }) {
   );
 }
 
-function Table({ period, limit }: { period: Period; limit?: number }) {
+export function Table({ period, limit }: { period: Period; limit?: number }) {
   const rows = limit ? period.rows.slice(0, limit) : period.rows;
   const showPlaces = !limit;
   return (
@@ -113,6 +113,28 @@ export function Settings({ active }: { active: boolean }) {
     }
   };
 
+  // Shows or hides the real reward whatever the stream's state.
+  // @spec PRC-054
+  const preview = async (showIt: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const response = await fetch(`${LEADERBOARD}/placement-preview`, {
+        method: "POST",
+        body: new URLSearchParams({ show: String(showIt) }),
+        cache: "no-store",
+      });
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Twitch could not be asked.");
+      setMessage({ error: false, text: showIt ? "Asking Twitch to show the reward." : "Asking Twitch to hide the reward." });
+    } catch (error) {
+      setMessage({ error: true, text: error instanceof Error ? error.message : "Twitch could not be asked." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const set = (key: "title" | "cost" | "places") => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
@@ -138,6 +160,17 @@ export function Settings({ active }: { active: boolean }) {
           {message && <span className={cn("text-sm", message.error ? "text-gold" : "text-muted")} role="status">{message.text}</span>}
         </div>
       </form>
+      <div className="mt-6 border-t border-line pt-4">
+        <h3 className="text-sm font-semibold">Look at the reward on Twitch</h3>
+        <p className="mb-3 mt-1 text-sm text-muted">
+          The reward is normally there only while you are live. Show it now to look at it on your channel, and hide it again afterwards. Save your settings first.
+          While it is shown, any viewer may redeem it, and a redemption is real and earns real points.
+        </p>
+        <div className="flex gap-3">
+          <Button type="button" variant="quiet" disabled={busy || !saved?.available || !saved?.enabled} onClick={() => void preview(true)}>Show on Twitch now</Button>
+          <Button type="button" variant="quiet" disabled={busy || !saved?.available} onClick={() => void preview(false)}>Hide</Button>
+        </div>
+      </div>
     </Card>
     </main>
   );

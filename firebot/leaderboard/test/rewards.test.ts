@@ -505,3 +505,70 @@ describe("after the settings are saved", () => {
     expect(rewards.find((r) => r.id === "other")!.isEnabled).toBe(true);
   });
 });
+
+describe("showing the reward while offline", () => {
+  // @spec PRC-049
+  it("PRC-049: shows the reward while the stream is offline, creating it when missing", async () => {
+    on({ places: 5 });
+    live = false;
+    const service = start();
+    await service.idle();
+    expect(created).toHaveLength(0);
+    service.preview(true);
+    await service.idle();
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ isEnabled: true, maxPerStreamSetting: { isEnabled: true, maxPerStream: 5 } });
+  });
+
+  // @spec PRC-049
+  it("PRC-049: shows an existing hidden reward without asking whether the stream is live", async () => {
+    on();
+    live = "unknown";
+    rewards.push({
+      id: "mine",
+      title: "First?",
+      cost: 100,
+      isEnabled: false,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: false, maxPerStream: 0 },
+    });
+    manageable.add("mine");
+    const service = start();
+    await service.idle();
+    service.preview(true);
+    await service.idle();
+    expect(reward().isEnabled).toBe(true);
+  });
+
+  // @spec PRC-050
+  it("PRC-050: hides the reward and creates nothing", async () => {
+    on();
+    live = true;
+    const service = start();
+    await service.idle();
+    expect(reward().isEnabled).toBe(true);
+    service.preview(false);
+    await service.idle();
+    expect(reward().isEnabled).toBe(false);
+    expect(created).toHaveLength(1);
+  });
+
+  // @spec PRC-053
+  it("PRC-053: the next Stream Offline event hides a reward that was shown offline", async () => {
+    on();
+    live = false;
+    const service = start();
+    service.preview(true);
+    await service.idle();
+    expect(reward().isEnabled).toBe(true);
+    emit("stream-offline");
+    await service.idle();
+    expect(reward().isEnabled).toBe(false);
+    live = true;
+    emit("stream-online");
+    await service.idle();
+    expect(reward().isEnabled).toBe(true);
+  });
+});

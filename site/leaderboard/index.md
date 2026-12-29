@@ -29,8 +29,8 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
    announces [LurkBaits catches](/leaderboard/fishing), and the name of your `First?` reward. If you import the downloaded file
    yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, the reward name
    as `First?`, and the other two can stay empty.
-6. Create a channel point reward on Twitch called `First?`, limited to 10 redemptions per stream and one per viewer in its Twitch settings. The setup cannot create rewards, but it
-   does the rest: an event runs when the reward with the name you gave is redeemed, so there is nothing to paste into the rewards. Optionally, the leaderboard service can
+6. Create a channel point reward on Twitch named as you answered the setup's reward question (`First?` by default), limited to 10 redemptions per stream and one per viewer in its Twitch settings. The setup cannot create rewards, but it
+   does the rest: an event runs when the reward with the name you gave is redeemed, so there is nothing to paste into the rewards. If you used an earlier version with First, Second and Third rewards, delete those rewards on Twitch and import the setup again: importing replaces the events but never deletes rewards, so the old ones would stay on Twitch with no event to record them. Optionally, the leaderboard service can
    [create the reward and manage it for you](/leaderboard/placement-rewards). If you pasted the leaderboard effect
    into a reward under an earlier version, remove it, or that reward awards twice.
 7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).

@@ -62,8 +62,8 @@ reward says which place is next.
 A viewer holds at most one place per stream. Twitch's limit per viewer already ensures it
 for the reward the service made, and the script checks it again, so that a hand-made reward without
 that limit cannot pay a viewer twice: a second redemption by a viewer who already has a place in the
-stream earns nothing and is not announced. The same holds for a redemption beyond the number of
-places.
+stream earns nothing and is not announced. Only Twitch's limit per stream keeps the number of
+places to `places`: the script does not count them, so a hand-made reward without that limit has no cap.
 
 ## When the service acts
 

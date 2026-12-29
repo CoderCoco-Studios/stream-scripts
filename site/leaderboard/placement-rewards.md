@@ -6,7 +6,7 @@ It is off until you switch it on, and it needs the [leaderboard service](/leader
 
 ## Turn it on
 
-1. If you already made a reward called `First?` on Twitch by hand, delete it there. Twitch only lets the program that made a reward change it, so Firebot cannot change a reward you made by hand, and Twitch does not allow two rewards with the same title. The service logs the title of any reward it cannot change and leaves it alone. The old `First`, `Second` and `Third` rewards are not used any more: delete them on Twitch too, then import `leaderboard.firebotsetup` again and give the reward name `First?` (or your `title`) so its event records the redemptions. Importing replaces the events but does not delete rewards.
+1. If you already made a reward on Twitch by hand with the title you will use (`First?` unless you set another `title`), delete it there. Twitch only lets the program that made a reward change it, so Firebot cannot change a reward you made by hand, and Twitch does not allow two rewards with the same title. The service logs the title of any reward it cannot change and leaves it alone. The old `First`, `Second` and `Third` rewards are not used any more: delete them on Twitch too, then import `leaderboard.firebotsetup` again and give the reward name `First?` (or your `title`) so its event records the redemptions. Importing replaces the events but does not delete rewards.
 2. In the Firebot profile's `script-data/leaderboard-service/` folder, create a file named `placement-rewards.json` containing:
 
 ```json

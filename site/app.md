@@ -8,7 +8,7 @@ Open `http://localhost:7472/integrations/stream-scripts/` in a browser on the st
 
 The page is served by the [leaderboard service](/leaderboard/standings-page), so it appears once that startup script is running.
 
-On Firebot versions that let a script add its own page, the service also adds a **Stream Scripts** page to Firebot's sidebar, under a **Custom** heading between **Overlay Widgets** and **Management**, that shows the same page inside Firebot. The **Custom** heading appears only after the service has added the page, so restart Firebot after installing. If your Firebot does not offer this, the address above still works. If you changed Firebot's web server port, the sidebar page still points at `7472`, so open the page in a browser instead.
+On Firebot versions that let a script add its own page, the service also adds a **Stream Scripts** page to Firebot's sidebar, under a **Custom** heading (near the bottom of the sidebar, above **Management**), that shows the same page inside Firebot. Firebot shows the **Custom** heading once any script adds a page, so the heading alone does not mean this page loaded: look for **Stream Scripts** under it, and restart Firebot after installing. If your Firebot does not offer this, the address above still works. If you changed Firebot's web server port, the sidebar page still points at `7472`, so open the page in a browser instead.
 
 ## The sections
 

@@ -2,7 +2,7 @@ schema_version: 2
 last_updated: 2026-12-16
 
 taxonomy:
-  scripts: [countdown, leaderboard, leaderboard-service, placement-rewards, quiz, web-ui]
+  scripts: [countdown, leaderboard, leaderboard-service, placement-rewards, practice-mode, quiz, web-ui]
   delivery: [release, installer, site, mintlify]
   repository: [generic]
 
@@ -61,6 +61,17 @@ arrows:
     blockedBy: [leaderboard-service]
     detail: placement-rewards.md
     next: "Run in a live Firebot"
+    drift: null
+  practice-mode:
+    status: DRAFT
+    parent: null
+    sampled: 2026-12-29
+    audited: null
+    audited_sha: null
+    blocks: []
+    blockedBy: [leaderboard-service, placement-rewards, quiz]
+    detail: practice-mode.md
+    next: "Approve the design, then write the tests and code"
     drift: null
   web-ui:
     status: PARTIAL

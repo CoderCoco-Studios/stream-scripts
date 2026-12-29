@@ -26,3 +26,7 @@ export const nowDate = (): Date => new Date(nowMs());
 
 // @spec PRC-044, PRC-045
 export const scopedMemory = (): object | undefined => scopes.getStore()?.memory;
+
+// Whether the call is a practice stage's, whose runs must leave no trace outside the practice folder.
+// @spec PRC-055
+export const inPractice = (): boolean => scopes.getStore() !== undefined;

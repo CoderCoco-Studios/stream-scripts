@@ -89,3 +89,4 @@ prefix: PRC
 - [x] **PRC-052**: If a request to the preview route is not from the streaming machine, or does not come from the page the service served, then the service shall answer `403` and change nothing.
 - [x] **PRC-053**: A reward shown offline shall be disabled by the next Stream Offline event and enabled again by the next Stream Online event, as LBR-010 and LBR-011 say.
 - [x] **PRC-054**: The Settings screen shall offer buttons to show and to hide the reward, and shall say beside them that while it is shown, any viewer may redeem it and that redemptions are real and earn real points.
+- [x] **PRC-055**: A script call made by the stage shall write no log file, and shall create no folder outside the practice folder.

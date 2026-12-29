@@ -89,6 +89,15 @@ describe("keeping practice apart", () => {
     }
   });
 
+  // @spec PRC-055
+  it("PRC-055: a practice run writes no log file", async () => {
+    await stage.startStream();
+    await stage.chat(names(1)[0], "hi");
+    await stage.redeem(names(1)[0]);
+    await stage.endStream();
+    expect(fs.readdirSync(dataDir).sort()).toEqual(["placement-rewards.json", "practice"]);
+  });
+
   // @spec PRC-014
   it("PRC-014: nothing is sent to Twitch", async () => {
     // The stage's Firebot has no Twitch connection to send with; chat only reaches the practice log.

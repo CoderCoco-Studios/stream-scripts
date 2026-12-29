@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
-import { nowDate } from "./clock";
+import { inPractice, nowDate } from "./clock";
 import { activeViewers, isRecordedActive, isRedemptionEvent, markActive } from "./activity";
 import {
   askIfStreamIsOver,
@@ -534,7 +534,8 @@ async function performChat(
 
 // @spec LOG-001, LOG-004
 function logOf({ modules, scriptDataDir }: RunRequest): Log {
-  return logFor("leaderboard", "Leaderboard", scriptDataDir, modules?.logger);
+  // A practice run writes no log file: its folder is not where the logs belong.
+  return logFor("leaderboard", "Leaderboard", inPractice() ? undefined : scriptDataDir, modules?.logger);
 }
 
 function log(runRequest: RunRequest, message: string): void {

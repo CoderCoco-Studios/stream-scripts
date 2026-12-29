@@ -63,7 +63,8 @@ export function createLog(options: LogOptions): Log {
         for (const folder of folders) prune(folder, at);
       }
       const line = `[${stamp(at)}] [${level.toUpperCase()}] [${script}] ${message}\n`;
-      for (const folder of usable ? [usable] : folders) {
+      // The folder that last worked goes first; if it fails, the others are tried for this same line.
+      for (const folder of usable ? [usable, ...folders.filter((f) => f !== usable)] : folders) {
         try {
           mkdirSync(folder, { recursive: true });
           appendFileSync(join(folder, `stream-scripts-${today}.log`), line);

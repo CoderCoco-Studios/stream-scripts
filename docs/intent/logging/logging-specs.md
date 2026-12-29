@@ -4,7 +4,7 @@
 - [x] **LOG-002**: If the shared folder cannot be made or written, then the script shall use a `logs` folder inside its own data folder.
 - [x] **LOG-003**: If a line cannot be written anywhere, then the script shall carry on without logging.
 - [x] **LOG-004**: When a script logs a warning or an error, it shall also pass it to Firebot's logger at the same level; info lines shall go only to the files.
-- [x] **LOG-005**: When a script starts, it shall log its version and the settings it uses, leaving out secrets.
+- [x] **LOG-005**: When a script starts, it shall log its version and the settings it uses, leaving out secrets and anything that names an account.
 - [x] **LOG-006**: When the live check, the chatters list or the Known Bot check fails, or a settings file cannot be read, the leaderboard shall log a warning that names the fallback it used.
 - [x] **LOG-007**: When any script records points for a viewer, whatever the kind (placement, quiz, lurk, fishing, giveaway), it shall log the kind, the points, the place or other detail that decided them, and the reason, without the viewer's name or id.
 - [x] **LOG-013**: Each component that awards points shall have its own spec naming its award kinds and the detail it logs, so that the behavior is stated in that component's section; LOG-007 is the rule they follow.

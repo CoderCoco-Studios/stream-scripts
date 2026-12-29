@@ -33,9 +33,9 @@ Firebot's log and Logs view. Info lines go only to the files, which keeps Firebo
 
 ## What goes in
 
-- Start: each script's version and the settings it uses (never a secret).
+- Start: each script's version and the settings it uses, never a secret or an account name. The leaderboard script's settings belong to each effect that runs it and can name accounts, so it logs only its version.
 - Each fallback that was silent: the live check failing, the chatters list failing or timing out, the Known Bot check failing, a settings file that could not be read.
-- Every award of points, whatever its kind: the kind, the points, the place or other detail that decided them, and the reason, never a name or id. Each awarding component states this in its own specs (`LB-122`, `LBS-038`, `QZ-059`, `LBR-028`), following the rule in LOG-007.
+- Every award of points, whatever its kind: the kind, the points, the place or other detail that decided them, and the reason, never a name or id. Each awarding component states this in its own specs (`LB-139`, `LBS-038`, `QZ-059`, `LBR-028`), following the rule in LOG-007.
 - Quiz rounds starting and ending, with the question's difficulty and category and how it ended.
 - Countdown start, replacement and finish.
 

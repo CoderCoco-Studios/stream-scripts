@@ -630,7 +630,7 @@ async function performStreamEnded(runRequest: RunRequest, measurements: Measurem
 
 // A raid is the streamer's own end to the stream, so nothing is asked. The event fires when the
 // viewers are sent, so a cancelled raid never gets here.
-// @spec LB-122, LB-123
+// @spec LB-139, LB-123
 async function performRaidOut(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   if (runRequest.trigger.type !== "event") return nothing();
   const sqlite = await openTimed(measurements);
@@ -898,7 +898,7 @@ function reportUnknownService(runRequest: RunRequest): void {
 
 // The version and settings go in the log once for each time Firebot starts, and every record written
 // is logged as an award.
-// @spec LOG-005, LB-122
+// @spec LOG-005, LB-139
 function startLog(runRequest: RunRequest): void {
   const log = logOf(runRequest);
   shared().log = log;
@@ -906,9 +906,8 @@ function startLog(runRequest: RunRequest): void {
   const state = shared();
   if (state.startLogged) return;
   state.startLogged = true;
-  const { parameters } = runRequest;
-  const settings = Object.entries(parameters ?? {}).map(([key, value]) => `${key}=${String(value)}`);
-  log.info(`version ${VERSION} started${settings.length ? `; parameters of this run: ${settings.join(", ")}` : ""}`);
+  // The run's parameters can hold account names, so only the version is logged.
+  log.info(`version ${VERSION} started`);
 }
 
 // @spec LB-027

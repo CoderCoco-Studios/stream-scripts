@@ -168,8 +168,8 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
         );
         // A check that cannot finish is not a pass: the account stays barred rather than winning by default.
         return result?.success !== false;
-      } catch (error) {
-        log(`the Known Bot check failed, so ${username} was treated as barred: ${error instanceof Error ? error.message : String(error)}`);
+      } catch {
+        log("the Known Bot check failed, so the viewer was treated as barred.");
         return true;
       }
     },

@@ -85,6 +85,9 @@ export async function knownBotAnswers(
   });
   try {
     await Promise.race([Promise.all(asked), new Promise<void>((resolve) => (timer = setTimeout(resolve, limitMs)))]);
+    if ([...missing.keys()].some((userId) => !answers.has(userId))) {
+      noteFallback("known-bot", "Firebot did not answer the Known Bot check in time, so the viewer's status is unknown.");
+    }
   } finally {
     open = false;
     clearTimeout(timer);

@@ -18,13 +18,13 @@ Each script's own daily log files, shared by the countdown, leaderboard, service
 - docs/intent/logging/logging-specs.md (13 specs, `LOG-*`)
 
 ### Tests
-- firebot/shared/log.test.ts
+- shared/log.test.ts
 - firebot/leaderboard/test/logging.test.ts
 - firebot/countdown/test/logging.test.ts
 - firebot/quiz/test/script.test.ts (LOG-008)
 
 ### Code
-- firebot/shared/log.ts
+- shared/log.ts
 - firebot/leaderboard/src (store.ts, leaderboard.ts, firebot.ts, rewards.ts, service.ts)
 - firebot/quiz/src, firebot/countdown/src
 

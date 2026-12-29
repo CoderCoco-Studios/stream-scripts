@@ -18,7 +18,7 @@ The files record when each script started (with its version), every award of poi
 
 ## Firebot's own log
 
-Warnings and errors from the scripts are also in Firebot's log, tagged with the script's name:
+Warnings and errors from the scripts are also in Firebot's log, tagged with the name of the script Firebot ran (`[Plugin: ...]`):
 
 ```text
 %APPDATA%\Firebot\v5\logs\YYYY-MM-DD.log

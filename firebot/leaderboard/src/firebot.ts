@@ -121,7 +121,10 @@ async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStrea
 async function askTwitchInTime(modules: FirebotModules | undefined): Promise<LiveStream | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(resolve, LOOKUP_TIMEOUT_MS, null);
+    timer = setTimeout(() => {
+      noteFallback("live", "Twitch did not say in time whether the stream is live, so the stream is treated as offline.");
+      resolve(null);
+    }, LOOKUP_TIMEOUT_MS);
   });
   try {
     return await Promise.race([askTwitch(modules), timeout]);

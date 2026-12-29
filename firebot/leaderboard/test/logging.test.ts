@@ -48,7 +48,7 @@ describe("leaderboard logging", () => {
     expect(logLines(dataDir).filter((line) => /^version \S+ started/.test(line))).toHaveLength(1);
   });
 
-  // @spec LOG-007, LB-122, LOG-010
+  // @spec LOG-007, LB-139, LOG-010
   it("LOG-007: logs the kind, the points and the deciding detail of every record, and no viewer name or id", () => {
     const log = createLog({ script: "leaderboard", dataDir });
     onRecordInserted((r) => log.info(`points recorded: ${describeAward(r)}`));
@@ -63,6 +63,16 @@ describe("leaderboard logging", () => {
       "points recorded: kind=top-chatter points=100 messages=40",
     ]);
     expect(logLines(dataDir).join()).not.toMatch(/secret|Secret/i);
+  });
+
+  // @spec LOG-007
+  it("LOG-007: logs no award that was not saved", () => {
+    const log = createLog({ script: "leaderboard", dataDir });
+    onRecordInserted((r) => log.info(`points recorded: ${describeAward(r)}`));
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(path.join(dataDir, "points.sqlite.tmp"));
+    expect(() => appendRecords(sqlite, dataDir, [record({ type: "lurk" }, 10)])).toThrow();
+    expect(logLines(dataDir)).toEqual([]);
   });
 
   // @spec LOG-006

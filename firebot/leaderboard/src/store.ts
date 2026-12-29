@@ -206,7 +206,7 @@ function parseJsonHistory(content: string, file: string): PointRecord[] {
 }
 
 // Told of every record that is written, so a run can log the award. Never given a name or id.
-// @spec LB-122
+// @spec LB-139
 let recorded: ((record: PointRecord) => void) | undefined;
 export function onRecordInserted(listener: ((record: PointRecord) => void) | undefined): void {
   recorded = listener;
@@ -231,11 +231,30 @@ export function insertRecord(db: Database, record: PointRecord, quiet = false): 
     data.type,
     JSON.stringify(data),
   ]);
-  if (quiet) return;
+  if (!quiet) pending.push(record);
+}
+
+// Records written by the update that is running. They are announced only once it has been accepted,
+// so the log never holds an award that was rolled back or not saved.
+let pending: PointRecord[] = [];
+
+function settled<T>(write: () => T, accepted: (result: T) => boolean = () => true): T {
+  pending = [];
   try {
-    recorded?.(record);
-  } catch {
-    // Logging must never break a write.
+    const result = write();
+    const records = accepted(result) ? pending : [];
+    pending = [];
+    for (const record of records) {
+      try {
+        recorded?.(record);
+      } catch {
+        // Logging must never break a write.
+      }
+    }
+    return result;
+  } catch (error) {
+    pending = [];
+    throw error;
   }
 }
 
@@ -292,19 +311,23 @@ export function loadFileRecords(sqlite: SqlJsStatic, dataDir: string): PointReco
 export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: PointRecord[]): number {
   const service = serviceFor(dataDir);
   if (service) {
-    return service.update(dataDir, (db) => {
-      for (const record of records) insertRecord(db, record);
-      return countRecords(db);
-    }) as number;
+    return settled(() =>
+      service.update(dataDir, (db) => {
+        for (const record of records) insertRecord(db, record);
+        return countRecords(db);
+      }) as number,
+    );
   }
   const content = checkedContent(sqlite, dataDir);
-  return withDatabase(sqlite, content, (db) => {
-    if (!content) db.exec(SCHEMA);
-    for (const record of records) insertRecord(db, record);
-    const total = countRecords(db);
-    writeDatabase(dataDir, db);
-    return total;
-  });
+  return settled(() =>
+    withDatabase(sqlite, content, (db) => {
+      if (!content) db.exec(SCHEMA);
+      for (const record of records) insertRecord(db, record);
+      const total = countRecords(db);
+      writeDatabase(dataDir, db);
+      return total;
+    }),
+  );
 }
 
 export function countRecords(db: Database): number {
@@ -359,10 +382,14 @@ export function readStore<T>(sqlite: SqlJsStatic, dataDir: string, read: (db: Da
 // @spec LB-032, LB-035, LB-036, LB-124
 export function updateStore<T>(sqlite: SqlJsStatic, dataDir: string, change: (db: Database) => T | undefined): T | undefined {
   const service = serviceFor(dataDir);
-  if (service) return service.update(dataDir, change);
-  return withSessions(sqlite, dataDir, (db) => {
-    const result = change(db);
-    if (result !== undefined) writeDatabase(dataDir, db);
-    return result;
-  });
+  if (service) return settled(() => service.update(dataDir, change), (result) => result !== undefined);
+  return settled(
+    () =>
+      withSessions(sqlite, dataDir, (db) => {
+        const result = change(db);
+        if (result !== undefined) writeDatabase(dataDir, db);
+        return result;
+      }),
+    (result) => result !== undefined,
+  );
 }

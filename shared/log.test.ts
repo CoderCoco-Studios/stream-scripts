@@ -54,6 +54,16 @@ describe("createLog", () => {
     expect(readFileSync(join(dataDir, "logs", "stream-scripts-2026-12-29.log"), "utf8")).toContain("hello");
   });
 
+  // @spec LOG-002
+  it("tries the fallback folder for the very line the shared folder refused", () => {
+    const log = createLog({ script: "leaderboard", dataDir, now: () => NOW });
+    log.info("first");
+    rmSync(logs(), { recursive: true, force: true });
+    writeFileSync(logs(), "a file is in the way now");
+    log.info("second");
+    expect(readFileSync(join(dataDir, "logs", "stream-scripts-2026-12-29.log"), "utf8")).toContain("second");
+  });
+
   // @spec LOG-003
   it("carries on when nothing can be written", () => {
     writeFileSync(logs(), "in the way");

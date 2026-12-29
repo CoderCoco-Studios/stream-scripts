@@ -11,7 +11,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(root, "package.json"));
 const { build } = require("esbuild");
 const dist = join(root, "dist");
-const PAGES = ["standings", "quiz", "overlay"];
+const PAGES = ["app", "overlay"];
 
 mkdirSync(dist, { recursive: true });
 for (const page of PAGES) {

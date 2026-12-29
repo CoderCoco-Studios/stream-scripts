@@ -1,8 +1,8 @@
-// The standings page: the top of the board as podium cards, and a table of everyone.
-// @spec WUI-012, WUI-013, WUI-014, WUI-015, WUI-016, WUI-019, WUI-020
+// The Standings and Settings sections: the top of the board as podium cards and a table of everyone, and the
+// placement reward's settings.
+// @spec WUI-012, WUI-013, WUI-014, WUI-015, WUI-016, WUI-019, WUI-020, WUI-024
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { createRoot } from "react-dom/client";
-import type { Period, PlacementSettings, Row, StandingsData } from "./api";
+import { LEADERBOARD, type Period, type PlacementSettings, type Row, type StandingsData } from "./api";
 import { Card } from "./components/card";
 import { Button, Check, Input, Label } from "./components/form";
 import { Tabs, TabsList, TabsTrigger } from "./components/tabs";
@@ -63,7 +63,7 @@ function Table({ period, limit }: { period: Period; limit?: number }) {
 
 // The placement reward's settings: read from the `placement` route and saved back to it as a form.
 // @spec WUI-019, WUI-020
-function Settings() {
+export function Settings({ active }: { active: boolean }) {
   const [saved, setSaved] = useState<PlacementSettings | undefined>();
   const [form, setForm] = useState({ enabled: false, title: "", cost: "", places: "" });
   const [message, setMessage] = useState<{ error: boolean; text: string } | undefined>();
@@ -73,12 +73,19 @@ function Settings() {
     setSaved(next);
     setForm({ enabled: next.enabled, title: next.title, cost: String(next.cost), places: String(next.places) });
   };
+  // Read when the section is first opened, and not again, so what a person has typed is kept.
+  const [read, setRead] = useState(false);
   useEffect(() => {
-    fetch("placement", { cache: "no-store" })
+    if (!active || read) return;
+    setRead(true);
+    fetch(`${LEADERBOARD}/placement`, { cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<PlacementSettings>) : Promise.reject(new Error(String(response.status)))))
       .then(show)
-      .catch(() => setMessage({ error: true, text: "The settings could not be read." }));
-  }, []);
+      .catch(() => {
+        setRead(false);
+        setMessage({ error: true, text: "The settings could not be read." });
+      });
+  }, [active, read]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -86,7 +93,7 @@ function Settings() {
     setBusy(true);
     setMessage(undefined);
     try {
-      const response = await fetch("placement", {
+      const response = await fetch(`${LEADERBOARD}/placement`, {
         method: "POST",
         body: new URLSearchParams({ enabled: form.enabled ? "on" : "", title: form.title, cost: form.cost, places: form.places }),
         cache: "no-store",
@@ -104,6 +111,8 @@ function Settings() {
 
   const set = (key: "title" | "cost" | "places") => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
   return (
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
+    <header><h1 className="text-4xl font-bold">Settings</h1></header>
     <Card className="max-w-xl p-6">
       <h2 className="mb-1 text-lg font-semibold">First? reward</h2>
       <p className="mb-3 text-sm text-muted">One reward the first viewers each stream can redeem. Viewers learn their place only after they redeem.</p>
@@ -126,21 +135,21 @@ function Settings() {
         </div>
       </form>
     </Card>
+    </main>
   );
 }
 
-function App() {
+export function Standings({ active }: { active: boolean }) {
   const [data, setData] = useState<StandingsData | undefined>();
   const [stale, setStale] = useState(false);
   const [view, setView] = useState("top");
   const [span, setSpan] = useState("month");
-  const [screen, setScreen] = useState("standings");
 
   const latest = useRef(0);
   const load = useCallback(async () => {
     const mine = ++latest.current;
     try {
-      const response = await fetch("data", { cache: "no-store" });
+      const response = await fetch(`${LEADERBOARD}/data`, { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
       const next = (await response.json()) as StandingsData;
       if (mine !== latest.current) return; // a newer request has started, so this answer is out of date
@@ -151,23 +160,14 @@ function App() {
     }
   }, []);
 
+  // Only the open section reads its data.
   useEffect(() => {
+    if (!active) return;
     void load();
     const timer = setInterval(() => void load(), REFRESH_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, active]);
 
-  if (screen === "settings") {
-    return (
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-4xl font-bold">Settings</h1>
-          <Button variant="quiet" onClick={() => setScreen("standings")}>Back to standings</Button>
-        </header>
-        <Settings />
-      </main>
-    );
-  }
   if (!data) return <main className="p-10 text-muted">{stale ? "The leaderboard could not be read. Trying again shortly." : "Loading…"}</main>;
   const period = span === "month" ? data.month : data.allTime;
   return (
@@ -188,7 +188,6 @@ function App() {
           <Tabs value={view} onValueChange={setView}>
             <TabsList><TabsTrigger value="top">Top 5</TabsTrigger><TabsTrigger value="all">Everyone</TabsTrigger></TabsList>
           </Tabs>
-          <Button variant="quiet" onClick={() => setScreen("settings")}>Settings</Button>
         </div>
       </header>
       {period.rows.length === 0 ? (
@@ -202,5 +201,3 @@ function App() {
     </main>
   );
 }
-
-createRoot(document.getElementById("root")!).render(<App />);

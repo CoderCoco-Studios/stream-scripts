@@ -25,11 +25,66 @@ Two facts about delivery shape the design:
 - The pages are for one person on the streaming machine, which may have no internet connection
   while streaming. Nothing the page shows may be fetched from outside, not fonts, icons or code.
 
+## One application
+
+The streamer opens one address, `http://localhost:7472/integrations/stream-scripts/`, named for the plugin and not for any one
+feature, and finds every
+feature of the plugin there. The interface is a single React application with a navigation bar and
+one section for each feature:
+
+| Section | Path | Shows |
+|---|---|---|
+| Standings | `/` (the application's root) | This month's top 5 and the full list (the opening section) |
+| Quiz | `/quiz` | The quiz's questions, categories and settings |
+| Settings | `/settings` | The `First?` placement reward's switch, title, cost and places |
+
+```
+ Stream Scripts   [ Standings ]  Quiz   Settings              ● up to date
+ ┌──────────────────────────────────────────────────────────────────────┐
+ │  the open section                                                    │
+ └──────────────────────────────────────────────────────────────────────┘
+```
+
+A section is a route inside the application with an ordinary path under the application's address
+(`/integrations/stream-scripts/quiz`), so switching sections does not reload the page, keeps what
+a person has typed in another section, and a section can be bookmarked. The application changes
+the path with the browser's history, so Back and Forward move between sections. An unknown path
+opens Standings. A new feature of the plugin is a new section here, with no change to the server.
+
+The page script registers one wildcard route under the prefix, so every path below the application's
+address answers the same HTML shell and the application decides what to show. The files and data
+(`app.js`, `app.css`, `data`, and the change routes) are registered first, so they are never taken
+by the wildcard, and section paths must not collide with them.
+
+Firebot lists a script's page in its own sidebar when the script registers a user-interface
+extension. The leaderboard service registers one page, named Stream Scripts, whose content is the
+application's address, so the streamer opens the application from inside Firebot as well as from a
+browser. When Firebot offers no such registration, the script registers nothing and the address in
+the script's description remains the way in.
+
+A script that registers routes chooses its own route prefix, so the application's address does not
+depend on which script serves it. The leaderboard service serves the application under the prefix
+`stream-scripts`, because it is the script every install has. A later script may take over serving
+it without changing the address. The leaderboard service keeps its other routes (`data`, `overlay`,
+`placement`) under `/integrations/leaderboard/`, and its old page address redirects to the
+application's Standings section.
+
+The application reaches the quiz through the quiz script's own routes under
+`/integrations/quiz/`, which are on the same origin, so the security policy below is unchanged and
+the quiz's change requests still pass the "from a page this server served" check. The quiz script
+serves no page of its own: its page address redirects to the application's Quiz section, so
+bookmarks and the links in the Firebot descriptions keep working. The two scripts stay separate
+installs. When the quiz script is not installed or not running, the Quiz section says so and the
+other sections are unaffected.
+
+The OBS overlay is not a section. OBS needs a bare page with a transparent background, so the
+overlay keeps its own address and bundle.
+
 ## The interface bundle
 
 A shared package, `web-ui/`, holds the interface: the theme, the components, and one
-React application per page. Its build produces, for each application, one JavaScript file and one
-stylesheet. A script's build embeds those two files as strings, so the finished script is still a
+React application for the streamer's sections and one for the overlay. Its build produces, for each application, one JavaScript file and one
+stylesheet. The leaderboard script's build embeds those files as strings, so the finished script is still a
 single file with no dependency on the repository at run time.
 
 The script answers three kinds of request under its route, each only from the streaming machine
@@ -73,11 +128,10 @@ generated files are not committed.
 
 ## Order of work
 
-1. The leaderboard standings page and the quiz page are being changed by the quiz work. The
-   interface work starts after that lands, so the two do not rewrite the same pages.
-2. The package, the theme and the serving mechanism come first, proved on the standings page.
-3. The quiz page moves to it next, its form posts becoming requests from the interface.
-4. The OBS overlay follows.
+1. The application shell, its navigation and the address routing, proved with the Standings section.
+2. The Settings section, then the Quiz section, each moved out of its former page.
+3. The quiz script's page address becomes a redirect, and its page code and bundle are removed.
+4. The OBS overlay is unchanged.
 
 ## The OBS overlay
 
@@ -101,6 +155,11 @@ the pages are server-built and need no script, and point here instead.
 | Components | shadcn/ui on Radix | A packaged component kit | The components are copied into the repository and themed freely, with accessible behaviour from Radix |
 | Delivery | Embedded in each script as strings | A folder of files beside the scripts; files fetched from a CDN | A release is only `.js` files, and the page must work offline |
 | Security policy | Own script and stylesheet only | Keep `unsafe-inline` for script | An allow-list of one origin keeps injected markup from running |
+| One address | One application at a plugin-named address, served by the leaderboard service, quiz reached on the same origin | Merge the quiz into the leaderboard script; a third script to host the application | Merging removes the choice to install them separately and is a much larger change; a third script adds an install for no gain |
+| Address name | `stream-scripts`, the plugin's name | `leaderboard`, the first feature's name | The application is not the leaderboard; a feature's name would mislead as features are added |
+| Opening from Firebot | A sidebar page that frames the application | A button in the script's settings; only the address in the description | The sidebar page is the supported place for a script's own screen and needs no new route |
+| Sections | Routes named by the address path, one wildcard route on the server | Routes named by the address fragment; a server route for each section | Paths are real addresses that the quiz's redirect and bookmarks can use, and a new section needs no server change; a fragment would need no wildcard but is not a route |
+| Quiz's old address | Redirects to the Quiz section | Keep serving the old page | Two pages for one feature drift apart |
 | Updating the view | The application polls `data` | Reloading the page; a push connection | A reload loses state such as an open form, and Firebot's route API answers requests only |
 | Fonts and icons | Bundled | Loaded from a font service | The page must work with no connection, and the policy names no outside host |
 | Build output | Generated at build, not committed | Committed | A committed bundle goes stale and makes review noisy |

@@ -1,14 +1,15 @@
-// The quiz's page on Firebot's web server, for the streamer to manage questions and settings.
+// The quiz's routes on Firebot's web server: the data and the changes the Stream Scripts page uses to manage
+// questions and settings. The page itself is served by the leaderboard service.
 import { randomUUID } from "node:crypto";
 import type { Question } from "./choose";
 import type { Quiz } from "./engine";
 import type { QuizData, RewardSetting } from "./model";
-import { PAGE_ASSETS } from "./assets";
 import { normalise } from "./text";
-import { VERSION } from "./version";
 
 export const ROUTE_PREFIX = "quiz";
 export const PAGE_ROOT = `/integrations/${ROUTE_PREFIX}/`;
+// Where the quiz's own page address sends the streamer.
+export const APP_QUIZ = "/integrations/stream-scripts/quiz";
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -225,28 +226,10 @@ export function pageData(quiz: Quiz) {
   };
 }
 
-// The shell that loads the interface, naming its script and stylesheet by this build's version.
-// @spec WUI-006
-function shell(): string {
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quiz</title>
-<link rel="stylesheet" href="app.css?v=${encodeURIComponent(VERSION)}">
-</head>
-<body>
-<div id="root"></div>
-<script src="app.js?v=${encodeURIComponent(VERSION)}"></script>
-</body>
-</html>`;
-}
-
 const reply = (response: PageResponse, status: number, headers: Record<string, string>, body = "") =>
   response.status(status).set({ ...HEADERS, ...headers }).send(body);
 
-// @spec QZ-051, QZ-052, QZ-053
+// @spec QZ-051, QZ-052, QZ-053, WUI-026
 export function registerPage(modules: PageModules | undefined, actions: PageActions): void {
   const register = (route: string, method: "GET" | "POST", handler: (request: PageRequest, response: PageResponse) => unknown) => {
     let registered = false;
@@ -263,17 +246,11 @@ export function registerPage(modules: PageModules | undefined, actions: PageActi
     }
     if (!registered) actions.log(`Firebot did not register the page route ${PAGE_ROOT}${route}.`);
   };
-  // The files are named by the build's version, so a release's copy never changes; a build in progress keeps the no-store default.
-  const immutable: Record<string, string> = VERSION === "0.0.0-dev" ? {} : { "Cache-Control": "max-age=31536000, immutable" };
   const json = (response: PageResponse, status: number, body: unknown) =>
     reply(response, status, { "Content-Type": "application/json; charset=utf-8" }, JSON.stringify(body));
-  register("", "GET", (_request, response) => reply(response, 200, { "Content-Type": "text/html; charset=utf-8" }, shell()));
-  register("app.js", "GET", (_request, response) =>
-    reply(response, 200, { "Content-Type": "text/javascript; charset=utf-8", ...immutable }, PAGE_ASSETS.js),
-  );
-  register("app.css", "GET", (_request, response) =>
-    reply(response, 200, { "Content-Type": "text/css; charset=utf-8", ...immutable }, PAGE_ASSETS.css),
-  );
+  // The page address opens the quiz section of the application.
+  // @spec WUI-026
+  register("", "GET", (_request, response) => reply(response, 302, { "Content-Type": "text/plain; charset=utf-8", Location: APP_QUIZ }));
   register("data", "GET", (_request, response) => json(response, 200, pageData(actions.quiz)));
   // A change answers with the new page data, or with why it was refused.
   // @spec QZ-057, WUI-017

@@ -82,7 +82,7 @@ disabled or enabled by a failure is corrected at the next stream event.
 
 ## Switching it on
 
-The streamer changes the settings on the Settings screen of the leaderboard page, and the page keeps them
+The streamer changes the settings in the Settings section of the Stream Scripts page, and the page keeps them
 in a small file in the service's data folder, `placement-rewards.json`. The file is the storage: a
 streamer who already made one by hand keeps their values, and the service reads it again each time
 it acts:
@@ -95,7 +95,7 @@ it acts:
 | `places` | `10` | How many viewers can take a place each stream |
 
 With the feature off or the file missing, the service does nothing to rewards, except that switching
-it off on the Settings screen disables the reward at once if the service made it. A streamer who
+it off in the Settings section disables the reward at once if the service made it. A streamer who
 already has a hand-made `First?` reward deletes it on Twitch once before switching it on, because
 Twitch does not allow two rewards with the same title. When a reward with the configured title
 exists but Firebot cannot change it, the service logs which title and does nothing else.
@@ -105,7 +105,7 @@ streamer deletes them on Twitch; the setup no longer reacts to them.
 
 ## Changing the settings on the page
 
-The standings page at `http://localhost:7472/integrations/leaderboard/` has a Settings screen with a
+The Settings section of the application at `http://localhost:7472/integrations/stream-scripts/settings` has a
 switch, the reward's title, its cost and the number of places. It reads the settings from the
 service and saves them back through a form request, as the quiz page does for its settings. The
 request is accepted only from the streaming machine and only from the page the service itself

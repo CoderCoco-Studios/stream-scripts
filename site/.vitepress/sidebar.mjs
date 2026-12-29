@@ -1,6 +1,7 @@
 // @spec SITE-002, SITE-003
 export default [
   { text: "Install", link: "/install" },
+  { text: "Stream Scripts page", link: "/app" },
   {
     text: "Leaderboard",
     items: [

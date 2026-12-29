@@ -136,6 +136,34 @@ describe("the pretend Firebot and actions", () => {
     expect(stage.state().reward.taken).toHaveLength(10);
   });
 
+  // @spec PRC-015
+  it("PRC-015: a second stream started without moving the clock still gives a viewer a place", async () => {
+    await stage.startStream();
+    const [amy] = names(1);
+    expect(await stage.redeem(amy)).toMatchObject({ ok: true, place: 1 });
+    await stage.endStream();
+    await stage.startStream();
+    expect(stage.state().reward.taken).toHaveLength(0);
+    expect(await stage.redeem(amy)).toMatchObject({ ok: true, place: 1 });
+  });
+
+  // @spec PRC-017
+  it("PRC-017: an action's chat is returned even when the chat log is full", async () => {
+    await stage.startStream();
+    const [amy] = names(1);
+    for (let count = 0; count < 520; count += 1) await stage.chat(amy, `line ${count}`);
+    const result = await stage.chat(amy, "the last one");
+    expect(result.ok && result.chat.some(({ text }) => text === "the last one")).toBe(true);
+  });
+
+  // @spec PRC-009
+  it("PRC-009: a wipe waits for an accepted action, so nothing is written after it", async () => {
+    const start = stage.startStream();
+    await stage.wipe();
+    await start;
+    expect(fs.existsSync(path.join(dataDir, "practice", "points.sqlite"))).toBe(false);
+  });
+
   // @spec PRC-020
   it("PRC-020: a viewer who has a place is refused a second one", async () => {
     await stage.startStream();

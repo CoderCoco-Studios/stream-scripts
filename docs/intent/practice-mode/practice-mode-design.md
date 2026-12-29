@@ -22,7 +22,8 @@ from the real script code, so what the streamer sees is what a stream would do.
 The scripts already receive Firebot's helpers (the live check, the chatter list, user lookups, chat
 sending, the clock) as arguments rather than reaching for them, and the quiz takes all its
 dependencies as one object. Practice mode therefore supplies a pretend Firebot to the real
-code. It changes no scoring rule and adds no branch to the scripts that asks "is this practice?".
+code. It changes no scoring rule, and the one place the scripts ask "is this a practice stage?" is the log: a
+practice run writes no log file (PRC-055). The scoring code is the code that runs on stream.
 
 Practice points never reach the real standings. They are kept in a folder of their own, shown
 on a screen that says plainly it is practice, and wiped with one button.
@@ -42,7 +43,7 @@ on a screen that says plainly it is practice, and wiped with one button.
 | Known Bots, excluded users | Settings are read from the real configuration; viewers are never Known Bots unless the streamer marks them |
 
 Anything practice mode cannot show without Twitch, such as a reward appearing on the Twitch
-channel page, still needs a live stream. The page says so.
+channel page, still needs Twitch: either a live stream or the Show and Hide buttons in Settings. The page says so.
 
 ## The practice stage
 
@@ -158,7 +159,7 @@ Practice, what each action does, and what still needs a real stream (see the tab
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |----------|--------|------------------------|-----------|
-| How to run without a stream | Give the real code a pretend Firebot | A "test mode" flag inside the scripts that changes their behaviour; a separate copy of the scoring | The scripts already take Firebot's helpers as arguments, so nothing needs a flag, and what is practised is what runs on stream |
+| How to run without a stream | Give the real code a pretend Firebot | A "test mode" flag inside the scripts that changes their behaviour; a separate copy of the scoring | The scripts already take Firebot's helpers as arguments, so scoring needs no flag (only the log asks whether it runs in practice), and what is practised is what runs on stream |
 | Where practice points go | A separate practice database in the service's data folder | The real database with a marker; a database in memory only | The real standings can never be touched; a folder survives a restart so a session can be resumed; wiping is deleting a folder |
 | Who runs the actions | The streamer from the web page, plus the same stage in tests | Automated scenarios only; a page only | The streamer asked to see features themselves; tests catch regressions without anyone clicking |
 | Time | A pretend clock moved by the streamer | Real time with a shortened timer; no clock | A 40-minute quiz round and a lurk minute pass in a click, with no waiting |

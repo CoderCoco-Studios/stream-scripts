@@ -1,7 +1,7 @@
 // The Practice section: a pretend stream for trying the leaderboard, the `First?` reward and the quiz with
 // no stream running. Everything here is practice: its points go to a list of their own.
 // @spec PRC-036, PRC-037, PRC-038, PRC-039
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LEADERBOARD, type PracticeAnswer, type PracticeResult, type PracticeState, type StandingsData } from "./api";
 import { Card } from "./components/card";
 import { Button, Input, Label } from "./components/form";
@@ -22,6 +22,8 @@ export function Practice({ active }: { active: boolean }) {
   const [category, setCategory] = useState("");
   const [wiping, setWiping] = useState(false);
   const [read, setRead] = useState(false);
+  const [failedRead, setFailedRead] = useState(false);
+  const acted = useRef(false);
 
   const apply = useCallback((answer: PracticeAnswer) => {
     setState(answer.active ? answer.state : undefined);
@@ -42,22 +44,28 @@ export function Practice({ active }: { active: boolean }) {
 
   // Read when the section is first opened.
   useEffect(() => {
-    if (!active || read) return;
+    if (!active || read || failedRead) return;
     setRead(true);
+    acted.current = false;
+    setProblem(undefined);
     fetch(`${LEADERBOARD}/practice`, { cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<PracticeAnswer>) : Promise.reject(new Error(String(response.status)))))
       .then((answer) => {
+        // An action the streamer took while this read was out is newer than the read.
+        if (acted.current) return;
         apply(answer);
         if (answer.active) void loadStandings();
       })
       .catch(() => {
-        setRead(false);
+        // Stays settled: reading again waits for the streamer to ask.
+        setFailedRead(true);
         setProblem("Practice could not be read.");
       });
-  }, [active, read, apply, loadStandings]);
+  }, [active, read, failedRead, apply, loadStandings]);
 
   const send = async (action: string, fields: Record<string, string | number | undefined> = {}): Promise<boolean> => {
     if (busy) return false;
+    acted.current = true;
     setBusy(true);
     setProblem(undefined);
     try {
@@ -79,12 +87,15 @@ export function Practice({ active }: { active: boolean }) {
   const submitChat = (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return;
-    void send("chat", { viewer: as, text }).then((sent) => sent && setText(""));
+    const sentText = text;
+    // Only what was sent is cleared; text typed while the send was out stays.
+    void send("chat", { viewer: as, text: sentText }).then((sent) => sent && setText((now) => (now === sentText ? "" : now)));
   };
   const addViewer = (event: FormEvent) => {
     event.preventDefault();
     if (!newName.trim()) return;
-    void send("add-viewer", { name: newName }).then((sent) => sent && setNewName(""));
+    const sentName = newName;
+    void send("add-viewer", { name: sentName }).then((sent) => sent && setNewName((now) => (now === sentName ? "" : now)));
   };
 
   return (
@@ -94,7 +105,14 @@ export function Practice({ active }: { active: boolean }) {
         <strong className="text-gold">Practice mode.</strong> Nothing here is real. Points go to a practice list, not your standings, and nothing is sent to Twitch.
         A reward appearing on your Twitch channel still needs a live stream, or the Show button in Settings.
       </div>
-      {problem && <p className="text-sm text-gold" role="status">{problem}</p>}
+      {problem && (
+        <p className="text-sm text-gold" role="status">
+          {problem}
+          {failedRead && (
+            <Button className="ml-3" variant="quiet" onClick={() => { setFailedRead(false); setRead(false); }}>Try again</Button>
+          )}
+        </p>
+      )}
       {!state ? (
         <Card className="max-w-xl p-6">
           <p className="mb-4 text-sm text-muted">

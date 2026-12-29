@@ -194,7 +194,10 @@ describe("showing the reward while offline", () => {
   it("PRC-050: hide disables it", async () => {
     on();
     await launch(true);
+    // Let the startup update finish first, so only the Hide request can disable the reward.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     reward.isEnabled = true;
+    update.mockClear();
     try {
       await post("placement-preview", { show: "false" });
       await vi.waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ id: "r1", isEnabled: false })));

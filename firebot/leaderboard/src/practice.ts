@@ -161,6 +161,8 @@ const practiceName = (name: string) => {
 export class PracticeStage {
   private viewers: Viewer[] = STARTING_VIEWERS.map((name) => viewerFor(`${PREFIX}${name}`));
   private chatLog: ChatLine[] = [];
+  // Every line ever logged, so an action can find its own lines even once the log is full.
+  private chatCount = 0;
   private live = false;
   private startedAt: number | undefined;
   private time: number;
@@ -249,6 +251,7 @@ export class PracticeStage {
 
   private log(from: string, text: string): void {
     this.chatLog.push({ at: this.time, from, text });
+    this.chatCount += 1;
     if (this.chatLog.length > 500) this.chatLog.splice(0, this.chatLog.length - 500);
   }
 
@@ -284,8 +287,13 @@ export class PracticeStage {
     return this.viewers.find((viewer) => viewer.name === name);
   }
 
+  // The lines logged since `since` lines had been logged in all.
+  private chatSince(since: number): ChatLine[] {
+    return this.chatLog.slice(Math.max(0, this.chatLog.length - (this.chatCount - since)));
+  }
+
   private fail(error: string, since: number): ActionResult {
-    return { ok: false, error, chat: this.chatLog.slice(since) };
+    return { ok: false, error, chat: this.chatSince(since) };
   }
 
   private async finish(since: number, before: Set<string>, who?: Viewer): Promise<ActionResult> {
@@ -296,7 +304,7 @@ export class PracticeStage {
       ok: true,
       points: added.reduce((sum, record) => sum + record.points, 0),
       ...(placed ? { place: placed.data.place as number } : {}),
-      chat: this.chatLog.slice(since),
+      chat: this.chatSince(since),
     };
   }
 
@@ -338,9 +346,13 @@ export class PracticeStage {
 
   // @spec PRC-015
   private async do_startStream(): Promise<ActionResult> {
-    const since = this.chatLog.length;
+    const since = this.chatCount;
     if (this.live) return this.fail("The stream is already live.", since);
     const before = this.ids();
+    // Real time moves on between streams. Pretend time only moves when asked, so a new stream starts
+    // after every earlier record: the places of the last stream do not count in this one.
+    const latest = this.records().reduce((last, record) => Math.max(last, Date.parse(record.at) || 0), 0);
+    if (latest >= this.time) this.time = latest + 1000;
     this.live = true;
     this.startedAt = this.time;
     const result = await this.call(this.eventOf("stream-online", { name: STREAMER.username, userId: STREAMER.userId }));
@@ -356,7 +368,7 @@ export class PracticeStage {
 
   // @spec PRC-016
   private async do_endStream(): Promise<ActionResult> {
-    const since = this.chatLog.length;
+    const since = this.chatCount;
     if (!this.live) return this.fail("The stream is not live.", since);
     const before = this.ids();
     const result = await this.call(this.eventOf("stream-offline", { name: STREAMER.username, userId: STREAMER.userId }));
@@ -372,7 +384,7 @@ export class PracticeStage {
 
   // @spec PRC-017
   private async do_chat(name: string, text: string): Promise<ActionResult> {
-    const since = this.chatLog.length;
+    const since = this.chatCount;
     const viewer = this.viewer(name);
     if (!viewer) return this.fail("That viewer is not in practice.", since);
     if (!this.live) return this.fail("Start the stream first.", since);
@@ -387,7 +399,7 @@ export class PracticeStage {
 
   // @spec PRC-018
   private async do_lurk(names: string[]): Promise<ActionResult> {
-    const since = this.chatLog.length;
+    const since = this.chatCount;
     if (!this.live) return this.fail("Start the stream first.", since);
     const chosen = names.map((name) => this.viewer(name));
     if (chosen.some((viewer) => !viewer)) return this.fail("That viewer is not in practice.", since);
@@ -413,7 +425,7 @@ export class PracticeStage {
 
   // @spec PRC-019, PRC-020, PRC-021, PRC-022
   private async do_redeem(name: string): Promise<ActionResult> {
-    const since = this.chatLog.length;
+    const since = this.chatCount;
     const viewer = this.viewer(name);
     if (!viewer) return this.fail("That viewer is not in practice.", since);
     if (!this.live) return this.fail("The reward is only open while the stream is live.", since);
@@ -433,7 +445,7 @@ export class PracticeStage {
 
   // @spec PRC-023
   private async do_redeemQuiz(name: string, text: string, rewardId: string): Promise<ActionResult> {
-    const since = this.chatLog.length;
+    const since = this.chatCount;
     const viewer = this.viewer(name);
     if (!viewer) return this.fail("That viewer is not in practice.", since);
     if (!this.quiz) return this.fail("The quiz is not running.", since);
@@ -442,19 +454,22 @@ export class PracticeStage {
     this.log(viewer.name, text);
     await this.quiz.onRedemption({ userId: viewer.userId, username: viewer.name, display: viewer.name, text, rewardId });
     await settle();
-    return { ok: true, points: 0, chat: this.chatLog.slice(since) };
+    return { ok: true, points: 0, chat: this.chatSince(since) };
   }
 
   // @spec PRC-024, PRC-047
   private async do_advance(minutes: number): Promise<ActionResult> {
-    const since = this.chatLog.length;
+    const since = this.chatCount;
     if (!MINUTE_CHOICES.includes(minutes)) return this.fail("Choose 1, 5, 10 or 40 minutes.", since);
     const before = this.ids();
     for (let minute = 0; minute < minutes; minute += 1) {
       const target = this.time + MINUTE;
       await this.runTimers(target);
       this.time = target;
-      if (this.live && this.viewers.some((viewer) => viewer.lurking)) await this.lurkRun();
+      if (this.live && this.viewers.some((viewer) => viewer.lurking)) {
+        const result = await this.lurkRun();
+        if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
+      }
     }
     return this.finish(since, before);
   }
@@ -553,11 +568,17 @@ export class PracticeStage {
   }
 
   // @spec PRC-009
-  async wipe(): Promise<void> {
+  wipe(): Promise<void> {
+    // Accepted actions finish first, so none of them writes into the folder after it is removed.
+    return this.enqueue(async () => this.doWipe());
+  }
+
+  private doWipe(): void {
     this.stopQuiz();
     this.live = false;
     this.startedAt = undefined;
     this.chatLog = [];
+    this.chatCount = 0;
     this.memory = { sqlite: (this.memory as { sqlite?: unknown }).sqlite };
     this.timers.clear();
     this.time = (this.options.now ?? Date.now)();

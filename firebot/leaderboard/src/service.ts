@@ -513,8 +513,11 @@ function registerPracticeRoutes(
   let creating: Promise<PracticeStage> | undefined;
   const open = async (): Promise<PracticeStage> => {
     if (stage) return stage;
-    creating ??= PracticeStage.create({ dataDir: dir, settings: () => readSettings(dir) }).then((made) => (stage = made));
-    return creating;
+    const mine = (creating ??= PracticeStage.create({ dataDir: dir, settings: () => readSettings(dir) }));
+    const made = await mine;
+    // Practice ended or wiped while this stage was still being made: the stage is not kept.
+    if (creating !== mine) return made;
+    return (stage ??= made);
   };
   const snapshot = () => (stage ? { active: true, state: stage.state() } : { active: false });
   const bad = (response: PageResponse, error: string) => send(response, 400, { error });

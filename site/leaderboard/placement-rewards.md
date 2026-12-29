@@ -7,20 +7,10 @@ It is off until you switch it on, and it needs the [leaderboard service](/leader
 ## Turn it on
 
 1. If you already made a reward on Twitch by hand with the title you will use (`First?` unless you set another `title`), delete it there. Twitch only lets the program that made a reward change it, so Firebot cannot change a reward you made by hand, and Twitch does not allow two rewards with the same title. The service logs the title of any reward it cannot change and leaves it alone. The old `First`, `Second` and `Third` rewards are not used any more: delete them on Twitch too, then import `leaderboard.firebotsetup` again and give the reward name `First?` (or your `title`) so its event records the redemptions. Importing replaces the events but does not delete rewards.
-2. In the Firebot profile's `script-data/leaderboard-service/` folder, create a file named `placement-rewards.json` containing:
+2. Open the leaderboard page in your browser at `http://localhost:7472/integrations/leaderboard/` and click **Settings**. Tick **Manage the reward**, check the title, cost and number of places, and click **Save**. The page only works on the machine Firebot runs on.
+3. Go live, or, if you already are, wait a moment: saving looks at the reward straight away. The service creates the reward the first time it needs it, limits it to the number of places per stream and one per viewer, and completes redemptions at once.
 
-```json
-{
-  "enabled": true,
-  "title": "First?",
-  "cost": 100,
-  "places": 10
-}
-```
-
-3. Go live. The service creates the reward the first time it needs it. It limits the reward to `places` redemptions per stream and one per viewer, and redemptions complete at once.
-
-`enabled` must be `true`. `title` is the reward's name, and must match the reward name you gave the setup (`First?` unless you changed it). `cost` is the channel points the reward costs, and `places` is how many viewers can take a place each stream. Anything missing or invalid falls back to the values above. The file is read each time the service acts, so a change applies from the next stream without restarting Firebot.
+`title` must match the reward name you gave the setup (`First?` unless you changed it). `cost` is the channel points the reward costs, and `places` is how many viewers can take a place each stream. Changing a value on the page changes the reward on Twitch too, and unticking **Manage the reward** hides it. The page keeps the settings in `placement-rewards.json` in the Firebot profile's `script-data/leaderboard-service/` folder, so a file you made by hand with `enabled`, `title`, `cost` and `places` shows up on the page as it is, and you can still edit the file; the service reads it each time it acts.
 
 ## What viewers see
 

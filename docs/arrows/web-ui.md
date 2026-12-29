@@ -15,7 +15,7 @@ The shared React interface for the pages Firebot serves, built once in `web-ui/`
 - docs/intent/web-ui/web-ui-design.md
 
 ### EARS
-- docs/intent/web-ui/web-ui-specs.md (18 specs, `WUI-*`)
+- docs/intent/web-ui/web-ui-specs.md (20 specs, `WUI-*`)
 
 ### Tests
 - firebot/leaderboard/test/service.test.ts (`WUI-006` to `WUI-010`, `WUI-018`)
@@ -36,6 +36,6 @@ The shared React interface for the pages Firebot serves, built once in `web-ui/`
 |---|---|---|---|---|
 | Delivery | WUI-001 to WUI-005 | 5 | 0 | 0 |
 | Serving | WUI-006 to WUI-011 | 6 | 0 | 0 |
-| Behaviour | WUI-012 to WUI-018 | 1 | 6 | 0 |
+| Behaviour | WUI-012 to WUI-020 | 3 | 6 | 0 |
 
-WUI-012 to WUI-017 are built and checked by hand in a browser, with no automated tests yet.
+WUI-012 to WUI-017 are built and checked by hand in a browser, with no automated tests yet. WUI-019 and WUI-020 were checked in a browser against a stand-in server, and the routes they call are tested (LBR-019 to LBR-027).

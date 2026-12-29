@@ -33,7 +33,7 @@ Open `http://localhost:7472/integrations/leaderboard/` in a browser.
 
 The page shows the top three viewers as cards and everyone below as a table. Two switches along
 the top choose this month or all time, and the top 5 or every viewer. The page refreshes itself
-every 10 seconds without reloading. It uses a dark theme, or a light one if your computer is set
+every 10 seconds without reloading. The **Settings** button opens the [First? reward settings](/leaderboard/placement-rewards). It uses a dark theme, or a light one if your computer is set
 to light. Nothing on it is loaded from the internet, so it works without a connection.
 
 If a refresh fails, the page keeps what it last showed and says it is out of date until the next

@@ -8,7 +8,7 @@ import type { Database, SqlJsStatic } from "sql.js";
 import { monthName, monthOf, monthSpan } from "./month";
 import { PAGE_ASSETS } from "./assets";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
-import { startPlacementRewards, type RewardModules } from "./rewards";
+import { checkSettings, readSettings, startPlacementRewards, writeSettings, type PlacementRewards, type RewardModules } from "./rewards";
 import { rankedViewers } from "./ranking";
 import {
   DATABASE_NAME,
@@ -32,6 +32,8 @@ interface Logger {
 interface PageRequest {
   headers?: Record<string, string | string[] | undefined>;
   query?: Record<string, unknown>;
+  body?: unknown;
+  on?: (event: string, listener: (chunk?: unknown) => void) => unknown;
   socket?: { remoteAddress?: string };
 }
 
@@ -274,10 +276,89 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
   (globalThis as unknown as Record<symbol, unknown>)[SERVICE_KEY] = handle;
   registerPages(runRequest.modules, owner, handle);
   // @spec LBR-015
+  let rewards: PlacementRewards | undefined;
   try {
-    startPlacementRewards(runRequest.modules, runRequest.scriptDataDir);
+    rewards = startPlacementRewards(runRequest.modules, runRequest.scriptDataDir);
   } catch (error) {
     owner.log("error", `The placement rewards did not start: ${String(error)}`);
+  }
+  registerPlacementRoutes(runRequest.modules, owner, runRequest.scriptDataDir, rewards);
+}
+
+// Whether a form was sent from the page this server itself served.
+// @spec LBR-021
+function fromOwnPage(request: PageRequest): boolean {
+  const header = (name: string) => {
+    const value = request.headers?.[name];
+    return typeof value === "string" ? value : undefined;
+  };
+  const host = header("host");
+  const from = header("origin") ?? header("referer");
+  if (!host || !from) return false;
+  try {
+    return new URL(from).host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+// A form body as Firebot's web server hands it over, or as the raw request carries it.
+function parseBody(request: PageRequest): Promise<Record<string, string>> {
+  const asForm = (source: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(source).map(([key, value]) => [key, Array.isArray(value) ? String(value[0]) : String(value ?? "")]));
+  if (request.body && typeof request.body === "object") return Promise.resolve(asForm(request.body as Record<string, unknown>));
+  return new Promise((resolve) => {
+    let raw = "";
+    request.on?.("data", (chunk) => (raw += String(chunk)));
+    request.on?.("end", () => resolve(asForm(Object.fromEntries(new URLSearchParams(raw)))));
+    if (!request.on) resolve({});
+  });
+}
+
+// The placement reward's settings for the page to show and change.
+// @spec LBR-019, LBR-020, LBR-021, LBR-022, LBR-023, LBR-024, LBR-025, LBR-026, LBR-027
+function registerPlacementRoutes(
+  modules: ServiceModules | undefined,
+  owner: Owner,
+  dir: string,
+  rewards: PlacementRewards | undefined,
+): void {
+  const headers = { "Content-Security-Policy": PAGE_POLICY, "Cache-Control": "no-store" };
+  const current = () => ({ ...readSettings(dir), available: !!rewards });
+  const send = (response: PageResponse, status: number, body: unknown) =>
+    response
+      .status(status)
+      .set({ ...headers, "Content-Type": typeof body === "string" ? "text/plain; charset=utf-8" : "application/json; charset=utf-8" })
+      .send(typeof body === "string" ? body : JSON.stringify(body));
+  const routes: [string, (request: PageRequest, response: PageResponse) => unknown][] = [
+    ["GET", (_request, response) => send(response, 200, current())],
+    [
+      "POST",
+      async (request, response) => {
+        if (!fromOwnPage(request)) return send(response, 403, "Forbidden");
+        const checked = checkSettings(await parseBody(request).catch(() => ({})));
+        if ("error" in checked) return send(response, 400, { error: checked.error });
+        const before = readSettings(dir);
+        if (!writeSettings(dir, checked.settings)) {
+          owner.log("error", "the placement reward settings could not be saved.");
+          return send(response, 400, { error: "The settings could not be saved." });
+        }
+        rewards?.saved(before.title);
+        return send(response, 200, current());
+      },
+    ],
+  ];
+  for (const [method, handler] of routes) {
+    let registered = false;
+    try {
+      registered = !!modules?.httpServer?.registerCustomRoute?.(ROUTE_PREFIX, "placement", method, (request, response) => {
+        if (!isLocal(request)) return send(response, 403, "Forbidden");
+        return handler(request, response);
+      });
+    } catch {
+      registered = false;
+    }
+    if (!registered) owner.log("error", `Firebot did not register the page route ${PAGE_ROOT}placement.`);
   }
 }
 

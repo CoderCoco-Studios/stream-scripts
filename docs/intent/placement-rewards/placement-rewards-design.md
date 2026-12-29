@@ -82,8 +82,10 @@ disabled or enabled by a failure is corrected at the next stream event.
 
 ## Switching it on
 
-The feature is controlled by a small settings file in the service's data folder,
-`placement-rewards.json`:
+The streamer changes the settings on the Settings screen of the leaderboard page, and the page keeps them
+in a small file in the service's data folder, `placement-rewards.json`. The file is the storage: a
+streamer who already made one by hand keeps their values, and the service reads it again each time
+it acts:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -92,13 +94,31 @@ The feature is controlled by a small settings file in the service's data folder,
 | `cost` | `100` | Channel points the reward costs |
 | `places` | `10` | How many viewers can take a place each stream |
 
-With the feature off or the file missing, the service does nothing to rewards. A streamer who
+With the feature off or the file missing, the service does nothing to rewards, except that switching
+it off on the Settings screen disables the reward at once if the service made it. A streamer who
 already has a hand-made `First?` reward deletes it on Twitch once before switching it on, because
 Twitch does not allow two rewards with the same title. When a reward with the configured title
 exists but Firebot cannot change it, the service logs which title and does nothing else.
 
 The First, Second and Third rewards of the earlier design are not removed by the service. The
 streamer deletes them on Twitch; the setup no longer reacts to them.
+
+## Changing the settings on the page
+
+The standings page at `http://localhost:7472/integrations/leaderboard/` has a Settings screen with a
+switch, the reward's title, its cost and the number of places. It reads the settings from the
+service and saves them back through a form request, as the quiz page does for its settings. The
+request is accepted only from the streaming machine and only from the page the service itself
+served, so another web page cannot change the settings. A value that is not valid is refused with a
+message and nothing is written.
+
+Saving also makes the service look at the reward again at once: while live, a newly switched-on
+reward is created and enabled, a changed cost, title or number of places is applied, and a switched-off
+reward is disabled. Nothing waits for the next stream event or a restart. The screen says so when
+Firebot does not offer channel point rewards to scripts.
+
+Settings the page does not offer stay in the file only as far as the file holds them: it holds just
+these four values.
 
 ## Build and delivery
 
@@ -119,6 +139,7 @@ manager that Firebot gives every script.
 | Number of places | A setting, default 10 | Fixed at 10 | It changes the reward's limit only; cheap to offer |
 | Places after the third | 50 points each | Same as third; nothing | A redemption costs channel points, so it should pay something, and less than the podium |
 | Hand-made rewards | Left alone, with a log line | Taking them over | Twitch only lets the creator change a reward |
+| Where the settings are changed | The leaderboard page, saved to the file | Firebot's own plugin settings window; editing the file by hand | A change applies at once with no restart, can be checked before it is saved, and sits beside the quiz settings; Firebot's window reads a script's settings only when Firebot starts |
 | Default | Off | On | An existing install may have a hand-made reward that would clash by title |
 
 ## Open Questions & Future Decisions

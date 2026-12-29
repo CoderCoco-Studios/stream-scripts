@@ -102,7 +102,7 @@ looking in the wrong place. The service creates the folder and file only when a 
 
 ## The page
 
-The service registers seven `GET` routes on Firebot's web server, under the prefix `leaderboard`:
+The service registers seven `GET` routes on Firebot's web server, under the prefix `leaderboard`, and the `placement` route in both methods:
 
 | Address | Answer |
 |---|---|
@@ -111,6 +111,7 @@ The service registers seven `GET` routes on Firebot's web server, under the pref
 | `/integrations/leaderboard/app.css` | The page's stylesheet |
 | `/integrations/leaderboard/overlay`, `overlay.js`, `overlay.css` | The [OBS overlay](../web-ui/web-ui-design.md#the-obs-overlay): this month's top 5 on a transparent background, from the same `data` |
 | `/integrations/leaderboard/data` | The standings, as JSON |
+| `/integrations/leaderboard/placement` | `GET` the placement reward's settings as JSON; `POST` a form to change them (see [placement rewards](../placement-rewards/placement-rewards-design.md#changing-the-settings-on-the-page)) |
 
 The page is a React interface built from the shared [web UI](../web-ui/web-ui-design.md) package
 and embedded in the service script. It fetches `data`, shows the standings as podium cards for

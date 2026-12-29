@@ -345,3 +345,84 @@ describe("failures", () => {
     expect(startPlacementRewards({ eventManager: { on: () => undefined }, twitchApi: {} }, dir, 0)).toBeUndefined();
   });
 });
+
+describe("after the settings are saved", () => {
+  const mine = (extra: Partial<FakeReward> = {}) => {
+    rewards.push({
+      id: "mine", title: "First?", cost: 100, isEnabled: true, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 }, ...extra,
+    });
+    manageable.add("mine");
+  };
+
+  // @spec LBR-025
+  it("applies a new cost and number of places while live, without a stream event", async () => {
+    on({ cost: 400, places: 3 });
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    expect(rewards[0]).toMatchObject({ cost: 400, maxPerStreamSetting: { maxPerStream: 3 } });
+  });
+
+  // @spec LBR-026
+  it("disables the reward when saved switched off, and creates nothing", async () => {
+    settings({ enabled: false });
+    live = true;
+    mine();
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(rewards[0]!.isEnabled).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-026
+  it("creates nothing when saved switched off and there is no reward", async () => {
+    settings({ enabled: false });
+    live = true;
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-027
+  it("renames the reward it made when the title is saved, and makes no second one", async () => {
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    on({ title: "Early bird" });
+    service.saved("First?");
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]!.title).toBe("Early bird");
+  });
+
+  // @spec LBR-025
+  it("keeps a reward disabled when saved switched on while the stream is offline", async () => {
+    on();
+    live = false;
+    mine({ isEnabled: false });
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(rewards[0]!.isEnabled).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-014
+  it("changes nothing after a save when it cannot tell whether the stream is live", async () => {
+    on();
+    live = "unknown";
+    mine({ isEnabled: false });
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(update).not.toHaveBeenCalled();
+  });
+});

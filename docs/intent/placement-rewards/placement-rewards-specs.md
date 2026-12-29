@@ -38,3 +38,15 @@ prefix: LBR
 - [x] **LBR-016**: When a redemption of the reward is recorded for a viewer, the leaderboard script shall give it the place after the number of placements already recorded since the stream went live, record the placement with that place, and award 500 points for place 1, 300 for place 2, 100 for place 3 and 50 for each later place.
 - [x] **LBR-017**: When the leaderboard script records a placement, it shall post one chat message from the bot account that names the viewer and their place.
 - [x] **LBR-018**: If the viewer already has a placement since the stream went live, then the leaderboard script shall record no placement and post no message.
+
+## Changing the settings on the page
+
+- [x] **LBR-019**: When Firebot launches the service, it shall register a GET route and a POST route named `placement` under the prefix `leaderboard`.
+- [x] **LBR-020**: When the GET route is requested, the service shall answer a JSON body holding `enabled`, `title`, `cost` and `places` as LBR-001 to LBR-003 read them, and `available`, which is true only when Firebot offers the service the channel point rewards API.
+- [x] **LBR-021**: If a request to either route is not from the streaming machine as LBS-022 and LBS-023 say, or a POST does not come from the page the service served, then the service shall answer `403` and change nothing.
+- [x] **LBR-022**: If a POST holds a `title` that is blank or longer than 45 characters, a `cost` that is not a whole number from 1 to 100000000, or `places` that is not a whole number from 1 to 1000, then the service shall answer `400` with a JSON `error` saying which setting, and shall write nothing.
+- [x] **LBR-023**: When a POST is valid, the service shall write `enabled`, `title`, `cost` and `places` to `placement-rewards.json`, replacing the file's earlier content, and shall answer the same body as LBR-020.
+- [x] **LBR-024**: If the file cannot be written, then the service shall answer `400` with a JSON `error` saying the settings could not be saved.
+- [x] **LBR-025**: When a POST is saved with `enabled` true, the service shall act as LBR-009 says without waiting for a stream event.
+- [x] **LBR-026**: When a POST is saved with `enabled` false, the service shall disable the reward when Firebot can change it, and shall create nothing.
+- [x] **LBR-027**: When the title changes and the stream is live, the service shall rename the reward it made under the old title, and shall not create a second reward.

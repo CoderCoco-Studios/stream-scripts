@@ -55,3 +55,13 @@ export interface QuizPageData {
   questions: QuizQuestion[];
   settings: QuizSettings;
 }
+
+// The shape of the `placement` route's answer.
+// @spec WUI-019
+export interface PlacementSettings {
+  enabled: boolean;
+  title: string;
+  cost: number;
+  places: number;
+  available: boolean;
+}

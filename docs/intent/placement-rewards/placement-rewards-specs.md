@@ -9,9 +9,9 @@ prefix: LBR
 ## Settings
 
 - [x] **LBR-001**: The service shall read `placement-rewards.json` from its own data folder, holding `enabled`, `title` (a non-blank string), `cost` (a positive whole number) and `places` (a whole number from 1 to 1000).
-- [x] **LBR-002**: While `placement-rewards.json` is missing, unreadable, or has `enabled` other than `true`, the service shall make no Twitch reward call.
+- [x] **LBR-002**: While `placement-rewards.json` is missing, unreadable, or has `enabled` other than `true`, the service shall make no Twitch reward call, except that LBR-026 may disable the reward once when the settings are saved switched off.
 - [x] **LBR-003**: Where a setting is missing or invalid, the service shall use its default: title `First?`, cost 100 and 10 places.
-- [x] **LBR-004**: The service shall read the settings again each time it acts, so that a change applies from the next stream event without restarting Firebot.
+- [x] **LBR-004**: The service shall read the settings again each time it acts, so that a change applies from the next stream event, or when the settings are saved on the page, without restarting Firebot.
 
 ## The reward
 
@@ -49,4 +49,4 @@ prefix: LBR
 - [x] **LBR-024**: If the file cannot be written, then the service shall answer `400` with a JSON `error` saying the settings could not be saved.
 - [x] **LBR-025**: When a POST is saved with `enabled` true, the service shall act as LBR-009 says without waiting for a stream event.
 - [x] **LBR-026**: When a POST is saved with `enabled` false, the service shall disable the reward when Firebot can change it, and shall create nothing.
-- [x] **LBR-027**: When the title changes and the stream is live, the service shall rename the reward it made under the old title, and shall not create a second reward.
+- [x] **LBR-027**: When the title changes and the stream is live, the service shall rename the reward it made, whichever title it has and whether the reward is shown or switched off, and shall not create a second reward.

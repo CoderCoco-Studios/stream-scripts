@@ -120,6 +120,8 @@ type RewardsApi = NonNullable<NonNullable<RewardModules["twitchApi"]>["channelRe
 
 export class PlacementRewards {
   private chain: Promise<void> = Promise.resolve();
+  // The reward the service last found or made, followed by its id through renames.
+  private known: { id: string } | undefined;
 
   constructor(
     private readonly modules: RewardModules,
@@ -177,8 +179,10 @@ export class PlacementRewards {
       }
     }
     const showing = live && settings.enabled;
-    const found = await this.find(api, settings, showing, saved?.saved);
-    if (!found) return;
+    const result = await this.find(api, settings, showing, saved?.saved);
+    if (!result) return;
+    const { reward: found, keepTitle } = result;
+    this.known = { id: found.id };
     // @spec LBR-008, LBR-011, LBR-026
     const wanted: Reward = showing
       ? {
@@ -190,7 +194,7 @@ export class PlacementRewards {
           maxPerStreamSetting: { isEnabled: true, maxPerStream: settings.places },
           maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
         }
-      : { ...found, isEnabled: false };
+      : { ...found, title: keepTitle ? found.title : settings.title, isEnabled: false };
     if (JSON.stringify(wanted) === JSON.stringify(found)) return;
     await this.change(api, wanted);
   }
@@ -198,7 +202,12 @@ export class PlacementRewards {
   // The reward, creating it while live; undefined when it is missing or Firebot cannot change it.
   // Null when Twitch could not be asked.
   // @spec LBR-005, LBR-006, LBR-007
-  private async find(api: RewardsApi, settings: Settings, create: boolean, renamedFrom?: string): Promise<Reward | undefined | null> {
+  private async find(
+    api: RewardsApi,
+    settings: Settings,
+    create: boolean,
+    renamedFrom?: string,
+  ): Promise<{ reward: Reward; keepTitle: boolean } | undefined | null> {
     const all = await api.getCustomChannelRewards!();
     const mine = await api.getCustomChannelRewards!(true);
     if (!all || !mine) {
@@ -208,14 +217,19 @@ export class PlacementRewards {
     const { title } = settings;
     const existing = all.find((reward) => sameTitle(reward.title, title));
     const changeable = existing && mine.find((reward) => reward.id === existing.id);
+    // The reward the service made, followed by its id, or else by the title the streamer has just changed.
+    const knownId = this.known?.id;
+    const before =
+      mine.find((reward) => reward.id === knownId) ??
+      (renamedFrom && !sameTitle(renamedFrom, title) ? mine.find((reward) => sameTitle(reward.title, renamedFrom)) : undefined);
+    // While it is not shown, the reward the service made is the one to switch off, whatever the new title is.
+    if (!create && before && before.id !== existing?.id) return { reward: before, keepTitle: !!existing };
     if (existing && !changeable) {
       this.log("warn", `Placement rewards: "${title}" was not made by Firebot, so it cannot be changed. Delete it on Twitch to let the service make it.`);
       return undefined;
     }
-    if (changeable) return changeable;
-    // A reward the service made under the title the streamer has just changed.
-    const before = renamedFrom && !sameTitle(renamedFrom, title) ? mine.find((reward) => sameTitle(reward.title, renamedFrom)) : undefined;
-    if (before) return before;
+    if (changeable) return { reward: changeable, keepTitle: false };
+    if (before) return { reward: before, keepTitle: false };
     if (!create) return undefined;
     const made = await api.createCustomChannelReward!({
       title,
@@ -231,7 +245,7 @@ export class PlacementRewards {
       globalCooldownSetting: { isEnabled: false, globalCooldownSeconds: 0 },
     });
     if (!made) this.log("warn", `Placement rewards: Twitch did not create "${title}".`);
-    return made ?? undefined;
+    return made ? { reward: made, keepTitle: false } : undefined;
   }
 
   // @spec LBR-013

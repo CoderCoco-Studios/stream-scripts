@@ -132,7 +132,8 @@ streaming machine. Anything else gets a plain `403` with no leaderboard data and
 
 ### Reading
 
-Every route only calls `read`. It never records or repairs anything, and writes nothing, with one
+Every route only calls `read`, except a `POST` to `placement`, which writes the placement reward
+settings file and nothing else. A route never records or repairs anything and writes nothing, with one
 exception: when a read is the service's first load and the folder holds only a JSON history, that
 load imports it, as any first call does. With no history, `data` holds no viewers. A read that
 fails gets a `503` JSON answer that says the leaderboard could not be read; the failure is logged

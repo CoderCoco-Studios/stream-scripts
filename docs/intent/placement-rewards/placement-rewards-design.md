@@ -117,6 +117,11 @@ reward is created and enabled, a changed cost, title or number of places is appl
 reward is disabled. Nothing waits for the next stream event or a restart. The screen says so when
 Firebot does not offer channel point rewards to scripts.
 
+The service remembers the reward it made by its id, so a title saved several times in a row, or
+saved while the reward is switched off or the stream is offline, renames that one reward each time.
+Switching it on later never makes a second one. Saving switched off disables the reward the service
+made even when another reward already has the new title, and leaves that title alone.
+
 Settings the page does not offer stay in the file only as far as the file holds them: it holds just
 these four values.
 

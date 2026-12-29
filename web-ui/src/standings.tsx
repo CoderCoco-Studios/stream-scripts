@@ -111,6 +111,7 @@ function Settings() {
         <p className="mb-3 text-sm text-gold" role="status">Firebot is not offering channel point rewards to scripts, so the reward cannot be managed from here.</p>
       )}
       <form onSubmit={submit}>
+        <fieldset disabled={busy || !saved} className="min-w-0 border-0 p-0">
         <Check label="Manage the reward (create it while live, hide it when offline)" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
         <Label htmlFor="title">Reward title</Label>
         <Input id="title" value={form.title} onChange={set("title")} maxLength={45} required />
@@ -118,6 +119,7 @@ function Settings() {
         <Input id="cost" type="number" min={1} value={form.cost} onChange={set("cost")} required />
         <Label htmlFor="places">Places per stream</Label>
         <Input id="places" type="number" min={1} max={1000} value={form.places} onChange={set("places")} required />
+        </fieldset>
         <div className="mt-4 flex items-center gap-3">
           <Button type="submit" disabled={busy || !saved}>Save</Button>
           {message && <span className={cn("text-sm", message.error ? "text-gold" : "text-muted")} role="status">{message.text}</span>}

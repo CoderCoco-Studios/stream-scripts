@@ -357,10 +357,13 @@ describe("after the settings are saved", () => {
 
   // @spec LBR-025
   it("applies a new cost and number of places while live, without a stream event", async () => {
-    on({ cost: 400, places: 3 });
+    on();
     live = true;
     mine();
     const service = start();
+    await service.idle();
+    on({ cost: 400, places: 3 });
+    service.saved("First?");
     await service.idle();
     expect(rewards[0]).toMatchObject({ cost: 400, maxPerStreamSetting: { maxPerStream: 3 } });
   });
@@ -424,5 +427,55 @@ describe("after the settings are saved", () => {
     service.saved("First?");
     await service.idle();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-027
+  it("renames the one reward through saves queued behind each other, and makes no second one", async () => {
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    on({ title: "Early bird" });
+    service.saved("First?");
+    on({ title: "Front row" });
+    service.saved("Early bird");
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]!.title).toBe("Front row");
+  });
+
+  // @spec LBR-027
+  it("renames the reward while it is switched off, so switching it on later makes no second one", async () => {
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    on({ title: "Early bird", enabled: false });
+    service.saved("First?");
+    await service.idle();
+    expect(rewards[0]).toMatchObject({ title: "Early bird", isEnabled: false });
+    on({ title: "Early bird" });
+    service.saved("Early bird");
+    await service.idle();
+    expect(create).not.toHaveBeenCalled();
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]).toMatchObject({ title: "Early bird", isEnabled: true });
+  });
+
+  // @spec LBR-026
+  it("switches off the reward it made when the new title is one another reward already has", async () => {
+    settings({ enabled: false, title: "Early bird" });
+    live = true;
+    mine();
+    rewards.push({ id: "other", title: "Early bird", cost: 100, isEnabled: true, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true });
+    manageable.add("other");
+    const service = start();
+    service.saved("First?");
+    await service.idle();
+    expect(rewards.find((r) => r.id === "mine")).toMatchObject({ title: "First?", isEnabled: false });
+    expect(rewards.find((r) => r.id === "other")!.isEnabled).toBe(true);
   });
 });

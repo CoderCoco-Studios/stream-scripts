@@ -15,7 +15,7 @@ Each script's own daily log files, shared by the countdown, leaderboard, service
 - docs/intent/logging/logging-design.md
 
 ### EARS
-- docs/intent/logging/logging-specs.md (12 specs, `LOG-*`)
+- docs/intent/logging/logging-specs.md (13 specs, `LOG-*`)
 
 ### Tests
 - none yet
@@ -26,4 +26,4 @@ Each script's own daily log files, shared by the countdown, leaderboard, service
 ## Work Required
 
 ### Must Fix
-1. Approve the design and specs, then write tests and code (LOG-001 to LOG-012)
+1. Approve the design and specs, then write tests and code (LOG-001 to LOG-013)

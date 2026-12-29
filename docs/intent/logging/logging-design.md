@@ -35,7 +35,7 @@ Firebot's log and Logs view. Info lines go only to the files, which keeps Firebo
 
 - Start: each script's version and the settings it uses (never a secret).
 - Each fallback that was silent: the live check failing, the chatters list failing or timing out, the Known Bot check failing, a settings file that could not be read.
-- Points awarded and `First?` places: the kind, the place or amount and the reason, never a name or id.
+- Every award of points, whatever its kind: the kind, the points, the place or other detail that decided them, and the reason, never a name or id. Each awarding component states this in its own specs (`LB-122`, `LBS-038`, `QZ-059`, `LBR-028`), following the rule in LOG-007.
 - Quiz rounds starting and ending, with the question's difficulty and category and how it ended.
 - Countdown start, replacement and finish.
 

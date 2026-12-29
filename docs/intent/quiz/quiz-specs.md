@@ -100,3 +100,4 @@ These belong to other segments and are listed so the cascade is visible. They ge
 
 - **Leaderboard (`LB`)**: `quiz` counts as points earned by playing, so it counts towards the giveaway (`PLAY_TYPES` in `giveaway.ts`).
 - **Leaderboard service (`LBS`)**: The standings page lists quiz points in their own column, and the standings page takes on the same look as the quiz page.
+- [ ] **QZ-059**: When a round is won, the quiz shall log the points as [LOG-007](../logging/logging-specs.md) says: kind `quiz`, the points, the stars and the seconds the answer took, with no viewer name or id.

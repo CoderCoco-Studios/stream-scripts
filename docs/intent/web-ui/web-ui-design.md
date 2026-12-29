@@ -56,6 +56,12 @@ address answers the same HTML shell and the application decides what to show. Th
 (`app.js`, `app.css`, `data`, and the change routes) are registered first, so they are never taken
 by the wildcard, and section paths must not collide with them.
 
+Firebot lists a script's page in its own sidebar when the script registers a user-interface
+extension. The leaderboard service registers one page, named Stream Scripts, whose content is the
+application's address, so the streamer opens the application from inside Firebot as well as from a
+browser. When Firebot offers no such registration, the script registers nothing and the address in
+the script's description remains the way in.
+
 A script that registers routes chooses its own route prefix, so the application's address does not
 depend on which script serves it. The leaderboard service serves the application under the prefix
 `stream-scripts`, because it is the script every install has. A later script may take over serving
@@ -151,6 +157,7 @@ the pages are server-built and need no script, and point here instead.
 | Security policy | Own script and stylesheet only | Keep `unsafe-inline` for script | An allow-list of one origin keeps injected markup from running |
 | One address | One application at a plugin-named address, served by the leaderboard service, quiz reached on the same origin | Merge the quiz into the leaderboard script; a third script to host the application | Merging removes the choice to install them separately and is a much larger change; a third script adds an install for no gain |
 | Address name | `stream-scripts`, the plugin's name | `leaderboard`, the first feature's name | The application is not the leaderboard; a feature's name would mislead as features are added |
+| Opening from Firebot | A sidebar page that frames the application | A button in the script's settings; only the address in the description | The sidebar page is the supported place for a script's own screen and needs no new route |
 | Sections | Routes named by the address path, one wildcard route on the server | Routes named by the address fragment; a server route for each section | Paths are real addresses that the quiz's redirect and bookmarks can use, and a new section needs no server change; a fragment would need no wildcard but is not a route |
 | Quiz's old address | Redirects to the Quiz section | Keep serving the old page | Two pages for one feature drift apart |
 | Updating the view | The application polls `data` | Reloading the page; a push connection | A reload loses state such as an open form, and Firebot's route API answers requests only |

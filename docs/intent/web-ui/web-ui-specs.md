@@ -34,6 +34,7 @@ prefix: WUI
 - [ ] **WUI-027**: If the quiz script's data route does not answer, then the Quiz section shall say that the quiz is not installed or not running, and the other sections shall keep working.
 - [ ] **WUI-028**: The overlay shall keep its own address, page and bundle, outside the application.
 - [ ] **WUI-029**: When a request comes from the streaming machine for any path below the application's address that is not a file, `data` or a change route, the leaderboard service shall answer with the application's HTML shell, so that every section can be opened directly by its address.
+- [ ] **WUI-030**: When the leaderboard service starts and Firebot offers user-interface extensions to scripts, the service shall register one sidebar page, Stream Scripts, that shows the application's address, and when Firebot does not, the service shall carry on without it.
 
 ## Behaviour
 

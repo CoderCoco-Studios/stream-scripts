@@ -22,3 +22,9 @@ It is off until you switch it on, and it needs the [leaderboard service](/leader
 The first viewer to redeem earns 500 points, the second 300, the third 100, and the rest 50 each. The bot posts a message such as `@viewer you came number 4! +50 points`.
 
 If a viewer redeems a second time in the same stream, Twitch refuses it and gives them their channel points back, so nobody pays for a place they cannot get. If Firebot restarts mid-stream, nothing needs rebuilding: Twitch keeps counting. If Twitch refuses a change to the reward, the service tries three times and then logs it; it is corrected at the next stream start or end.
+
+## Look at the reward while offline
+
+The reward is only on your channel while you are live. To look at it without going live, click **Show on Twitch now** under the settings, and **Hide** when you are done. Save your settings first, and switch **Manage the reward** on: showing only works for a reward the service manages. Showing uses the cost and places you saved, and creates the reward if it does not exist yet.
+
+While it is shown, it is the real reward: any viewer can see it, and a redemption earns real points. Whether Twitch lets viewers redeem while you are offline is up to Twitch. The next time your stream goes offline the service hides the reward again, and the next time it goes online the service shows it again. To try the reward without touching Twitch at all, use [practice mode](/leaderboard/practice-mode).

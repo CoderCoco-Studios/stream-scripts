@@ -70,3 +70,35 @@ export interface PlacementSettings {
   places: number;
   available: boolean;
 }
+
+// The shapes the `practice` routes answer. A stage exists only after it is begun.
+// @spec PRC-033, PRC-034
+export interface PracticeChatLine {
+  at: number;
+  from: string; // a viewer's name, or "bot"
+  text: string;
+}
+
+export interface PracticeViewer {
+  name: string;
+  bot: boolean;
+  lurking: boolean;
+}
+
+export interface PracticeState {
+  live: boolean;
+  time: number;
+  viewers: PracticeViewer[];
+  chat: PracticeChatLine[];
+  reward: { enabled: boolean; title: string; cost: number; places: number; taken: { name: string; place: number; points: number }[] };
+  quiz?: { rewards: { id: string; name: string; stars: number }[]; open?: { question: string; stars: number; category: string } };
+}
+
+export type PracticeResult = { ok: true; points: number; place?: number } | { ok: false; error: string };
+
+export interface PracticeAnswer {
+  active: boolean;
+  state?: PracticeState;
+  result?: PracticeResult;
+  error?: string;
+}

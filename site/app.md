@@ -1,6 +1,6 @@
 # Stream Scripts page
 
-The Stream Scripts page is one place in your browser for everything the plugin has a screen for. It has a bar along the top with the sections **Standings**, **Quiz** and **Settings**, and clicking one switches to it without reloading the page. Each section has its own address, so you can bookmark it, and your browser's Back and Forward buttons move between sections.
+The Stream Scripts page is one place in your browser for everything the plugin has a screen for. It has a bar along the top with the sections **Standings**, **Quiz**, **Practice** and **Settings**, and clicking one switches to it without reloading the page. Each section has its own address, so you can bookmark it, and your browser's Back and Forward buttons move between sections.
 
 ## Open it
 
@@ -16,7 +16,8 @@ On Firebot versions that let a script add its own page, the service also adds a 
 |---|---|---|
 | Standings | `/integrations/stream-scripts/` | This month's top viewers and everyone's points, see [Standings page](/leaderboard/standings-page) |
 | Quiz | `/integrations/stream-scripts/quiz` | Your own questions, the quiz settings and the quiz rewards, see [Quiz page](/quiz/manage-page) |
-| Settings | `/integrations/stream-scripts/settings` | The `First?` reward, see [Placement rewards](/leaderboard/placement-rewards) |
+| Practice | `/integrations/stream-scripts/practice` | A pretend stream for trying the leaderboard, `First?` and the quiz, see [Practice mode](/leaderboard/practice-mode) |
+| Settings | `/integrations/stream-scripts/settings` | The `First?` reward and its Show and Hide buttons, see [Placement rewards](/leaderboard/placement-rewards) |
 
 Only the section you have open asks for fresh data, and what you have typed into a section is still there when you come back to it. If a section cannot reach its script, the other sections keep working. The Quiz section says that the quiz is not installed or not running when the [quiz script](/quiz/) is missing.
 

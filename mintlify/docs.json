@@ -12,6 +12,7 @@
               "leaderboard/index",
               "leaderboard/points",
               "leaderboard/placement-rewards",
+              "leaderboard/practice-mode",
               "leaderboard/fishing",
               "leaderboard/giveaway",
               "leaderboard/ending-a-stream",

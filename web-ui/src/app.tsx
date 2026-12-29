@@ -6,6 +6,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { pathOf, SECTIONS, sectionOf, type Section } from "./route";
 import { cn } from "./lib";
+import { Practice } from "./practice";
 import { Quiz } from "./quiz";
 import { Settings, Standings } from "./standings";
 
@@ -62,6 +63,7 @@ function App() {
       </nav>
       <div hidden={section !== "standings"}><Standings active={section === "standings"} /></div>
       <div hidden={section !== "quiz"}><Quiz active={section === "quiz"} /></div>
+      <div hidden={section !== "practice"}><Practice active={section === "practice"} /></div>
       <div hidden={section !== "settings"}><Settings active={section === "settings"} /></div>
     </>
   );

@@ -36,10 +36,11 @@ one section for each feature:
 |---|---|---|
 | Standings | `/` (the application's root) | This month's top 5 and the full list (the opening section) |
 | Quiz | `/quiz` | The quiz's questions, categories and settings |
-| Settings | `/settings` | The `First?` placement reward's switch, title, cost and places |
+| Practice | `/practice` | A pretend stream for trying the leaderboard, `First?` and the quiz (see [practice mode](../practice-mode/practice-mode-design.md)) |
+| Settings | `/settings` | The `First?` placement reward's switch, title, cost and places, and buttons to show or hide it on Twitch |
 
 ```
- Stream Scripts   [ Standings ]  Quiz   Settings              ● up to date
+ Stream Scripts   [ Standings ]  Quiz   Practice   Settings              ● up to date
  ┌──────────────────────────────────────────────────────────────────────┐
  │  the open section                                                    │
  └──────────────────────────────────────────────────────────────────────┘

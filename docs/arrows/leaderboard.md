@@ -1,6 +1,6 @@
 # Arrow: leaderboard
 
-The Firebot script that awards points for first, second and third redemptions, for chatting during a stream, for being in chat while it is live, for watch and sub streaks, for LurkBaits fishing catches, and for subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.
+The Firebot script that awards points for the first viewers to redeem `First?`, for chatting during a stream, for being in chat while it is live, for watch and sub streaks, for LurkBaits fishing catches, and for subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.
 
 ## Status
 

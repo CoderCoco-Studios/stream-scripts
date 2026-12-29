@@ -4,39 +4,37 @@ prefix: LBR
 
 # Placement rewards specs
 
-"The service" is the leaderboard service, the startup script `leaderboard-service.js`. "A place reward" is one of the three channel point rewards, titled by the settings for place 1, 2 and 3. "Managed" means created by Firebot's Twitch connection, which is the only kind the service can change. "Redeemed" means Twitch reports the reward out of stock, which a reward with a limit of one per stream is once it has been redeemed this stream.
+"The service" is the leaderboard service, the startup script `leaderboard-service.js`. "The reward" is the one channel point reward titled by the settings, `First?` by default. "Managed" means created by Firebot's Twitch connection, which is the only kind the service can change. "Places" is the number of viewers who can take a place each stream.
 
 ## Settings
 
-- [x] **LBR-001**: The service shall read `placement-rewards.json` from its own data folder, holding `enabled`, `titles` (three strings) and `costs` (three positive whole numbers).
+- [x] **LBR-001**: The service shall read `placement-rewards.json` from its own data folder, holding `enabled`, `title` (a non-blank string), `cost` (a positive whole number) and `places` (a whole number from 1 to 1000).
 - [x] **LBR-002**: While `placement-rewards.json` is missing, unreadable, or has `enabled` other than `true`, the service shall make no Twitch reward call.
-- [x] **LBR-003**: Where a setting is missing or invalid, the service shall use its default: titles `First`, `Second` and `Third`, costs 100, 100 and 100.
-- [x] **LBR-004**: The service shall read the settings again each time it acts, so that a change applies from the next stream or redemption without restarting Firebot.
+- [x] **LBR-003**: Where a setting is missing or invalid, the service shall use its default: title `First?`, cost 100 and 10 places.
+- [x] **LBR-004**: The service shall read the settings again each time it acts, so that a change applies from the next stream event without restarting Firebot.
 
-## Creating the rewards
+## The reward
 
-- [x] **LBR-005**: When the service acts, it shall find each place reward by its title among the rewards Firebot can change, and shall create each one that is missing.
-- [x] **LBR-006**: The service shall create each place reward with its configured cost, a limit of one redemption per stream, and redemptions that skip the request queue.
-- [x] **LBR-007**: Where a reward with a place's title exists that Firebot cannot change, the service shall log that title and shall change nothing for that place.
-
-## Which place is open
-
-- [x] **LBR-008**: While the stream is live, the service shall leave open the first place that is not redeemed and every place before it shall be sold out, where open is enabled and not paused.
-- [x] **LBR-009**: While the stream is live, the service shall leave each place after the open one enabled and paused.
-- [x] **LBR-010**: While every place is redeemed, the service shall leave all three enabled and unpaused, and Twitch's limit shall show them sold out.
-- [x] **LBR-011**: While the stream is not live, the service shall leave all three place rewards disabled.
-- [x] **LBR-012**: The service shall work out which places are redeemed from whether Twitch reports each reward in stock and not from anything it remembers.
+- [x] **LBR-005**: When the service acts, it shall find the reward by its title among the rewards Firebot can change, and shall create it when it is missing and the stream is live.
+- [x] **LBR-006**: The service shall create the reward with its configured cost, a limit of `places` redemptions per stream, a limit of one redemption per viewer per stream, and redemptions that skip the request queue.
+- [x] **LBR-007**: Where a reward with the configured title exists that Firebot cannot change, the service shall log that title and shall change nothing.
+- [x] **LBR-008**: When the service acts while the stream is live and the reward's limit per stream is not `places`, or its limit per viewer per stream is not one, the service shall set those limits.
 
 ## When it acts
 
-- [x] **LBR-013**: When Firebot starts the service and the stream is live, the service shall create what is missing and set each place as LBR-008 to LBR-010 say.
-- [x] **LBR-014**: When the Stream Online event is raised, the service shall create what is missing, open the first place and pause the others.
-- [x] **LBR-015**: When a redemption event is raised for a place reward, the service shall set the places again as LBR-008 to LBR-010 say, counting that reward as redeemed even when Twitch does not yet report it out of stock.
-- [x] **LBR-016**: When the Stream Offline event is raised, the service shall disable all three place rewards.
-- [x] **LBR-017**: Where a redemption event is for a reward that is not a place reward, the service shall do nothing.
+- [x] **LBR-009**: When Firebot starts the service and the stream is live, the service shall create the reward if it is missing, enable it and set its limits as LBR-008 says.
+- [x] **LBR-010**: When the Stream Online event is raised, the service shall do as LBR-009 says.
+- [x] **LBR-011**: When the Stream Offline event is raised, the service shall disable the reward.
+- [x] **LBR-012**: The service shall not pause the reward, and shall change it on no event other than Stream Online, Stream Offline and its own start.
 
 ## Failures
 
-- [x] **LBR-018**: If Twitch refuses a change or does not answer, the service shall try it up to three times and then log it, and shall not open a place that is not the first unredeemed one.
-- [x] **LBR-019**: If the service cannot tell whether the stream is live, it shall make no change to the rewards.
-- [x] **LBR-020**: A fault while managing the rewards shall not stop the service from owning the history or serving the page.
+- [x] **LBR-013**: If Twitch refuses a change or does not answer, the service shall try it up to three times and then log it.
+- [x] **LBR-014**: If the service cannot tell whether the stream is live, it shall make no change to the reward.
+- [x] **LBR-015**: A fault while managing the reward shall not stop the service from owning the history or serving the page.
+
+## The place a viewer gets
+
+- [x] **LBR-016**: When a redemption of the reward is recorded for a viewer, the leaderboard script shall give it the place after the number of placements already recorded since the stream went live, record the placement with that place, and award 500 points for place 1, 300 for place 2, 100 for place 3 and 50 for each later place.
+- [x] **LBR-017**: When the leaderboard script records a placement, it shall post one chat message from the bot account that names the viewer and their place.
+- [x] **LBR-018**: If the viewer already has a placement since the stream went live, then the leaderboard script shall record no placement and post no message.

@@ -172,3 +172,38 @@ export function endSession(db: Database, now: Date, sessionId?: string): { winne
 export function announcement(winner: string): string {
   return `🏆 ${winner} chatted the most this stream and earns ${TOP_CHATTER_POINTS} points!`;
 }
+
+const PLACEMENT_POINTS = [500, 300, 100];
+const LATER_PLACEMENT_POINTS = 50;
+
+export const placementPoints = (place: number) => PLACEMENT_POINTS[place - 1] ?? LATER_PLACEMENT_POINTS;
+
+// When this stream began: the time Firebot said it went live, else the open session's start, else
+// the longest a session lasts before it expires.
+function streamSince(db: Database, now: Date): number {
+  const live = row(db, "SELECT live_since FROM stream_online")?.[0];
+  if (typeof live === "string" && !Number.isNaN(Date.parse(live))) return Date.parse(live);
+  const session = row(db, "SELECT started_at FROM stream_sessions WHERE ended_at IS NULL ORDER BY rowid DESC")?.[0];
+  if (typeof session === "string" && !Number.isNaN(Date.parse(session))) return Date.parse(session);
+  return now.getTime() - EXPIRES_AFTER_MS;
+}
+
+// Records a viewer's redemption of the placement reward and returns their place, or undefined when
+// the viewer already has a place this stream.
+// @spec LBR-016, LBR-018
+export function placeViewer(db: Database, viewer: Chatter, now: Date, redemptionId?: string): number | undefined {
+  const since = new Date(streamSince(db, now)).toISOString();
+  const count = (extra: string, values: SqlValue[] = []) =>
+    row(db, `SELECT count(*) FROM points WHERE type = 'placement' AND at >= ? ${extra}`, [since, ...values])![0] as number;
+  if (count("AND user_id = ?", [viewer.userId]) > 0) return undefined;
+  const place = count("") + 1;
+  insertRecord(db, {
+    id: randomUUID(),
+    userId: viewer.userId,
+    user: viewer.name,
+    at: now.toISOString(),
+    points: placementPoints(place),
+    data: { type: "placement", place, ...(redemptionId ? { redemptionId } : {}) },
+  });
+  return place;
+}

@@ -5,11 +5,9 @@ Only needed if you do not import the setup file.
 1. Turn on custom scripts in Settings > Scripts.
 2. Copy the built file into the scripts folder.
 3. In OBS, create a text source for the leaderboard (e.g. `Leaderboard`).
-4. Create three channel point rewards, for first, second and third. In each reward's Twitch
-   settings, limit it to one redemption per stream; the script records every redemption Firebot
+4. Create a channel point reward called `First?`. In its Twitch settings, limit it to 10 redemptions per stream and one per viewer; the script records every redemption Firebot
    sends it.
-5. Give each reward one **Run Custom Script** effect. Pick `leaderboard.js`, set **Place** to `1`,
-   `2` or `3` to match the reward, and set **Text source name** to the exact OBS text source name.
+5. Give the reward one **Run Custom Script** effect. Pick `leaderboard.js`, set **Place** to `1`, and set **Text source name** to the exact OBS text source name.
 6. Create a `!leaderboard` command with the same effect and **Place** `0`. It posts the
    leaderboard in chat from the bot account and refreshes the OBS source. Leave **Text source
    name** empty to leave OBS alone.

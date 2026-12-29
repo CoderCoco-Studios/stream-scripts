@@ -1,7 +1,6 @@
 # Firebot leaderboard
 
-Awards points to viewers who redeem channel point rewards for being first, second or third to a
-stream, who are first to chat or chat the most, who stay in chat while you are live, who keep a
+Awards points to viewers who redeem channel point rewards for being among the first 10 to redeem `First?` in a stream, who are first to chat or chat the most, who stay in chat while you are live, who keep a
 watch or sub streak going, who catch fish in LurkBaits, who win a [quiz](../quiz/README.md) question, or who support the channel with subs, gifted subs, bits and raids, and
 shows a top 5, all-time or for this month, in an OBS text source and in
 chat. At the end of a month it can draw giveaway winners: the top 3 and one random viewer, from
@@ -26,4 +25,4 @@ The output is `dist/leaderboard.js` and `dist/leaderboard-service.js`, the start
 [standings page](https://coder-coco.mintlify.app/stream-scripts/leaderboard/standings-page) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page](https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page)).
 On Firebot 5.67 and later the installer registers `leaderboard-service.js` as a startup script. On 5.66 and earlier, add it by hand; the page above covers that too.
 
-The service can also create the first, second and third place rewards and open them one at a time; see [placement rewards](https://coder-coco.mintlify.app/stream-scripts/leaderboard/placement-rewards) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/placement-rewards](https://codercoco-studios.github.io/stream-scripts/leaderboard/placement-rewards)).
+The service can also create the `First?` reward, open to the first 10 viewers of each stream,; see [placement rewards](https://coder-coco.mintlify.app/stream-scripts/leaderboard/placement-rewards) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/placement-rewards](https://codercoco-studios.github.io/stream-scripts/leaderboard/placement-rewards)).

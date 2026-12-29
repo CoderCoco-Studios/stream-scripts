@@ -130,7 +130,7 @@ function isRecord(value: unknown): value is PointRecord {
   if (typeof data.type !== "string" || !data.type) return false;
   if (data.type !== "placement") return true;
   return (
-    [1, 2, 3].includes(data.place as number) &&
+    Number.isInteger(data.place) && (data.place as number) >= 1 &&
     (data.redemptionId === undefined || typeof data.redemptionId === "string")
   );
 }

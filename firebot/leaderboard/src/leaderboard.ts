@@ -45,6 +45,8 @@ import {
   countMessage,
   currentSession,
   endSession,
+  placeViewer,
+  placementPoints,
   forgetStreamStarted,
   isDue,
   justStartedAt,
@@ -119,14 +121,13 @@ export interface ParameterDefinition {
   options?: Record<string, string>;
 }
 
-const POINTS: Record<number, number> = { 1: 500, 2: 300, 3: 100 };
 const NO_POINTS = "No points yet";
 
 export function getScriptManifest() {
   return {
     name: LEADERBOARD_SCRIPT_NAME,
     description:
-      "Awards points for first, second and third redemptions, chatting, lurking, fishing, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
+      "Awards points for the first viewers to redeem First?, chatting, lurking, fishing, streaks, subs, gifts, bits and raids, shows an all-time or monthly leaderboard, and draws a monthly giveaway.",
     author: "me",
     version: VERSION,
   };
@@ -139,7 +140,7 @@ export function getDefaultParameters(): Record<keyof LeaderboardParams, Paramete
       type: "number",
       default: 0,
       title: "Place",
-      description: "1, 2 or 3 records that placement. 0 only shows the leaderboard. Ignored on events",
+      description: "1, 2 or 3 records a redemption of the First? reward, and the script works out the place. 0 only shows the leaderboard. Ignored on events",
     },
     sourceName: {
       type: "string",
@@ -218,34 +219,31 @@ function redemptionPlace({ trigger, parameters }: RunRequest): number | undefine
   return place && place > 0 ? place : undefined;
 }
 
-// @spec LB-001, LB-002, LB-003, LB-004, LB-121
-function recordPlacement(sqlite: SqlJsStatic, runRequest: RunRequest, place: number): void {
+// Records the viewer's place in this stream and returns the chat message that tells them, or
+// undefined when nothing was recorded. The place is counted here, in order of arrival.
+// @spec LB-001, LB-002, LB-003, LB-004, LB-121, LBR-016, LBR-017, LBR-018
+function recordPlacement(sqlite: SqlJsStatic, runRequest: RunRequest): string | undefined {
   const { scriptDataDir, trigger } = runRequest;
   const { eventData = {} } = trigger.metadata;
   const fromEvent = trigger.type === "event";
   // Only a Twitch redemption event may place; any other event is not a redemption.
-  if (fromEvent ? !redemptionPlace(runRequest) : trigger.type !== "channel_reward") return;
+  if (fromEvent ? !redemptionPlace(runRequest) : trigger.type !== "channel_reward") return undefined;
   // An event run is checked for the accounts that earn nothing; a reward run is not.
   const viewer = fromEvent ? chatterOf(runRequest) : undefined;
-  if (fromEvent && (!viewer || isFishingBot(runRequest, trigger.metadata.username))) return;
+  if (fromEvent && (!viewer || isFishingBot(runRequest, trigger.metadata.username))) return undefined;
   const userId = viewer?.userId ?? trigger.metadata.userId;
-  if (!userId) return;
+  if (!userId) return undefined;
   const redemptionId = trigger.metadata.redemptionId ?? (eventData.redemptionId as string | undefined);
   if (redemptionId && readStore(sqlite, scriptDataDir, (db) => hasRedemption(db, redemptionId))) {
-    return;
+    return undefined;
   }
-
-  appendRecords(sqlite, scriptDataDir, [
-    {
-      id: randomUUID(),
-      userId,
-      user: viewer?.name ?? (trigger.metadata.userDisplayName || trigger.metadata.username),
-      at: new Date().toISOString(),
-      points: POINTS[place],
-      data: { type: "placement", place, ...(redemptionId ? { redemptionId } : {}) },
-    },
-  ]);
+  const name = viewer?.name ?? (trigger.metadata.userDisplayName || trigger.metadata.username);
+  const place = updateStore(sqlite, scriptDataDir, (db) => placeViewer(db, { userId, name }, new Date(), redemptionId));
+  return place === undefined ? undefined : placementMessage(name, place);
 }
+
+// @spec LBR-017
+const placementMessage = (name: string, place: number) => `🏁 @${name} you came number ${place}! +${placementPoints(place)} points`;
 
 // A simulated or manually fired event keeps the Twitch source but has the trigger type "manual".
 function isTwitchEvent({ type, metadata }: RunRequest["trigger"]): boolean {
@@ -798,9 +796,10 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
 
   // The only await: from here on nothing yields, so two runs cannot interleave.
   const sqlite = await openTimed(measurements);
+  let placed: string | undefined;
   const { board, records } = timed(measurements, () => {
     if (place) {
-      recordPlacement(sqlite, runRequest, place);
+      placed = recordPlacement(sqlite, runRequest);
     } else if (fromEvent) {
       recordEvent(sqlite, runRequest);
     }
@@ -810,6 +809,7 @@ async function performLeaderboard(runRequest: RunRequest, measurements: Measurem
 
   const effects = obsEffects(runRequest, board);
   if (place === 0) effects.push(botMessage(chatText(board)));
+  if (placed) effects.push(botMessage(placed));
   return { success: true, effects };
 }
 

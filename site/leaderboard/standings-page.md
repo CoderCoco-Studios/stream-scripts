@@ -46,7 +46,7 @@ The table's columns add up the kinds of record:
 
 | Column | Records |
 |---|---|
-| Placements | First, second and third place redemptions |
+| Placements | `First?` redemptions, the first, second and third place counts first |
 | Chat | First chatters and the top chatter |
 | Lurk | Lurk points |
 | Fishing | LurkBaits catches |

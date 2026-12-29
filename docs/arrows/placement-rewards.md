@@ -1,10 +1,10 @@
 # Arrow: placement-rewards
 
-The part of the leaderboard service that creates the first, second and third place channel point rewards and opens one place at a time while the stream is live.
+The part of the leaderboard service that creates the one `First?` channel point reward and shows it while the stream is live, and the script's counting of each viewer's place.
 
 ## Status
 
-**MAPPED** — sampled 2026-12-16. Unit-tested against a fake Twitch rewards API; not yet run in a live Firebot.
+**MAPPED** — sampled 2026-12-29. Unit-tested against a fake Twitch rewards API; not yet run in a live Firebot.
 
 ## References
 
@@ -15,7 +15,7 @@ The part of the leaderboard service that creates the first, second and third pla
 - docs/intent/placement-rewards/placement-rewards-design.md
 
 ### EARS
-- docs/intent/placement-rewards/placement-rewards-specs.md (20 specs, `LBR-*`)
+- docs/intent/placement-rewards/placement-rewards-specs.md (18 specs, `LBR-*`)
 
 ### Tests
 - firebot/leaderboard/test/rewards.test.ts (`LBR-*`)
@@ -28,15 +28,17 @@ The part of the leaderboard service that creates the first, second and third pla
 ### Code
 - firebot/leaderboard/src/rewards.ts
 - firebot/leaderboard/src/service.ts (starts it)
+- firebot/leaderboard/src/session.ts (`placeViewer`, LBR-016 and LBR-018) and src/leaderboard.ts (LBR-017)
 
 ## Architecture
 
-**Purpose:** Keep the three place rewards in order, so a place cannot be redeemed before the one before it.
+**Purpose:** Offer one reward to the first viewers of each stream, and tell each viewer their place only after they redeem.
 
 **Key Components:**
 1. Settings — `placement-rewards.json` in the service's data folder, read each time the service acts
-2. Reconciler — lists the rewards, creates missing ones, and sets each place open, paused or disabled from Twitch's in-stock state
-3. Event handler — acts on Stream Online, Stream Offline and redemption events from Firebot's event manager, one change at a time
+2. Reconciler — finds or creates the reward, sets its limits and enables it while live, disables it otherwise
+3. Event handler — acts on Stream Online and Stream Offline events from Firebot's event manager, one change at a time
+4. Placement — the leaderboard script counts the viewer's place since the stream went live and posts it
 
 **Depends on:** leaderboard-service (the startup script it runs inside).
 
@@ -45,7 +47,7 @@ The part of the leaderboard service that creates the first, second and third pla
 | Category | Spec IDs | Implemented | Deferred | Gaps |
 |----------|----------|-------------|----------|------|
 | Settings | LBR-001 to LBR-004 | 4 | 0 | 0 |
-| Creating the rewards | LBR-005 to LBR-007 | 3 | 0 | 0 |
-| Which place is open | LBR-008 to LBR-012 | 5 | 0 | 0 |
-| When it acts | LBR-013 to LBR-017 | 5 | 0 | 0 |
-| Failures | LBR-018 to LBR-020 | 3 | 0 | 0 |
+| The reward | LBR-005 to LBR-008 | 4 | 0 | 0 |
+| When it acts | LBR-009 to LBR-012 | 4 | 0 | 0 |
+| Failures | LBR-013 to LBR-015 | 3 | 0 | 0 |
+| The place a viewer gets | LBR-016 to LBR-018 | 3 | 0 | 0 |

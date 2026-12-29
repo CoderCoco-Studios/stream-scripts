@@ -1,7 +1,6 @@
 # Leaderboard setup
 
-Awards points to viewers who redeem channel point rewards for being first, second or third to a
-stream, who are first to chat or chat the most, who stay in chat while you are live, who keep a
+Awards points to viewers who redeem channel point rewards for being among the first 10 to redeem `First?` in a stream, who are first to chat or chat the most, who stay in chat while you are live, who keep a
 watch or sub streak going, who catch fish in LurkBaits, or who support the channel with subs, gifted subs, bits and raids, and
 shows a top 5, all-time or for this month, in an OBS text source and in
 chat. At the end of a month it can draw giveaway winners: the top 3 and one random viewer, from
@@ -27,15 +26,12 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
    **File > Firebot Setups > Import Firebot Setup...** and choose the installed file. The
    installer has already asked the setup's questions: the OBS text source name,
    the usernames to exclude from chat points, lurk points and the giveaway, the account that
-   announces [LurkBaits catches](/leaderboard/fishing), and the names of your first, second and
-   third place rewards. If you import the downloaded file
-   yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, the reward names
-   as `First`, `Second` and `Third`, and the other two can stay empty.
-6. Create three channel point rewards on Twitch for first, second and third place, and limit each
-   to one redemption per stream in its Twitch settings. The setup cannot create rewards, but it
-   does the rest: each place has an event that runs when the reward with the name you gave is
-   redeemed, so there is nothing to paste into the rewards. Optionally, the leaderboard service can
-   [create the three rewards and open them one at a time](/leaderboard/placement-rewards). If you pasted the leaderboard effect
+   announces [LurkBaits catches](/leaderboard/fishing), and the name of your `First?` reward. If you import the downloaded file
+   yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, the reward name
+   as `First?`, and the other two can stay empty.
+6. Create a channel point reward on Twitch named as you answered the setup's reward question (`First?` by default), limited to 10 redemptions per stream and one per viewer in its Twitch settings. The setup cannot create rewards, but it
+   does the rest: an event runs when the reward with the name you gave is redeemed, so there is nothing to paste into the rewards. If you used an earlier version with First, Second and Third rewards, delete those rewards on Twitch and import the setup again: importing replaces the events but never deletes rewards, so the old ones would stay on Twitch with no event to record them. Optionally, the leaderboard service can
+   [create the reward and manage it for you](/leaderboard/placement-rewards). If you pasted the leaderboard effect
    into a reward under an earlier version, remove it, or that reward awards twice.
 7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
 8. Optional: the startup script `leaderboard-service.js` shows the standings in a browser and
@@ -45,7 +41,7 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
 
 | Imported | What it does |
 |---|---|
-| 22 events | Chat points, fishing points, stream start and end, ending the stream when you raid out, watch streaks, subs, gifts, cheers, power-ups and raids, six channel point redemption events that note who can [win the giveaway](/leaderboard/giveaway#who-can-win), and one per reward place, which award the points for first, second and third |
+| 20 events | Chat points, fishing points, stream start and end, ending the stream when you raid out, watch streaks, subs, gifts, cheers, power-ups and raids, six channel point redemption events that note who can [win the giveaway](/leaderboard/giveaway#who-can-win), and one for the `First?` reward, which awards the points for each place |
 | 1 timer | Lurk points, every minute while you are live |
 | `!leaderboard` | All-time top 5 in chat; refreshes OBS |
 | `!monthly` | This month's top 5 in chat; leaves OBS alone |

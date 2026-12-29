@@ -7,110 +7,122 @@ prefix: LBR
 
 ## Context and Design Philosophy
 
-A viewer earns points for being first, second or third to redeem a channel point reward (see the
-[leaderboard design](../leaderboard/leaderboard-design.md)). Today the streamer creates the three
-rewards on Twitch by hand, and nothing stops a viewer redeeming Second before First has been
-taken, which makes the place meaningless.
+A viewer earns points for being among the first to redeem a channel point reward (see the
+[leaderboard design](../leaderboard/leaderboard-design.md)). The streamer offers one reward, titled
+`First?`, that is open to a fixed number of viewers each stream, by default 10. A viewer does not
+know which place they will get: they redeem, and only then are told their place and what it earned.
+
+A single reward replaces a ladder of three. There is nothing to open in turn, nothing to pause and
+nothing to hide when a place is taken, so a viewer is never kept from redeeming by a reward that
+has been removed or paused. The only moving parts are the reward's limits, which Twitch enforces
+before a redemption happens, and the place, which is counted when the redemption arrives.
 
 The leaderboard service already runs for as long as Firebot does, so it also looks after the
-three rewards: it creates them, offers only the next place that is open, and closes all three
-when the stream is not live. A viewer sees First as redeemable and Second and Third as paused,
-so they can see what is coming and cannot take a place out of turn.
+reward: it creates it, shows it while the stream is live and hides it otherwise. The reward is made
+and changed through Firebot's own Twitch connection, which is the only way Twitch allows it to be
+changed. A reward the streamer made by hand in Twitch cannot be changed by Firebot, so the service
+never touches one.
 
-The rewards are made and changed through Firebot's own Twitch connection, which is the only way
-Twitch allows them to be changed. A reward the streamer made by hand in Twitch cannot be changed
-by Firebot, so the service never touches one.
+## The reward
 
-## Which rewards
+One reward, titled `First?`. The title is what the leaderboard's redemption event is filtered on
+(the setup default is `First?`). It is created once and then kept, and it is found again by its
+title among the rewards Firebot is allowed to change.
 
-Three rewards, named First, Second and Third. The name is the reward's title on Twitch and is
-what the leaderboard's reward events are filtered on, so the names are those events' reward name
-answers (the setup defaults are `First`, `Second` and `Third`).
+It is created with two limits and a skipped queue:
 
-Each reward is created once and then kept. The service creates a reward that is missing, and finds
-an existing one by its title among the rewards Firebot is allowed to change. Each is created with
-a limit of one redemption per stream, so a place can never be taken twice in a stream and the
-limit resets itself at the next stream. Each skips the redemption queue, so a redemption is
-completed at once and nothing waits for the streamer to accept it.
+| Setting on Twitch | Value | Why |
+|---|---|---|
+| Limit per stream | The number of places, default 10 | Twitch marks the reward sold out when the places are taken, and the limit resets itself at the next stream |
+| Limit per viewer per stream | 1 | Twitch refuses a second redemption by the same viewer in the same stream and returns their channel points, so the leaderboard never has to refuse one |
+| Skip the redemption queue | On | A redemption is completed at once and nothing waits for the streamer to accept it |
 
-## Which place is open
+When the number of places in the settings changes, the service sets the reward's limit to match the
+next time it acts.
 
-| Stream state | First | Second | Third |
-|---|---|---|---|
-| Offline | Disabled | Disabled | Disabled |
-| Live, nothing redeemed | Open | Paused | Paused |
-| Live, First redeemed | Sold out | Open | Paused |
-| Live, First and Second redeemed | Sold out | Sold out | Open |
-| Live, all redeemed | Sold out | Sold out | Sold out |
+## Which place a viewer gets
 
-Open is enabled and not paused. Paused is enabled and paused, so viewers see it greyed out.
-Disabled hides the reward. Sold out is the state Twitch gives a reward that has reached its limit
-of one redemption per stream.
+The place is the viewer's order among the redemptions of the reward in the current stream session
+(the session that first-chat points and the top chatter already use): the first redemption is place
+1, the next place 2, and so on. The leaderboard script works it out when the redemption event
+arrives and records it with the session it belongs to.
 
-The service works the state out from Twitch, not from memory. A reward that has reached its limit
-of one per stream is out of stock, which says that its place is taken, and the first place still
-in stock is the open one. When a redemption event arrives, the service counts that event's reward
-as taken even if Twitch has not yet marked it out of stock. When Firebot restarts in the middle of
-a stream, the service therefore opens the right place again.
+| Place | Points |
+|---|---|
+| 1 | 500 |
+| 2 | 300 |
+| 3 | 100 |
+| 4 and later | 50 |
 
-## When it acts
+The viewer is told their place in chat when it is recorded, in one message from the bot account that
+names them and the place. Nobody is told a place before they redeem, because nothing about the
+reward says which place is next.
+
+A viewer holds at most one place per stream session. Twitch's limit per viewer already ensures it
+for the reward the service made, and the script checks it again, so that a hand-made reward without
+that limit cannot pay a viewer twice: a second redemption by a viewer who already has a place in the
+session earns nothing and is not announced. The same holds for a redemption beyond the number of
+places.
+
+## When the service acts
 
 | When | What the service does |
 |---|---|
-| Firebot starts, and the stream is live | Create missing rewards, then set each place's state from whether it is in stock |
-| Stream online | Create missing rewards, then open First and pause the others |
-| A redemption of one of the three rewards | Open the place after it, if that place has not been redeemed |
-| Stream offline | Disable all three |
+| Firebot starts, and the stream is live | Create the reward if it is missing, enable it and set its limits |
+| Stream online | The same |
+| Stream offline | Disable the reward |
 
-The service learns of a stream going online or offline and of a redemption from the events
-Firebot already raises for them, and does not wait on the leaderboard script.
+The service learns of the stream going online or offline from the events Firebot already raises for
+them and does not wait on the leaderboard script. It does not watch redemptions: the limits above
+keep the reward correct on their own, including across a Firebot restart in the middle of a stream.
 
-Two viewers redeeming the same place at the same moment is settled by Twitch's limit of one per
-stream: it accepts one and refuses the other, and the refused viewer's points are returned. A
-place is opened only after the one before it has been redeemed, so no one can reach Second ahead
-of First.
-
-When Twitch refuses a change, the service tries again a few times and then logs it. A place left
-paused after a failure opens at the next redemption event or the next stream. It is never opened
-early.
+When Twitch refuses a change, the service tries again a few times and then logs it. A reward left
+disabled or enabled by a failure is corrected at the next stream event.
 
 ## Switching it on
 
-The service has no parameters, so the feature is controlled by a small settings file in the
-service's data folder, `placement-rewards.json`:
+The feature is controlled by a small settings file in the service's data folder,
+`placement-rewards.json`:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `enabled` | `false` | Whether the service manages the rewards at all |
-| `titles` | `First`, `Second`, `Third` | The three reward titles |
-| `costs` | `100`, `100`, `100` | Channel points each reward costs |
+| `enabled` | `false` | Whether the service manages the reward at all |
+| `title` | `First?` | The reward's title |
+| `cost` | `100` | Channel points the reward costs |
+| `places` | `10` | How many viewers can take a place each stream |
 
 With the feature off or the file missing, the service does nothing to rewards. A streamer who
-already has hand-made First, Second and Third rewards deletes them on Twitch once before
-switching it on, because Twitch does not allow two rewards with the same title. When a reward
-with a configured title exists but Firebot cannot change it, the service logs which title and does
-nothing else.
+already has a hand-made `First?` reward deletes it on Twitch once before switching it on, because
+Twitch does not allow two rewards with the same title. When a reward with the configured title
+exists but Firebot cannot change it, the service logs which title and does nothing else.
+
+The First, Second and Third rewards of the earlier design are not removed by the service. The
+streamer deletes them on Twitch; the setup no longer reacts to them.
 
 ## Build and delivery
 
-The code is part of `firebot/leaderboard/src/service.ts` and its modules, built into
-`leaderboard-service.js`. It uses the Twitch channel rewards API and the event manager that
-Firebot gives every script.
+The reward management is part of `firebot/leaderboard/src/service.ts` and its modules, built into
+`leaderboard-service.js`. Working out the place and telling the viewer belongs to the leaderboard
+script (see the leaderboard design). The service uses the Twitch channel rewards API and the event
+manager that Firebot gives every script.
 
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |----------|--------|------------------------|-----------|
-| Hide taken places by | Keeping each reward and pausing it until its turn | Deleting each reward when redeemed and creating all three each stream | Viewers see what is coming, nothing is lost between a delete and a create, and the state can be rebuilt from Twitch after a restart |
-| Out-of-order and double redemption | Twitch's limit of one per stream, and opening a place only after the one before | Checking and refunding in the script | Twitch enforces it before the redemption happens, so there is no race for the script to lose |
-| Where it runs | The leaderboard service | The leaderboard script | Firebot loads the script afresh for each event, so it cannot hold a reward's state between events or retry |
-| State comes from | Whether Twitch reports each reward in stock | The service's own memory | A restart mid-stream must open the right place |
+| Number of rewards | One, `First?` | Three rewards opened in turn | Nothing is paused, hidden or removed, so a viewer is never unable to redeem; the service no longer follows redemptions |
+| Revealing the place | Only after redeeming | Showing which place is open | The place is not known until the redemption is counted, and the surprise is the point |
+| Rejecting a second redemption in a stream | Twitch's limit of one per viewer per stream | A per-stream check in the script alone | Twitch refuses it before it happens and returns the points; the script check is only a guard for rewards without the limit |
+| Closing when full | Twitch's limit per stream | The service pausing or disabling the reward | Twitch does it at the moment of the last redemption, with no race |
+| Where the place is counted | The leaderboard script, per stream session | The service | The script already records the placement and owns the session |
+| Number of places | A setting, default 10 | Fixed at 10 | It changes the reward's limit only; cheap to offer |
+| Places after the third | 50 points each | Same as third; nothing | A redemption costs channel points, so it should pay something, and less than the podium |
 | Hand-made rewards | Left alone, with a log line | Taking them over | Twitch only lets the creator change a reward |
-| Default | Off | On | An existing install has hand-made rewards that would clash by title |
+| Default | Off | On | An existing install may have a hand-made reward that would clash by title |
 
 ## Open Questions & Future Decisions
 
 ### Open
-1. Whether the switch, titles and costs belong in a settings file, or somewhere in Firebot.
-2. Whether the rewards should be on by default for a new install.
-3. The cost of each place, and a description shown to viewers.
+1. The points for places 4 and later (50 is proposed), and whether they belong in the settings file.
+2. Whether a viewer is told their place in chat, or in some other way.
+3. The cost of the reward, and a description shown to viewers.

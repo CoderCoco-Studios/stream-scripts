@@ -25,7 +25,7 @@ Everything in it is practice. Its points go to a list of their own, never to you
 
 The page shows the practice chat, who took each `First?` place, and the practice standings. The `First?` panel uses your real title, cost and number of places from [Settings](/leaderboard/placement-rewards). It shows how the reward would run even when it is switched off there.
 
-The quiz appears in practice when the [quiz](/quiz) is installed and running. Practice uses a copy of your questions and settings, so nothing you practise changes the real quiz's winners or its list of asked questions.
+The quiz appears in practice when the [quiz](/quiz/) is installed and running. Practice uses a copy of your questions and settings, so nothing you practise changes the real quiz's winners or its list of asked questions.
 
 ## What practice cannot show
 

@@ -56,8 +56,8 @@ export function Practice({ active }: { active: boolean }) {
       });
   }, [active, read, apply, loadStandings]);
 
-  const send = async (action: string, fields: Record<string, string | number | undefined> = {}) => {
-    if (busy) return;
+  const send = async (action: string, fields: Record<string, string | number | undefined> = {}): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     setProblem(undefined);
     try {
@@ -67,8 +67,10 @@ export function Practice({ active }: { active: boolean }) {
       setResult(body.result);
       apply(body);
       if (body.active) await loadStandings();
+      return true;
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That did not work.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -77,12 +79,12 @@ export function Practice({ active }: { active: boolean }) {
   const submitChat = (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return;
-    void send("chat", { viewer: as, text }).then(() => setText(""));
+    void send("chat", { viewer: as, text }).then((sent) => sent && setText(""));
   };
   const addViewer = (event: FormEvent) => {
     event.preventDefault();
     if (!newName.trim()) return;
-    void send("add-viewer", { name: newName }).then(() => setNewName(""));
+    void send("add-viewer", { name: newName }).then((sent) => sent && setNewName(""));
   };
 
   return (

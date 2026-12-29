@@ -203,6 +203,18 @@ describe("the pretend Firebot and actions", () => {
   });
 });
 
+describe("actions one at a time", () => {
+  // @spec PRC-047
+  it("PRC-047: an action asked for during a clock move waits for it", async () => {
+    await stage.startStream();
+    const [amy] = names(1);
+    const moving = stage.advance(10);
+    const chatting = stage.chat(amy, "hi");
+    await Promise.all([moving, chatting]);
+    expect(stage.state().chat.find(({ from }) => from === amy)?.at).toBe(START + 10 * 60 * 1000);
+  });
+});
+
 describe("the quiz in a pretend stream", () => {
   const quizData = () => ({
     settings: { enabled: true, serviceOn: false, intervalMinutes: 40, roundMinutes: 5, hintMinutes: 1, ownWeight: 3, worth: {}, excluded: [], rewards: [{ key: "k", id: "r1", name: "Quiz", cost: 500, stars: 2 }] },
@@ -222,7 +234,9 @@ describe("the quiz in a pretend stream", () => {
     await stage.chat(amy, "hi");
     await stage.advance(5);
     expect(stage.state().quiz?.open?.question).toBe("Who wrote the Requiem?");
-    expect(stage.state().chat.some(({ from, text }) => from === "bot" && text.includes("Who wrote the Requiem?"))).toBe(true);
+    const asked = stage.state().chat.find(({ from, text }) => from === "bot" && text.includes("Who wrote the Requiem?"));
+    // The round opens on the tick that falls due at 40:00, with the clock at that time and not a tick later.
+    expect(asked?.at).toBe(START + 40 * 60 * 1000);
     const won = await stage.chat(bea, "mozart");
     expect(won.ok).toBe(true);
     const quizPoints = stage.records().filter(({ data }) => data.type === "quiz");

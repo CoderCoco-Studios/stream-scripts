@@ -137,9 +137,10 @@ class Timers implements PretendTimers {
     }
     if (!best) return undefined;
     const [id, item] = best;
+    const due = { at: item.at, fn: item.fn };
     if (item.every) item.at += item.every;
     else this.items.delete(id);
-    return item;
+    return due;
   }
 
   clear(): void {
@@ -176,8 +177,13 @@ export class PracticeStage {
     this.practiceDir = path.join(options.dataDir, PRACTICE_FOLDER);
     this.time = (options.now ?? Date.now)();
     this.timers = new Timers(() => this.time);
-    const factory = options.quiz ?? ((globalThis as unknown as Record<symbol, QuizFactory | undefined>)[QUIZ_FACTORY_KEY] as QuizFactory | undefined);
-    if (factory && typeof factory.create === "function") this.quiz = factory.create(this.quizHost());
+  }
+
+  // The quiz as the quiz script offers it now, so a quiz started or changed after the stage was made is
+  // found when a stream starts.
+  private findQuiz(): QuizPractice | undefined {
+    const factory = this.options.quiz ?? ((globalThis as unknown as Record<symbol, QuizFactory | undefined>)[QUIZ_FACTORY_KEY] as QuizFactory | undefined);
+    return factory && typeof factory.create === "function" ? factory.create(this.quizHost()) : undefined;
   }
 
   // @spec PRC-001, PRC-004
@@ -298,36 +304,74 @@ export class PracticeStage {
     return new Set(this.records().map((record) => record.id));
   }
 
+
+  // One action at a time, in the order asked for: an action reads and moves the pretend clock, so two
+  // running together would see each other half done.
+  private queue: Promise<unknown> = Promise.resolve();
+  private enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(work, work);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  startStream(): Promise<ActionResult> {
+    return this.enqueue(() => this.do_startStream());
+  }
+  endStream(): Promise<ActionResult> {
+    return this.enqueue(() => this.do_endStream());
+  }
+  chat(name: string, text: string): Promise<ActionResult> {
+    return this.enqueue(() => this.do_chat(name, text));
+  }
+  lurk(names: string[]): Promise<ActionResult> {
+    return this.enqueue(() => this.do_lurk(names));
+  }
+  redeem(name: string): Promise<ActionResult> {
+    return this.enqueue(() => this.do_redeem(name));
+  }
+  redeemQuiz(name: string, text: string, rewardId: string): Promise<ActionResult> {
+    return this.enqueue(() => this.do_redeemQuiz(name, text, rewardId));
+  }
+  advance(minutes: number): Promise<ActionResult> {
+    return this.enqueue(() => this.do_advance(minutes));
+  }
+
   // @spec PRC-015
-  async startStream(): Promise<ActionResult> {
+  private async do_startStream(): Promise<ActionResult> {
     const since = this.chatLog.length;
     if (this.live) return this.fail("The stream is already live.", since);
     const before = this.ids();
     this.live = true;
     this.startedAt = this.time;
     const result = await this.call(this.eventOf("stream-online", { name: STREAMER.username, userId: STREAMER.userId }));
+    if (!result.success) {
+      // A stream that did not start is not live, so it can be started again.
+      this.live = false;
+      this.startedAt = undefined;
+      return this.fail(result.errorMessage ?? "The script failed.", since);
+    }
     await this.startQuiz();
-    if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
     return this.finish(since, before);
   }
 
   // @spec PRC-016
-  async endStream(): Promise<ActionResult> {
+  private async do_endStream(): Promise<ActionResult> {
     const since = this.chatLog.length;
     if (!this.live) return this.fail("The stream is not live.", since);
     const before = this.ids();
     const result = await this.call(this.eventOf("stream-offline", { name: STREAMER.username, userId: STREAMER.userId }));
     await settle();
+    // A stream that did not end stays live, so it can be ended again.
+    if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
     this.live = false;
     this.startedAt = undefined;
     this.quiz?.onStream(false);
     this.stopQuiz();
-    if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
     return this.finish(since, before);
   }
 
   // @spec PRC-017
-  async chat(name: string, text: string): Promise<ActionResult> {
+  private async do_chat(name: string, text: string): Promise<ActionResult> {
     const since = this.chatLog.length;
     const viewer = this.viewer(name);
     if (!viewer) return this.fail("That viewer is not in practice.", since);
@@ -342,7 +386,7 @@ export class PracticeStage {
   }
 
   // @spec PRC-018
-  async lurk(names: string[]): Promise<ActionResult> {
+  private async do_lurk(names: string[]): Promise<ActionResult> {
     const since = this.chatLog.length;
     if (!this.live) return this.fail("Start the stream first.", since);
     const chosen = names.map((name) => this.viewer(name));
@@ -368,7 +412,7 @@ export class PracticeStage {
   }
 
   // @spec PRC-019, PRC-020, PRC-021, PRC-022
-  async redeem(name: string): Promise<ActionResult> {
+  private async do_redeem(name: string): Promise<ActionResult> {
     const since = this.chatLog.length;
     const viewer = this.viewer(name);
     if (!viewer) return this.fail("That viewer is not in practice.", since);
@@ -388,7 +432,7 @@ export class PracticeStage {
   }
 
   // @spec PRC-023
-  async redeemQuiz(name: string, text: string, rewardId: string): Promise<ActionResult> {
+  private async do_redeemQuiz(name: string, text: string, rewardId: string): Promise<ActionResult> {
     const since = this.chatLog.length;
     const viewer = this.viewer(name);
     if (!viewer) return this.fail("That viewer is not in practice.", since);
@@ -402,7 +446,7 @@ export class PracticeStage {
   }
 
   // @spec PRC-024, PRC-047
-  async advance(minutes: number): Promise<ActionResult> {
+  private async do_advance(minutes: number): Promise<ActionResult> {
     const since = this.chatLog.length;
     if (!MINUTE_CHOICES.includes(minutes)) return this.fail("Choose 1, 5, 10 or 40 minutes.", since);
     const before = this.ids();
@@ -447,7 +491,9 @@ export class PracticeStage {
   }
 
   private async startQuiz(): Promise<void> {
-    if (!this.quiz || this.quizRunning) return;
+    if (this.quizRunning) return;
+    this.quiz = this.findQuiz();
+    if (!this.quiz) return;
     this.quizRunning = true;
     this.quiz.onStream(true);
     await this.quiz.start();
@@ -512,7 +558,8 @@ export class PracticeStage {
     this.live = false;
     this.startedAt = undefined;
     this.chatLog = [];
-    this.memory = {};
+    this.memory = { sqlite: (this.memory as { sqlite?: unknown }).sqlite };
+    this.timers.clear();
     this.time = (this.options.now ?? Date.now)();
     for (const viewer of this.viewers) Object.assign(viewer, { bot: false, lurking: false, lastActive: undefined });
     fs.rmSync(this.practiceDir, { recursive: true, force: true });

@@ -15,10 +15,10 @@ A pretend stream for the leaderboard and the quiz: pretend Firebot, viewers and 
 - docs/intent/practice-mode/practice-mode-design.md
 
 ### EARS
-- docs/intent/practice-mode/practice-mode-specs.md (54 specs, `PRC-*`)
+- docs/intent/practice-mode/practice-mode-specs.md (55 specs, `PRC-*`)
 
 ### Tests
-- firebot/leaderboard/test/practice.test.ts (the stage, scenarios, `PRC-001` to `PRC-047`)
+- firebot/leaderboard/test/practice.test.ts (the stage, scenarios, `PRC-001` to `PRC-047`, `PRC-055`)
 - firebot/leaderboard/test/practice-routes.test.ts (`PRC-031` to `PRC-035`, `PRC-048` to `PRC-052`)
 - firebot/leaderboard/test/rewards.test.ts (`PRC-049`, `PRC-050`, `PRC-053`)
 - firebot/quiz/test/practice.test.ts (`PRC-023`, `PRC-028`, `PRC-030`, `PRC-042`, `PRC-046`)
@@ -63,3 +63,4 @@ A pretend stream for the leaderboard and the quiz: pretend Firebot, viewers and 
 | Scenarios in tests | PRC-040 to PRC-042 | 3 | 0 | 0 |
 | Pretend time and memory | PRC-043 to PRC-047 | 5 | 0 | 0 |
 | Showing the reward offline | PRC-048 to PRC-054 | 7 | 0 | 0 |
+| No trace outside practice | PRC-055 | 1 | 0 | 0 |

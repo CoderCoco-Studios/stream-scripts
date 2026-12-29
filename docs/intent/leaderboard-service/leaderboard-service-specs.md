@@ -65,4 +65,4 @@ prefix: LBS
 - [x] **LBS-035**: Where any viewer in a period has a record of a type that LBS-034 does not name, that period shall add an Other column that holds the points of those records.
 - [x] **LBS-036**: Each viewer's column values shall add up to the viewer's total points.
 - [x] **LBS-037**: Each viewer shall carry their number of first, second and third place redemptions (later places count for points only).
-- [ ] **LBS-038**: When the service saves a point record for a caller, it shall log it as [LOG-007](../logging/logging-specs.md) says, with no viewer name or id, unless the calling script has already logged it.
+- [x] **LBS-038**: The service shall leave logging an award to the script that makes it, which logs it as [LOG-007](../logging/logging-specs.md) says (LB-122, QZ-059); the service itself logs its start, its failed saves and its page and route faults.

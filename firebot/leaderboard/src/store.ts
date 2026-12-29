@@ -205,7 +205,23 @@ function parseJsonHistory(content: string, file: string): PointRecord[] {
   return parsed.records as PointRecord[];
 }
 
-export function insertRecord(db: Database, { id, userId, user, at, points, data }: PointRecord): void {
+// Told of every record that is written, so a run can log the award. Never given a name or id.
+// @spec LB-122
+let recorded: ((record: PointRecord) => void) | undefined;
+export function onRecordInserted(listener: ((record: PointRecord) => void) | undefined): void {
+  recorded = listener;
+}
+
+// The fields of a record that say why it was awarded; nothing that names a viewer or a redemption.
+export function describeAward(record: PointRecord): string {
+  const detail = ["place", "messages", "stars", "category", "seconds"]
+    .filter((key) => record.data[key] !== undefined)
+    .map((key) => `${key}=${String(record.data[key])}`);
+  return [`kind=${record.data.type}`, `points=${record.points}`, ...detail].join(" ");
+}
+
+export function insertRecord(db: Database, record: PointRecord, quiet = false): void {
+  const { id, userId, user, at, points, data } = record;
   db.run("INSERT INTO points (id, user_id, user, at, points, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     id,
     userId,
@@ -215,6 +231,12 @@ export function insertRecord(db: Database, { id, userId, user, at, points, data 
     data.type,
     JSON.stringify(data),
   ]);
+  if (quiet) return;
+  try {
+    recorded?.(record);
+  } catch {
+    // Logging must never break a write.
+  }
 }
 
 // What is written was checked before it was changed, so the next run need not check it again.
@@ -242,7 +264,7 @@ function importJsonHistory(sqlite: SqlJsStatic, dataDir: string): PointRecord[] 
   withDatabase(sqlite, undefined, (db) => {
     db.exec(SCHEMA);
     // Throws on a repeated id, before anything is written.
-    for (const record of records) insertRecord(db, record);
+    for (const record of records) insertRecord(db, record, true);
     writeDatabase(dataDir, db);
   });
   fs.renameSync(file, `${file}.imported`);

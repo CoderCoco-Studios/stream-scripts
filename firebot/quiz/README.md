@@ -22,3 +22,7 @@ Set `STREAM_SCRIPTS_VERSION` to stamp a version on the script, as a release does
 
 The output is `dist/quiz.js`. On Firebot 5.67 and later the installer registers it as a startup
 script; the setup guide covers adding it by hand.
+
+## Logs
+
+This script writes its own daily log file to `stream-scripts-logs` in the profile's `script-data` folder, and passes warnings and errors to Firebot's log. See the [troubleshooting page](../../mintlify/troubleshooting.mdx).

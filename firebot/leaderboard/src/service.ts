@@ -1,4 +1,5 @@
 import { VERSION } from "./version";
+import { logFor } from "../../../shared/log";
 // The leaderboard service: a Firebot startup script that owns the points history while Firebot
 // runs. It holds the database in memory, the leaderboard script reads and writes through it, and
 // it serves a read-only page of the standings on Firebot's web server.
@@ -250,13 +251,9 @@ class Owner {
   }
 
   // Nothing about a viewer goes in the log.
+  // @spec LOG-001, LOG-004
   log(level: "info" | "warn" | "error", message: string): void {
-    try {
-      const write = this.logger?.[level] ?? this.logger?.error ?? this.logger?.info;
-      write?.call(this.logger, `Leaderboard Service: ${message}`);
-    } catch {
-      // Logging must never break a call.
-    }
+    logFor("service", "Leaderboard Service", this.dataDir, this.logger)[level](message);
   }
 }
 
@@ -267,6 +264,8 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
   const sqlite = await openSqlite();
   const dataDir = path.join(path.dirname(runRequest.scriptDataDir), folderName(LEADERBOARD_SCRIPT_NAME));
   const owner = new Owner(sqlite, dataDir, runRequest.modules?.logger);
+  // @spec LOG-005
+  owner.log("info", `version ${VERSION} started; the history is in the leaderboard script's data folder`);
   const handle: ServiceHandle = {
     contract: SERVICE_CONTRACT,
     dataDir,

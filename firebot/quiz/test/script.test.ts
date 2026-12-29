@@ -104,6 +104,30 @@ describe("the script", () => {
     expect(JSON.parse(String(params[6]))).toMatchObject({ type: "quiz", stars: 3 });
   });
 
+  // @spec LOG-005, LOG-008, QZ-059, LOG-010
+  it("LOG-008: logs the start, the round and the award, and no viewer name", async () => {
+    // Its own folder, so another test's pruning cannot touch the file.
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-log-"));
+    const scriptDir = path.join(own, "script-data", "quiz");
+    fs.mkdirSync(scriptDir, { recursive: true });
+    fs.copyFileSync(path.join(dir, "quiz.json"), path.join(scriptDir, "quiz.json"));
+    await run({ scriptDataDir: scriptDir, modules: modules() });
+    await vi.advanceTimersByTimeAsync(39 * MINUTE);
+    handler(chat("alice", "hello"));
+    await vi.advanceTimersByTimeAsync(MINUTE + 10_000);
+    handler(chat("bobthewinner", "the beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    const folder = path.join(own, "script-data", "stream-scripts-logs");
+    const lines = fs.readdirSync(folder).flatMap((name) => fs.readFileSync(path.join(folder, name), "utf8").split("\n")).filter((l) => l.includes("[quiz]"));
+    const text = lines.join("\n");
+    expect(text).toMatch(/\[INFO\] \[quiz\] version \S+ started/);
+    expect(text).toMatch(/round started: stars=3 category=Music source=own/);
+    expect(text).toMatch(/points recorded: kind=quiz points=\d+ stars=3 category=Music seconds=\d+/);
+    expect(text).toMatch(/round ended: answered in \d+s/);
+    expect(text).not.toMatch(/bobthewinner|alice|id-bob/);
+    fs.rmSync(own, { recursive: true, force: true });
+  });
+
   // @spec QZ-018
   it("does not check the streamer's or the bot's messages as answers", async () => {
     await run({ scriptDataDir: dir, modules: modules(), firebot: { accounts: { streamer: { userId: "id-streamer" } } } });

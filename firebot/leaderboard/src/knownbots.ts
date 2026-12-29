@@ -1,7 +1,7 @@
 // Known Bots: accounts Firebot shows with its Known Bot role earn nothing and win nothing. A script
 // is not told a viewer's roles, but it is given Firebot's restriction manager, whose Roles & Ranks
 // restriction checks them.
-import { shared, type FirebotModules } from "./firebot";
+import { noteFallback, shared, type FirebotModules } from "./firebot";
 
 const KEPT_FOR_MS = 24 * 60 * 60 * 1000;
 export const CHAT_CHECK_MS = 3 * 1000;
@@ -43,6 +43,7 @@ async function ask(modules: FirebotModules, { userId, username }: Asked): Promis
     );
     return result ? result.success === true : undefined;
   } catch {
+    noteFallback("known-bot", "the Known Bot check failed, so the viewer's status is unknown.");
     return undefined;
   }
 }

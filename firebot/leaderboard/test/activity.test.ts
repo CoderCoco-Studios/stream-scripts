@@ -6,6 +6,7 @@ import initSqlJs, { type SqlJsStatic } from "sql.js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
+import { logLines } from "./logfile";
 
 const local = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).toISOString();
 const NOW = local(2026, 12, 10);
@@ -228,11 +229,11 @@ describe("chat messages", () => {
   it("LB-115: writes once a month", async () => {
     await chat();
     const written = fs.statSync(databaseFile()).ino;
-    info.mockClear();
+    const before = logLines(dataDir).length;
     await chat();
     // A write renames a new file over the old one.
     expect(fs.statSync(databaseFile()).ino).toBe(written);
-    expect(info).not.toHaveBeenCalled();
+    expect(logLines(dataDir)).toHaveLength(before);
   });
 });
 
@@ -266,10 +267,10 @@ describe("channel point redemptions", () => {
   it("LB-115: writes once a month, whichever way the viewer was active", async () => {
     await chat();
     const written = fs.statSync(databaseFile()).ino;
-    info.mockClear();
+    const before = logLines(dataDir).length;
     await send(REDEMPTIONS[0]);
     expect(fs.statSync(databaseFile()).ino).toBe(written);
-    expect(info).not.toHaveBeenCalled();
+    expect(logLines(dataDir)).toHaveLength(before);
   });
 });
 

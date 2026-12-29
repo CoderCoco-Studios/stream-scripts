@@ -6,6 +6,7 @@ import initSqlJs, { type SqlJsStatic } from "sql.js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest } from "../src/leaderboard";
+import { logLines } from "./logfile";
 
 const NOW = "2026-12-09T22:17:00.000Z";
 const SECOND = 1000;
@@ -356,9 +357,9 @@ describe("fishing points", () => {
     await vi.advanceTimersByTimeAsync(3 * SECOND);
     expect(await result).toEqual({ success: true, effects: [] });
     expect(fs.existsSync(databaseFile())).toBe(false);
-    expect(info).toHaveBeenCalledTimes(1);
-    expect(info.mock.calls[0][0]).toContain("catch not recorded");
-    expect(info.mock.calls[0][0].toLowerCase()).not.toContain("sampleviewer");
+    const lines = logLines(dataDir).filter((line) => line.includes("catch not recorded"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0].toLowerCase()).not.toContain("sampleviewer");
   });
 
   // @spec LB-108

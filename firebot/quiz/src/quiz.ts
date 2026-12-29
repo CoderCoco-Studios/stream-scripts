@@ -1,6 +1,7 @@
 // The quiz: a Firebot startup script that hears chat and channel point redemptions, posts
 // questions and hints as the bot, and records each winner as leaderboard points.
 import { VERSION } from "./version";
+import { logFor } from "../../../shared/log";
 import { randomUUID } from "node:crypto";
 import { Quiz } from "./engine";
 import { loadData, saveData, type Loaded } from "./data";
@@ -82,9 +83,14 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   stopRunning?.();
   const modules = runRequest.modules;
   const logger = modules?.logger;
-  const log = (message: string) => logger?.error?.(`Quiz: ${message}`);
   const dir = runRequest.scriptDataDir;
+  // Faults are errors; everything else goes only to the script's own log file.
+  // @spec LOG-001, LOG-004, LOG-005, LOG-008
+  const file = logFor("quiz", "Quiz", dir, logger);
+  const log = (message: string) => file.error(message);
+  const note = (message: string) => file.info(message);
   const loaded: Loaded = loadData(dir);
+  note(`version ${VERSION} started; enabled=${loaded.data.settings.enabled} interval=${loaded.data.settings.intervalMinutes}min round=${loaded.data.settings.roundMinutes}min questions=${loaded.data.questions.length}`);
   if (loaded.faulty) log("quiz.json could not be read, so it is left as it is and the defaults are used. Fix or remove it, then restart Firebot.");
   // Only the current run may save: a stopped one still waiting on a request must not overwrite a newer one's data.
   let active = true;
@@ -114,6 +120,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     now: () => Date.now(),
     random: Math.random,
     log,
+    note,
     ready: () => !!service(),
     say: (message) => {
       void Promise.resolve(modules?.twitchApi?.chat?.sendChatMessage?.(message, null, true)).catch(() => log("a message could not be posted in chat."));
@@ -134,6 +141,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
           ]);
           return true;
         });
+        if (result === true) note(`points recorded: kind=quiz points=${points} stars=${String(data.stars)} category=${String(data.category)} seconds=${String(data.seconds)}`);
         return result === true;
       } catch {
         return false;
@@ -160,8 +168,8 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
         );
         // A check that cannot finish is not a pass: the account stays barred rather than winning by default.
         return result?.success !== false;
-      } catch (error) {
-        log(`the Known Bot check failed, so ${username} was treated as barred: ${error instanceof Error ? error.message : String(error)}`);
+      } catch {
+        log("the Known Bot check failed, so the viewer was treated as barred.");
         return true;
       }
     },

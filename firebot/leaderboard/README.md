@@ -27,3 +27,7 @@ The output is `dist/leaderboard.js` and `dist/leaderboard-service.js`, the start
 On Firebot 5.67 and later the installer registers `leaderboard-service.js` as a startup script. On 5.66 and earlier, add it by hand; the page above covers that too.
 
 The service can also create the `First?` reward, open to the first 10 viewers of each stream,; see [placement rewards](https://coder-coco.mintlify.app/stream-scripts/leaderboard/placement-rewards) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/placement-rewards](https://codercoco-studios.github.io/stream-scripts/leaderboard/placement-rewards)).
+
+## Logs
+
+This script writes its own daily log file to `stream-scripts-logs` in the profile's `script-data` folder, and passes warnings and errors to Firebot's log. See the [troubleshooting page](../../mintlify/troubleshooting.mdx).

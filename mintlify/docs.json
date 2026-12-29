@@ -5,7 +5,7 @@
       {
         "tab": "Docs",
         "groups": [
-          { "group": "Get started", "pages": ["index", "install", "app"] },
+          { "group": "Get started", "pages": ["index", "install", "app", "troubleshooting"] },
           {
             "group": "Leaderboard",
             "pages": [

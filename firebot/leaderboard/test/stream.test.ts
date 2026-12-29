@@ -6,6 +6,7 @@ import initSqlJs, { type SqlJsStatic } from "sql.js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
+import { logLines } from "./logfile";
 
 const START = Date.parse("2026-12-09T20:00:00.000Z");
 const MINUTE = 60_000;
@@ -934,9 +935,9 @@ describe("ending a stream", () => {
   it.each([null, "no", 5])("LB-054: logs that the stream was not ended when answered %j", async (value) => {
     await chat("amy");
     await offline();
-    info.mockClear();
+    const before = logLines(dataDir).length;
     await answer(value);
-    expect(info.mock.calls).toEqual([[expect.stringMatching(/^Leaderboard: stream not ended/)]]);
+    expect(logLines(dataDir).slice(before)).toEqual([expect.stringMatching(/^stream not ended/)]);
   });
 
   // @spec LB-043, LB-044
@@ -984,7 +985,7 @@ describe("ending a stream", () => {
     await offline();
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
     expect(openSessions()).toHaveLength(1);
-    expect(info.mock.calls.some(([line]) => line.includes("dialog"))).toBe(true);
+    expect(logLines(dataDir).some((line) => line.includes("dialog"))).toBe(true);
     await offline();
     expect(ask).toHaveBeenCalledTimes(2);
   });
@@ -1113,7 +1114,7 @@ describe("ending a stream", () => {
 });
 
 describe("timing log for chat", () => {
-  const lines = () => info.mock.calls.map(([line]) => line).filter((line) => line.includes("trigger="));
+  const lines = () => logLines(dataDir).filter((line) => line.includes("trigger="));
 
   // @spec LB-027
   it("LB-027: logs a chat message only when it writes", async () => {

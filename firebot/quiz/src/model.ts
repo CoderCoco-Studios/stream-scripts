@@ -58,6 +58,8 @@ export interface Deps {
   random(): number;
   say(message: string): void;
   log(message: string): void;
+  // Something that happened, for the script's own log file; never a viewer's name or id.
+  note?(message: string): void;
   // Whether the leaderboard service is there to record points.
   ready(): boolean;
   // Records the points; false when the service could not.

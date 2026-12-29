@@ -5,6 +5,7 @@ import initSqlJs, { type SqlJsStatic, type SqlValue } from "sql.js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
+import { logLines } from "./logfile";
 
 const NOW = "2026-12-09T22:17:00.000Z";
 const OBS = "firebot:obs-set-source-text";
@@ -1100,13 +1101,13 @@ describe("leaderboard", () => {
 
   describe("timing log", () => {
     const LINE =
-      /^Leaderboard: trigger=(\w+) success=(true|false) total=(\d+)ms database=(\d+)ms records=(\d+|unknown)$/;
+      /^trigger=(\w+) success=(true|false) total=(\d+)ms database=(\d+)ms records=(\d+|unknown)$/;
 
     async function logged(request: RunRequest) {
-      const info = vi.fn();
-      const result = await leaderboard.run({ ...request, modules: { logger: { info } } });
-      expect(info).toHaveBeenCalledTimes(1);
-      const line: string = info.mock.calls[0][0];
+      const result = await leaderboard.run(request);
+      const found = logLines(dataDir).filter((line) => line.includes("trigger="));
+      expect(found).toHaveLength(1);
+      const line = found[0];
       expect(line).toMatch(LINE);
       const [, trigger, success, total, database, count] = line.match(LINE)!;
       return { result, line, trigger, success, total: Number(total), database: Number(database), count };

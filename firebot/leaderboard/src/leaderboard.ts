@@ -38,6 +38,7 @@ import {
 import { awardLurk, forgetLurkSeen } from "./lurk";
 import { LEADERBOARD_SCRIPT_NAME } from "./names";
 import { VERSION } from "./version";
+import { logFor, type Log } from "../../../shared/log";
 import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
 import { standings, type Standing } from "./ranking";
 import {
@@ -55,6 +56,8 @@ import {
 } from "./session";
 import {
   appendRecords,
+  describeAward,
+  onRecordInserted,
   countRecords,
   hasRedemption,
   loadRecords,
@@ -528,12 +531,13 @@ async function performChat(
   return { success: true, effects: counted.award ? showAward(sqlite, runRequest, measurements) : [] };
 }
 
-function log({ modules }: RunRequest, message: string): void {
-  try {
-    modules?.logger?.info?.(`Leaderboard: ${message}`);
-  } catch {
-    // Logging must never break a run.
-  }
+// @spec LOG-001, LOG-004
+function logOf({ modules, scriptDataDir }: RunRequest): Log {
+  return logFor("leaderboard", "Leaderboard", scriptDataDir, modules?.logger);
+}
+
+function log(runRequest: RunRequest, message: string): void {
+  logOf(runRequest).info(message);
 }
 
 // Ends the open session, or the given one, and returns what to show. Undefined when there is
@@ -626,7 +630,7 @@ async function performStreamEnded(runRequest: RunRequest, measurements: Measurem
 
 // A raid is the streamer's own end to the stream, so nothing is asked. The event fires when the
 // viewers are sent, so a cancelled raid never gets here.
-// @spec LB-122, LB-123
+// @spec LB-139, LB-123
 async function performRaidOut(runRequest: RunRequest, measurements: Measurements): Promise<ScriptResult> {
   if (runRequest.trigger.type !== "event") return nothing();
   const sqlite = await openTimed(measurements);
@@ -872,37 +876,43 @@ async function perform(runRequest: RunRequest, measurements: Measurements): Prom
 
 // Nothing about a viewer goes in the line. Error messages are left out too, as they hold paths.
 // @spec LB-027
-function logRun({ modules, trigger }: RunRequest, success: boolean, totalMs: number, measured: Measurements): void {
-  try {
-    modules?.logger?.info?.(
-      `Leaderboard: trigger=${trigger.type} success=${success} total=${Math.round(totalMs)}ms ` +
-        `database=${Math.round(measured.databaseMs)}ms records=${measured.records ?? "unknown"}`,
-    );
-  } catch {
-    // Logging must never break a run.
-  }
+function logRun(runRequest: RunRequest, success: boolean, totalMs: number, measured: Measurements): void {
+  const { trigger } = runRequest;
+  logOf(runRequest).info(
+    `trigger=${trigger.type} success=${success} total=${Math.round(totalMs)}ms ` +
+      `database=${Math.round(measured.databaseMs)}ms records=${measured.records ?? "unknown"}`,
+  );
 }
 
 // A service this version cannot talk to is left alone, so a partly updated install keeps working.
 // @spec LB-125
-function reportUnknownService({ modules }: RunRequest): void {
+function reportUnknownService(runRequest: RunRequest): void {
   const service = serviceObject();
   const state = shared();
   if (!service || service.contract === SERVICE_CONTRACT || state.serviceIgnored) return;
   state.serviceIgnored = true;
-  try {
-    const log = modules?.logger?.warn ?? modules?.logger?.info;
-    log?.call(
-      modules?.logger,
-      `Leaderboard: ignoring the leaderboard service, whose contract ${String(service.contract)} this version does not know; opening points.sqlite directly.`,
-    );
-  } catch {
-    // Logging must never break a run.
-  }
+  logOf(runRequest).warn(
+    `ignoring the leaderboard service, whose contract ${String(service.contract)} this version does not know; opening points.sqlite directly.`,
+  );
+}
+
+// The version and settings go in the log once for each time Firebot starts, and every record written
+// is logged as an award.
+// @spec LOG-005, LB-139
+function startLog(runRequest: RunRequest): void {
+  const log = logOf(runRequest);
+  shared().log = log;
+  onRecordInserted((record) => log.info(`points recorded: ${describeAward(record)}`));
+  const state = shared();
+  if (state.startLogged) return;
+  state.startLogged = true;
+  // The run's parameters can hold account names, so only the version is logged.
+  log.info(`version ${VERSION} started`);
 }
 
 // @spec LB-027
 export async function run(runRequest: RunRequest): Promise<ScriptResult> {
+  startLog(runRequest);
   reportUnknownService(runRequest);
   const start = performance.now();
   const measurements: Measurements = { databaseMs: 0 };

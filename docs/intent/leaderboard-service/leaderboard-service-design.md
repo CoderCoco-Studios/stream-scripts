@@ -102,21 +102,21 @@ looking in the wrong place. The service creates the folder and file only when a 
 
 ## The page
 
-The service registers seven `GET` routes on Firebot's web server, under the prefix `leaderboard`, and the `placement` route in both methods:
+The service serves the plugin's [one application](../web-ui/web-ui-design.md#one-application) under the prefix `stream-scripts`, and registers its own routes under the prefix `leaderboard`: the data, the overlay, the former page address and the `placement` route in both methods:
 
 | Address | Answer |
 |---|---|
-| `/integrations/leaderboard/` | The page: a small HTML shell |
-| `/integrations/leaderboard/app.js` | The page's script |
-| `/integrations/leaderboard/app.css` | The page's stylesheet |
+| `/integrations/stream-scripts/`, `quiz`, `settings` and any later path | The application: a small HTML shell (the wildcard route comes after the files) |
+| `/integrations/stream-scripts/app.js`, `app.css` | The application's script and stylesheet |
+| `/integrations/leaderboard/` | A redirect to the application |
 | `/integrations/leaderboard/overlay`, `overlay.js`, `overlay.css` | The [OBS overlay](../web-ui/web-ui-design.md#the-obs-overlay): this month's top 5 on a transparent background, from the same `data` |
 | `/integrations/leaderboard/data` | The standings, as JSON |
 | `/integrations/leaderboard/placement` | `GET` the placement reward's settings as JSON; `POST` a form to change them (see [placement rewards](../placement-rewards/placement-rewards-design.md#changing-the-settings-on-the-page)) |
 
-The page is a React interface built from the shared [web UI](../web-ui/web-ui-design.md) package
-and embedded in the service script. It fetches `data`, shows the standings as podium cards for
+The application is a React interface built from the shared [web UI](../web-ui/web-ui-design.md) package
+and embedded in the service script. Its Standings section fetches `data`, shows the standings as podium cards for
 the top three and a table, and lets the streamer switch between this month and all time and
-between the top 5 and everyone. How it looks and behaves, and how it is delivered and secured,
+between the top 5 and everyone. The service also adds a Stream Scripts page to Firebot's sidebar that shows the application, where Firebot lets a script do so. How it looks and behaves, and how it is delivered and secured,
 is the web UI design's; this section covers what the service answers.
 
 The address begins with `http://localhost:` and Firebot's web server port, which is 7472 unless

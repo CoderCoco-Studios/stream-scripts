@@ -56,7 +56,7 @@ export function getScriptManifest() {
   return {
     name: "Quiz",
     description:
-      "Posts a trivia question every so often and gives leaderboard points to the first viewer to answer it. Manage it at http://localhost:7472/integrations/quiz/.",
+      "Posts a trivia question every so often and gives leaderboard points to the first viewer to answer it. Manage it at http://localhost:7472/integrations/stream-scripts/quiz.",
     author: "me",
     version: VERSION,
     startupOnly: true,

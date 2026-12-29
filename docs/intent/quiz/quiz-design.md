@@ -141,8 +141,8 @@ this stream, the bot says so in chat and no round starts.
 
 ## The page
 
-The quiz serves its own page on Firebot's web server, at `/integrations/quiz/`, answering only
-requests from the streaming machine, as the standings page does. On it the streamer:
+The streamer manages the quiz in the Quiz section of the plugin's [one application](../web-ui/web-ui-design.md#one-application), which the leaderboard service serves. The quiz serves only the `data` route and the change routes under `/integrations/quiz/`, answering only
+requests from the streaming machine, as the standings do, and its page address redirects to the Quiz section. In that section the streamer:
 
 - adds, edits and deletes their own questions, with stars, category, quote and hint phrases;
 - sets how often questions come, how long a round lasts, the hint interval, how much more often their own questions come up, the worth of each star

@@ -22,6 +22,7 @@ npm run build
 Set `STREAM_SCRIPTS_VERSION` to stamp a version on the scripts, as a release does; without it they report `0.0.0-dev`.
 
 The output is `dist/leaderboard.js` and `dist/leaderboard-service.js`, the startup script behind the
+[Stream Scripts page](https://coder-coco.mintlify.app/stream-scripts/app) (the standings, the quiz and the settings in one browser page; legacy site: [https://codercoco-studios.github.io/stream-scripts/app](https://codercoco-studios.github.io/stream-scripts/app)) and the
 [standings page](https://coder-coco.mintlify.app/stream-scripts/leaderboard/standings-page) (legacy site: [https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page](https://codercoco-studios.github.io/stream-scripts/leaderboard/standings-page)).
 On Firebot 5.67 and later the installer registers `leaderboard-service.js` as a startup script. On 5.66 and earlier, add it by hand; the page above covers that too.
 

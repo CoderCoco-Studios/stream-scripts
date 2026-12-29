@@ -1,3 +1,8 @@
+// The addresses of the routes the application calls: each script's own prefix, on the same origin as the page.
+// @spec WUI-025
+export const LEADERBOARD = "/integrations/leaderboard";
+export const QUIZ = "/integrations/quiz";
+
 // The shape of the standings page's `data` answer.
 // @spec WUI-008
 export interface Row {

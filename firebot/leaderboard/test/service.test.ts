@@ -10,7 +10,7 @@ import * as service from "../src/service";
 
 // A file another program holds open: renaming over it fails, as it does on Windows.
 const lock = vi.hoisted(() => ({ on: false, statFailures: 0, statSkips: 0 }));
-vi.mock("../src/assets", () => ({ PAGE_ASSETS: { standings: { js: "ui-script", css: "ui-style" }, overlay: { js: "overlay-script", css: "overlay-style" } } }));
+vi.mock("../src/assets", () => ({ PAGE_ASSETS: { app: { js: "ui-script", css: "ui-style" }, overlay: { js: "overlay-script", css: "overlay-style" } } }));
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
@@ -62,6 +62,8 @@ let serviceDir: string;
 let dataDir: string;
 let logger: { info: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; debug: ReturnType<typeof vi.fn> };
 let routes: Map<string, (request: unknown, response: unknown) => unknown>;
+// The routes under the application's own prefix, in the order they were registered.
+let appRoutes: Map<string, (request: unknown, response: unknown) => unknown>;
 let posts: Map<string, (request: unknown, response: unknown) => unknown>;
 let registerCustomRoute: ReturnType<typeof vi.fn>;
 
@@ -182,24 +184,31 @@ function fakeResponse(): FakeResponse & Record<string, unknown> {
 
 // An address or host given as undefined is left out of the request, not defaulted.
 async function get(
-  route: (typeof ROUTES)[number],
+  route: string,
   options: { address?: string; host?: string; query?: Record<string, string> } = {},
 ): Promise<FakeResponse> {
   const address = "address" in options ? options.address : "127.0.0.1";
   const host = "host" in options ? options.host : "localhost:7472";
   const query = options.query ?? {};
-  const handler = routes.get(route);
+  // "app:<path>" asks the application's own prefix; a path no route names falls to its wildcard route.
+  const inApp = route.startsWith("app:");
+  const name = inApp ? route.slice(4) : route;
+  const handler = inApp ? (appRoutes.get(name) ?? appRoutes.get("{*page}")) : routes.get(name);
   if (!handler) throw new Error(`No route "${route}" was registered.`);
   const res = fakeResponse();
-  const url = `/integrations/leaderboard/${route}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
+  const root = inApp ? "/integrations/stream-scripts/" : "/integrations/leaderboard/";
+  const url = `${root}${name}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
   await handler(
-    { method: "GET", url, originalUrl: url, path: `/integrations/leaderboard/${route}`, headers: { host }, query, socket: { remoteAddress: address }, connection: { remoteAddress: address } },
+    { method: "GET", url, originalUrl: url, path: `${root}${name}`, headers: { host }, query, socket: { remoteAddress: address }, connection: { remoteAddress: address } },
     res,
   );
   return res;
 }
 
-const ROUTES = ["", "app.js", "app.css", "overlay", "overlay.js", "overlay.css", "data"] as const;
+// Every page route that answers 200 to the streaming machine: the application's (under its own prefix),
+// the overlay's and the data. The standings' former page address, which redirects, is tested apart.
+const APP_PATHS = ["app:", "app:app.js", "app:app.css", "app:quiz", "app:settings", "app:a/later/section"];
+const ROUTES = [...APP_PATHS, "overlay", "overlay.js", "overlay.css", "data"];
 
 interface Viewer {
   name: string;
@@ -230,9 +239,11 @@ beforeEach(() => {
   dataDir = path.join(root, "leaderboard");
   logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   routes = new Map();
+  appRoutes = new Map();
   posts = new Map();
   registerCustomRoute = vi.fn((prefix: string, route: string, method: string, callback: (request: unknown, response: unknown) => unknown) => {
     if (prefix === "leaderboard" && method.toUpperCase() === "GET") routes.set(route, callback);
+    if (prefix === "stream-scripts" && method.toUpperCase() === "GET") appRoutes.set(route, callback);
     if (prefix === "leaderboard" && method.toUpperCase() === "POST") posts.set(route, callback);
     return true;
   });
@@ -605,9 +616,9 @@ describe("changes to the file by someone else", () => {
 
 describe("page routes and access", () => {
   // @spec LBS-020, WUI-006, WUI-007, WUI-008
-  it("LBS-020: registers the page, the overlay, their scripts and stylesheets and the data as GET routes under leaderboard", async () => {
+  it("LBS-020: registers the overlay, its script and stylesheet and the data as GET routes under leaderboard", async () => {
     await launch();
-    for (const route of ROUTES) {
+    for (const route of ["", "overlay", "overlay.js", "overlay.css", "data"]) {
       expect(registerCustomRoute).toHaveBeenCalledWith("leaderboard", route, "GET", expect.any(Function));
     }
   });
@@ -700,7 +711,7 @@ describe("page routes and access", () => {
     expect(res.statusCode).toBe(503);
     expect(res.headers["content-type"]).toMatch(/^application\/json/);
     expect(JSON.parse(res.body).error).toMatch(/could not be read/i);
-    expect((await get("")).statusCode).toBe(200);
+    expect((await get("app:")).statusCode).toBe(200);
     expect(logged().length).toBeGreaterThan(logsBefore);
   });
 
@@ -854,11 +865,11 @@ describe("serving the interface", () => {
   // @spec WUI-006
   it("WUI-006: the page address answers an HTML shell that names the script and stylesheet", async () => {
     await launch();
-    const res = await get("");
+    const res = await get("app:");
     expect(res.headers["content-type"]).toMatch(/^text\/html/);
     expect(res.body).toMatch(/^\s*<!doctype html>/i);
-    expect(res.body).toMatch(/<link[^>]+href="app\.css\?v=[^"]+"/);
-    expect(res.body).toMatch(/<script src="app\.js\?v=[^"]+"><\/script>/);
+    expect(res.body).toMatch(/<link[^>]+href="\/integrations\/stream-scripts\/app\.css\?v=[^"]+"/);
+    expect(res.body).toMatch(/<script src="\/integrations\/stream-scripts\/app\.js\?v=[^"]+"><\/script>/);
     expect(res.body).not.toMatch(/<script>|\son[a-z]+=|<style/i);
     expect(res.body).not.toMatch(/Amy/);
   });
@@ -866,11 +877,11 @@ describe("serving the interface", () => {
   // @spec WUI-007
   it("WUI-007: answers the embedded script and stylesheet", async () => {
     await launch();
-    const js = await get("app.js");
+    const js = await get("app:app.js");
     expect(js.headers["content-type"]).toMatch(/^text\/javascript/);
     expect(js.body).toBe("ui-script");
     expect(js.headers["cache-control"]).toMatch(/no-store/); // an unreleased build must not be kept by the browser
-    const css = await get("app.css");
+    const css = await get("app:app.css");
     expect(css.headers["content-type"]).toMatch(/^text\/css/);
     expect(css.body).toBe("ui-style");
   });
@@ -911,6 +922,118 @@ describe("serving the interface", () => {
     expect(policy["style-src"]).toEqual(["'self'"]);
     expect(policy["connect-src"]).toEqual(["'self'"]);
     expect(Object.values(policy).flat().join(" ")).not.toMatch(/unsafe|https?:|\*/);
+  });
+});
+
+describe("one application", () => {
+  beforeEach(() => {
+    seed([lurk("Amy", 10)]);
+  });
+
+  // @spec WUI-025
+  it("WUI-025: registers the application's shell, files and sections under stream-scripts", async () => {
+    await launch();
+    for (const route of ["", "app.js", "app.css", "quiz", "settings", "{*page}"]) {
+      expect(registerCustomRoute).toHaveBeenCalledWith("stream-scripts", route, "GET", expect.any(Function));
+    }
+  });
+
+  // @spec WUI-025
+  it("WUI-025: registers the wildcard after the files, so it never takes one", async () => {
+    await launch();
+    const order = registerCustomRoute.mock.calls.filter(([prefix]) => prefix === "stream-scripts").map(([, route]) => route);
+    expect(order.at(-1)).toBe("{*page}");
+    expect(order.indexOf("app.js")).toBeLessThan(order.indexOf("{*page}"));
+  });
+
+  // @spec WUI-025
+  it("WUI-025: answers the former page address with a redirect to the application", async () => {
+    await launch();
+    const res = await get("");
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe("/integrations/stream-scripts/");
+    expect(res.body).not.toMatch(/Amy/);
+  });
+
+  // @spec WUI-025, WUI-009
+  it.each([{ address: "192.168.1.20" }, { host: "evil.example" }])("WUI-025: refuses the former page address to %o with a plain 403", async (options) => {
+    await launch();
+    const res = await get("", options);
+    expect(res.statusCode).toBe(403);
+    expect(res.headers.location).toBeUndefined();
+  });
+
+  // @spec WUI-029
+  it("WUI-029: answers the same shell for every section and any path below the application", async () => {
+    await launch();
+    const root = await get("app:");
+    for (const route of ["app:quiz", "app:settings", "app:a/later/section"]) {
+      const res = await get(route);
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["content-type"]).toMatch(/^text\/html/);
+      expect(res.body).toBe(root.body);
+    }
+  });
+
+  // @spec WUI-029
+  it("WUI-029: still opens the known sections when Firebot refuses the wildcard", async () => {
+    const real = registerCustomRoute.getMockImplementation()!;
+    registerCustomRoute.mockImplementation((prefix: string, route: string, method: string, callback: never) =>
+      route === "{*page}" ? false : real(prefix, route, method, callback),
+    );
+    await launch();
+    expect((await get("app:quiz")).statusCode).toBe(200);
+    expect((await get("app:settings")).statusCode).toBe(200);
+    expect(errorsLogged()).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/wildcard|later sections/i));
+  });
+
+  // @spec WUI-024
+  it("WUI-024: the standings and the placement settings are read from the leaderboard prefix the application calls", async () => {
+    await launch();
+    expect((await get("data")).statusCode).toBe(200);
+    expect(routes.has("placement")).toBe(true);
+    expect(appRoutes.has("data")).toBe(false);
+  });
+
+  // @spec WUI-030
+  it("WUI-030: registers one Stream Scripts sidebar page that shows the application", async () => {
+    const registerUIExtension = vi.fn();
+    await service.run({ scriptDataDir: serviceDir, modules: { logger, httpServer: { registerCustomRoute }, uiExtensionManager: { registerUIExtension } } } as never);
+    expect(registerUIExtension).toHaveBeenCalledTimes(1);
+    const [extension] = registerUIExtension.mock.calls[0];
+    expect(extension.pages).toHaveLength(1);
+    expect(extension.pages[0]).toMatchObject({ name: "Stream Scripts", type: "iframe", url: "http://localhost:7472/integrations/stream-scripts/" });
+    expect(extension.pages[0].icon).toMatch(/^fa-/);
+  });
+
+  // @spec WUI-030
+  it("WUI-030: carries on without the sidebar page when Firebot offers none or refuses it", async () => {
+    await launch();
+    expect(handle().contract).toBe(1);
+    expect(errorsLogged()).toEqual([]);
+    await service.run({
+      scriptDataDir: serviceDir,
+      modules: {
+        logger,
+        httpServer: { registerCustomRoute },
+        uiExtensionManager: {
+          registerUIExtension: () => {
+            throw new Error("no pages");
+          },
+        },
+      },
+    } as never);
+    expect(handle().contract).toBe(1);
+    expect((await get("data")).statusCode).toBe(200);
+  });
+
+  // @spec WUI-028
+  it("WUI-028: keeps the overlay at its own address, outside the application", async () => {
+    await launch();
+    const res = await get("overlay");
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatch(/href="overlay\.css\?v=/);
   });
 });
 

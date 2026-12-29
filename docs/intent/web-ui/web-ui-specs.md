@@ -25,25 +25,25 @@ prefix: WUI
 
 ## One application
 
-- [ ] **WUI-021**: The application shall show a navigation with the sections Standings, Quiz and Settings, mark the open one, and switch between them without reloading the page.
-- [ ] **WUI-022**: The application shall name the open section in the path of its address (`/`, `/quiz`, `/settings` below the application's address), change the path with the browser's history so that Back and Forward move between sections, open the section a path names, and open Standings for an unknown path.
-- [ ] **WUI-023**: When a person leaves a section and returns to it without reloading, the application shall keep what they had typed there.
-- [ ] **WUI-024**: While a section is open, the application shall fetch only that section's data.
-- [ ] **WUI-025**: The leaderboard service shall serve the application at `/integrations/stream-scripts/`, and shall answer a request for its own former page address with a redirect to the application's Standings section, and the Standings, Quiz and Settings sections shall use the routes of the script that owns their data, on the same origin.
-- [ ] **WUI-026**: When a request for the quiz script's page address comes from the streaming machine, the quiz script shall answer with a redirect to the application's `/quiz` section, and shall serve no page, script or stylesheet of its own.
-- [ ] **WUI-027**: If the quiz script's data route does not answer, then the Quiz section shall say that the quiz is not installed or not running, and the other sections shall keep working.
-- [ ] **WUI-028**: The overlay shall keep its own address, page and bundle, outside the application.
-- [ ] **WUI-029**: When a request comes from the streaming machine for any path below the application's address that is not a file, `data` or a change route, the leaderboard service shall answer with the application's HTML shell, so that every section can be opened directly by its address.
-- [ ] **WUI-030**: When the leaderboard service starts and Firebot offers user-interface extensions to scripts, the service shall register one sidebar page, Stream Scripts, that shows the application's address, and when Firebot does not, the service shall carry on without it.
+- [x] **WUI-021**: The application shall show a navigation with the sections Standings, Quiz and Settings, mark the open one, and switch between them without reloading the page.
+- [x] **WUI-022**: The application shall name the open section in the path of its address (`/`, `/quiz`, `/settings` below the application's address), change the path with the browser's history so that Back and Forward move between sections, open the section a path names, and open Standings for an unknown path.
+- [x] **WUI-023**: When a person leaves a section and returns to it without reloading, the application shall keep what they had typed there.
+- [x] **WUI-024**: While a section is open, the application shall fetch only that section's data.
+- [x] **WUI-025**: The leaderboard service shall serve the application at `/integrations/stream-scripts/`, and shall answer a request for its own former page address with a redirect to the application's Standings section, and the Standings, Quiz and Settings sections shall use the routes of the script that owns their data, on the same origin.
+- [x] **WUI-026**: When a request for the quiz script's page address comes from the streaming machine, the quiz script shall answer with a redirect to the application's `/quiz` section, and shall serve no page, script or stylesheet of its own.
+- [x] **WUI-027**: If the quiz script's data route does not answer, then the Quiz section shall say that the quiz is not installed or not running, and the other sections shall keep working.
+- [x] **WUI-028**: The overlay shall keep its own address, page and bundle, outside the application.
+- [x] **WUI-029**: When a request comes from the streaming machine for any path below the application's address that is not a file, `data` or a change route, the leaderboard service shall answer with the application's HTML shell, so that every section can be opened directly by its address.
+- [x] **WUI-030**: When the leaderboard service starts and Firebot offers user-interface extensions to scripts, the service shall register one sidebar page, Stream Scripts, that shows the application's address, and when Firebot does not, the service shall carry on without it.
 
 ## Behaviour
 
 - [ ] **WUI-012**: When a page is open, the interface shall fetch `data` on load and every 10 seconds, and redraw only what changed.
 - [ ] **WUI-013**: If a fetch fails, then the interface shall keep the last good view and show that it is out of date, and the next successful fetch shall clear that notice.
 - [ ] **WUI-014**: The interface shall draw every viewer name and quiz text as text, never as markup.
-- [ ] **WUI-015**: The interface shall show the Top 5 view and the full view of the standings and let the viewer switch between them without a reload.
+- [ ] **WUI-015**: The Standings section shall show the Top 5 view and the full view of the standings and let the viewer switch between them without a reload.
 - [ ] **WUI-016**: The interface shall use a dark theme, and a light theme when the system setting asks for one.
-- [ ] **WUI-017**: When a person changes the quiz settings on the quiz page, the interface shall send the change to the page script as a form request and show the data it answers with.
-- [x] **WUI-019**: The standings page shall offer a Settings screen that shows the placement reward's switch, title, cost and number of places as the `placement` route answers them, and shall say so when the answer's `available` is false.
-- [x] **WUI-020**: When a person saves the Settings screen, the interface shall send the four values to the `placement` route as a form request, show the saved values when it succeeds, and show the `error` it answers with, keeping what the person typed, when it is refused.
+- [ ] **WUI-017**: When a person changes the quiz settings in the Quiz section, the interface shall send the change to the page script as a form request and show the data it answers with.
+- [x] **WUI-019**: The application's Settings section shall show the placement reward's switch, title, cost and number of places as the `placement` route answers them, and shall say so when the answer's `available` is false.
+- [x] **WUI-020**: When a person saves the Settings section, the interface shall send the four values to the `placement` route as a form request, show the saved values when it succeeds, and show the `error` it answers with, keeping what the person typed, when it is refused.
 - [x] **WUI-018**: The interface shall provide an overlay page with a transparent background, sized for an OBS browser source.

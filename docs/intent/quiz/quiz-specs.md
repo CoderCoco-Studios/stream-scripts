@@ -85,7 +85,7 @@ prefix: QZ
 
 ## The page
 
-- [x] **QZ-051**: The quiz shall serve its page on Firebot's web server at `/integrations/quiz/`.
+- [x] **QZ-051**: The quiz shall serve its data and change routes on Firebot's web server under `/integrations/quiz/`, and no page of its own (WUI-026).
 - [x] **QZ-052**: The quiz shall answer a request for the page, or one that changes data, only when it comes from the streaming machine itself.
 - [x] **QZ-053**: The quiz shall accept a change made on the page only from a page it served, and shall reject one that carries any other origin.
 - [x] **QZ-054**: The page shall let the streamer add, edit and delete own questions, with every field in QZ-047.

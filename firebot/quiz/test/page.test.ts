@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/assets", () => ({ PAGE_ASSETS: { js: "ui-script", css: "ui-style" } }));
 import { Quiz } from "../src/engine";
 import { DEFAULT_SETTINGS, type Deps, type QuizData } from "../src/model";
 import { applyChange, fromOwnPage, isLocal, pageData, registerPage, type PageActions, type PageRequest, type PageResponse } from "../src/page";
@@ -171,7 +170,7 @@ describe("the page", () => {
     expect(data.settings).toMatchObject({ enabled: true, intervalMinutes: 40, rewards: [] });
   });
 
-  // @spec QZ-051, QZ-052, QZ-053, WUI-006, WUI-007, WUI-008, WUI-010, WUI-011, WUI-017
+  // @spec QZ-051, QZ-052, QZ-053, WUI-008, WUI-010, WUI-011, WUI-017, WUI-026
   it("registers its routes, refusing other machines and other origins", async () => {
     const { a } = actions();
     const routes = new Map<string, (request: PageRequest, response: PageResponse) => unknown>();
@@ -179,9 +178,12 @@ describe("the page", () => {
       { httpServer: { registerCustomRoute: (prefix, route, method, callback) => (routes.set(`${method} ${prefix}/${route}`, callback), true) } },
       a,
     );
-    for (const route of ["GET quiz/", "GET quiz/app.js", "GET quiz/app.css", "GET quiz/data", "POST quiz/settings"]) {
+    for (const route of ["GET quiz/", "GET quiz/data", "POST quiz/settings"]) {
       expect([...routes.keys()]).toContain(route);
     }
+    // The application serves the quiz's files; the quiz script serves only data and changes.
+    expect([...routes.keys()]).not.toContain("GET quiz/app.js");
+    expect([...routes.keys()]).not.toContain("GET quiz/app.css");
     const result = () => {
       const out: { status?: number; headers?: Record<string, string>; body?: string } = {};
       const response: PageResponse = {
@@ -205,16 +207,17 @@ describe("the page", () => {
     await routes.get("POST quiz/question")!({ ...local(), body: { question: "Q", answer: "", category: "C", stars: "1" } }, invalid.response);
     expect(invalid.out.status).toBe(400);
     expect(JSON.parse(invalid.out.body!).error).toMatch(/answer/);
-    const shell = result();
-    await routes.get("GET quiz/")!(local(), shell.response);
-    expect(shell.out.status).toBe(200);
-    expect(shell.out.headers?.["Content-Type"]).toMatch(/^text\/html/);
-    expect(shell.out.body).toMatch(/<script src="app\.js\?v=[^"]+"><\/script>/);
-    expect(shell.out.body).not.toMatch(/<style|\son[a-z]+=/i);
-    const js = result();
-    await routes.get("GET quiz/app.js")!(local(), js.response);
-    expect(js.out.body).toBe("ui-script");
-    const policy = shell.out.headers?.["Content-Security-Policy"] ?? "";
+    // @spec WUI-026
+    const moved = result();
+    await routes.get("GET quiz/")!(local(), moved.response);
+    expect(moved.out.status).toBe(302);
+    expect(moved.out.headers?.Location).toBe("/integrations/stream-scripts/quiz");
+    expect(moved.out.body ?? "").not.toMatch(/<script|<style/i);
+    const refusedMove = result();
+    await routes.get("GET quiz/")!({ ...local(), socket: { remoteAddress: "10.0.0.5" } }, refusedMove.response);
+    expect(refusedMove.out.status).toBe(403);
+    expect(refusedMove.out.headers?.Location).toBeUndefined();
+    const policy = fine.out.headers?.["Content-Security-Policy"] ?? "";
     expect(policy).toContain("script-src 'self'");
     expect(policy).not.toMatch(/unsafe|https?:/);
   });

@@ -1,8 +1,7 @@
-// The quiz page: the open round, last winners, the streamer's questions, the settings and the rewards.
-// @spec WUI-012, WUI-013, WUI-014, WUI-016, WUI-017
+// The Quiz section: the open round, last winners, the streamer's questions, the settings and the rewards.
+// @spec WUI-012, WUI-013, WUI-014, WUI-016, WUI-017, WUI-024, WUI-027
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { createRoot } from "react-dom/client";
-import type { QuizPageData, QuizQuestion, QuizSettings } from "./api";
+import { QUIZ, type QuizPageData, type QuizQuestion, type QuizSettings } from "./api";
 import { Card } from "./components/card";
 import { Button, Check, Input, Label, Textarea } from "./components/form";
 import { cn } from "./lib";
@@ -12,7 +11,7 @@ const stars = (n: number) => (n <= 5 ? "★".repeat(n) : `${n}★`);
 
 // A change goes to the server as a form, as Firebot's web server parses; it answers the new page data.
 async function send(route: string, fields: Record<string, string>): Promise<QuizPageData> {
-  const response = await fetch(route, { method: "POST", body: new URLSearchParams(fields), cache: "no-store" });
+  const response = await fetch(`${QUIZ}/${route}`, { method: "POST", body: new URLSearchParams(fields), cache: "no-store" });
   const body = (await response.json().catch(() => ({}))) as QuizPageData & { error?: string };
   if (!response.ok) throw new Error(body.error ?? "That change could not be saved.");
   return body;
@@ -142,9 +141,11 @@ function RewardForm({ save }: { save: Save }) {
   );
 }
 
-function App() {
+export function Quiz({ active }: { active: boolean }) {
   const [data, setData] = useState<QuizPageData | undefined>();
   const [stale, setStale] = useState(false);
+  // The quiz script answers nothing when it is not installed or not running; Firebot then answers 404.
+  const [missing, setMissing] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const [editing, setEditing] = useState<string | undefined>();
 
@@ -153,22 +154,29 @@ function App() {
   const load = useCallback(async () => {
     const mine = ++latest.current;
     try {
-      const response = await fetch("data", { cache: "no-store" });
+      const response = await fetch(`${QUIZ}/data`, { cache: "no-store" });
+      if (response.status === 404) {
+        if (mine === latest.current) setMissing(true);
+        return;
+      }
       if (!response.ok) throw new Error(String(response.status));
       const next = (await response.json()) as QuizPageData;
       if (mine !== latest.current) return;
       setData(next);
+      setMissing(false);
       setStale(false);
     } catch {
       if (mine === latest.current) setStale(true);
     }
   }, []);
 
+  // Only the open section reads its data.
   useEffect(() => {
+    if (!active) return;
     void load();
     const timer = setInterval(() => void load(), REFRESH_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, active]);
 
   // Changes are sent one at a time, so each answer is shown before the next change starts and an older answer never replaces a newer one.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -189,6 +197,18 @@ function App() {
     return run;
   };
 
+  // @spec WUI-027
+  if (missing && !data) {
+    return (
+      <main className="mx-auto max-w-4xl p-6 sm:p-10">
+        <h1 className="mb-3 text-4xl font-bold">Quiz</h1>
+        <Card className="p-6" role="status">
+          <p className="font-semibold">The quiz is not installed or not running.</p>
+          <p className="mt-1 text-sm text-muted">Install the Quiz script from the setup guide and restart Firebot. The other sections work without it.</p>
+        </Card>
+      </main>
+    );
+  }
   if (!data) return <main className="p-10 text-muted">{stale ? "The quiz could not be read. Trying again shortly." : "Loading…"}</main>;
   const editingQuestion = data.questions.find((q) => q.id === editing);
   return (
@@ -287,5 +307,3 @@ function App() {
     </main>
   );
 }
-
-createRoot(document.getElementById("root")!).render(<App />);

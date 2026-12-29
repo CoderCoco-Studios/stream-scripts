@@ -46,14 +46,14 @@ prefix: PRC
 
 ## The quiz in practice
 
-- [ ] **PRC-027**: When the stage is created, the service shall put the stage's object on `globalThis` under `Symbol.for("stream-scripts.practice")`, and shall remove it when the stage ends.
-- [ ] **PRC-028**: When the quiz script finds the stage's object, it shall run a second quiz engine whose clock, chat, live check and award go to the stage, and which awards into the practice folder, never through the service's real history.
-- [ ] **PRC-029**: Where the quiz script finds no stage object, the quiz shall do nothing for practice, and a stream shall run as before.
+- [ ] **PRC-027**: When the quiz script starts, it shall put a factory on `globalThis` under `Symbol.for("stream-scripts.quiz.practice")`, and when a stage is created and the factory is there, the stage shall ask it for a practice quiz.
+- [ ] **PRC-028**: The practice quiz shall be a second quiz engine whose clock, timers, chat, live check and award go to the stage, and which awards into the practice folder, never through the service's real history.
+- [ ] **PRC-029**: Where the stage finds no factory, the stage shall do without a quiz, shall answer a quiz action that the quiz is not running, and a stream shall run as before.
 - [ ] **PRC-030**: The practice quiz engine shall use the real quiz settings and question source, and its questions and winners shall not be added to the real quiz's asked list or winners.
 
 ## Practice routes
 
-- [ ] **PRC-031**: When Firebot launches the service, it shall register routes for the practice page's requests under the prefix `leaderboard`, all of them separate from the standings and `placement` routes.
+- [ ] **PRC-031**: When Firebot launches the service, it shall register under the prefix `leaderboard` a GET route `practice` for the stage's state, a GET route `practice-standings`, and a POST route `practice` that takes an `action`, all of them separate from the standings and `placement` routes.
 - [ ] **PRC-032**: If a practice request is not from the streaming machine as LBS-022 and LBS-023 say, or a request that changes the stage does not come from the page the service served, then the service shall answer `403` and change nothing.
 - [ ] **PRC-033**: When the state is requested, the service shall answer whether a stage exists, whether the stream is live, the pretend time, the practice viewers, the chat log, and the `First?` panel's title, cost, places and who holds each.
 - [ ] **PRC-034**: When the practice standings are requested, the service shall answer the standings in the form of the real standings, taken from the practice database.
@@ -71,3 +71,21 @@ prefix: PRC
 - [ ] **PRC-040**: The stage shall be usable without the web page, so a test can start a stage over a temporary folder, play actions, and read the practice standings.
 - [ ] **PRC-041**: The test suite shall hold a scenario in which ten practice viewers redeem `First?` in turn and earn 500, 300, 100 and then 50 points each, and an eleventh is refused.
 - [ ] **PRC-042**: The test suite shall hold a scenario in which a quiz round starts, runs across a pretend 40 minutes, and awards its winner into the practice folder only.
+
+## Pretend time and memory
+
+- [ ] **PRC-043**: While the stage runs a script call, every time the script reads, in that call and in everything the call waits for, shall be the pretend time.
+- [ ] **PRC-044**: While the stage runs a script call, the script's memory kept between runs (its answer to whether the stream is live, its Known Bot answers, its lurk count of stream starts and ends, and the database it last checked) shall be the stage's own, so practice neither reads nor changes the real one.
+- [ ] **PRC-045**: A script call that the stage did not make shall read real time and the real memory.
+- [ ] **PRC-046**: Where the quiz engine is given timers, it shall set its tick and its round's hint and end timers on them; where it is given none, it shall use real timers.
+- [ ] **PRC-047**: When the stage moves the pretend clock, it shall fire the stage's pretend timers that fall due, earliest first, with the pretend clock at each timer's time while it fires.
+
+## Showing the reward on Twitch offline
+
+- [ ] **PRC-048**: When the service launches, it shall register a POST route `placement-preview` under the prefix `leaderboard`, which the `First?` Settings screen uses to show or hide the reward whatever the stream's state.
+- [ ] **PRC-049**: When a valid request with `show` true is accepted and the `First?` settings are switched on, the service shall create the reward if it is missing and enable it with its cost and limits as LBR-006 and LBR-008 say, without asking whether the stream is live.
+- [ ] **PRC-050**: When a valid request with `show` false is accepted, the service shall disable the reward when Firebot can change it, and shall create nothing.
+- [ ] **PRC-051**: If the `First?` settings are switched off, or `show` is not `true` or `false`, then the service shall answer `400` with a JSON `error` and change nothing.
+- [ ] **PRC-052**: If a request to the preview route is not from the streaming machine, or does not come from the page the service served, then the service shall answer `403` and change nothing.
+- [ ] **PRC-053**: A reward shown offline shall be disabled by the next Stream Offline event and enabled again by the next Stream Online event, as LBR-010 and LBR-011 say.
+- [ ] **PRC-054**: The Settings screen shall offer buttons to show and to hide the reward, and shall say beside them that while it is shown, any viewer may redeem it and that redemptions are real and earn real points.

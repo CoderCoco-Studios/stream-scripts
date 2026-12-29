@@ -70,4 +70,14 @@ export interface Deps {
   // The streamer, the bot account, a Known Bot or someone the streamer excluded.
   isBarred(who: { userId: string; username: string }): Promise<boolean>;
   save(data: QuizData): void;
+  // The timers the engine's tick and its rounds use; real ones when left out. Practice mode gives
+  // timers that fire when its pretend clock reaches them.
+  timers?: Timers;
+}
+
+export interface Timers {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+  setInterval(fn: () => void, ms: number): unknown;
+  clearInterval(id: unknown): void;
 }

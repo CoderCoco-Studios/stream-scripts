@@ -2,6 +2,7 @@
 // name belongs to, and whether the streamer says the stream is over. Also what it keeps in memory
 // between runs.
 import type { SqlJsStatic } from "sql.js";
+import { nowMs, scopedMemory } from "./clock";
 
 export interface FirebotModules {
   // Firebot's logger, a winston logger.
@@ -78,6 +79,9 @@ const LOOKUP_TIMEOUT_MS = 5 * 1000;
 // Firebot loads the script file afresh on every run, so anything that must outlive a run
 // is kept on globalThis.
 export function shared(): Shared {
+  // A practice stage's calls have a memory of their own.
+  const scoped = scopedMemory();
+  if (scoped) return scoped as Shared;
   const holder = globalThis as unknown as Record<symbol, Shared | undefined>;
   return (holder[Symbol.for("stream-scripts.leaderboard")] ??= {});
 }
@@ -87,7 +91,7 @@ async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStrea
     const stream = await modules!.twitchApi!.streams!.getStreamersCurrentStream!();
     if (!stream) return null;
     const startedAt = stream.startDate?.getTime();
-    return { startedAt: Number.isFinite(startedAt) ? (startedAt as number) : Date.now() };
+    return { startedAt: Number.isFinite(startedAt) ? (startedAt as number) : nowMs() };
   } catch {
     return null;
   }
@@ -112,8 +116,8 @@ async function askTwitchInTime(modules: FirebotModules | undefined): Promise<Liv
 // @spec LB-031
 export function liveStream(modules: FirebotModules | undefined): Promise<LiveStream | null> {
   const state = shared();
-  if (!state.live || Date.now() - state.live.askedAt >= LIVE_FOR_MS) {
-    const asked = { askedAt: Date.now(), answer: askTwitchInTime(modules) };
+  if (!state.live || nowMs() - state.live.askedAt >= LIVE_FOR_MS) {
+    const asked = { askedAt: nowMs(), answer: askTwitchInTime(modules) };
     state.live = asked;
     void asked.answer.then((stream) => {
       if (!stream && state.live === asked) state.live = undefined;

@@ -38,7 +38,7 @@ on a screen that says plainly it is practice, and wiped with one button.
 | Time | Pretend clock the streamer can move forward in steps, so a 40-minute quiz round or a lurk minute passes in a click |
 | Viewers | Pretend: made up, and the streamer may add their own names |
 | Chat messages the bot would send | Shown in a practice chat log; nothing is sent to Twitch |
-| The `First?` reward on Twitch | Not touched. Practice shows a practice copy of the reward with the real settings (title, cost, places) and how many places are taken. A viewer who has redeemed once is refused a second redemption by practice mode's own rule, which stands in for Twitch's limit per viewer. Twitch's behaviour is not reproduced beyond that |
+| The `First?` reward on Twitch | Not touched by practice (see the Show and Hide buttons below). Practice shows a practice copy of the reward with the real settings (title, cost, places) and how many places are taken. A viewer who has redeemed once is refused a second redemption by practice mode's own rule, which stands in for Twitch's limit per viewer. Twitch's behaviour is not reproduced beyond that |
 | Known Bots, excluded users | Settings are read from the real configuration; viewers are never Known Bots unless the streamer marks them |
 
 Anything practice mode cannot show without Twitch, such as a reward appearing on the Twitch
@@ -89,10 +89,31 @@ page shows these in the practice chat log and the practice standings.
 The quiz is its own startup script with its own engine, so it keeps its own half of practice. It
 builds a second quiz engine whose dependencies are the stage's: the pretend clock, the pretend
 chat, a points award into the practice folder and a pretend live check. Questions come from the
-quiz's own question source as they do on a stream. The stage reaches the quiz through an
-object on `globalThis` under the key `Symbol.for("stream-scripts.practice")`, put there by the
-stage and looked for by the quiz script, in the same way the leaderboard service's own object is
-found. A quiz script that finds none does nothing for practice.
+quiz's own question source as they do on a stream. The quiz script puts a factory on `globalThis` under the key `Symbol.for("stream-scripts.quiz.practice")`
+when it starts. When a stage is created and the factory is there, the stage asks it for a practice
+quiz and hands it the stage's pretend clock, timers, chat and award. A stage that finds no factory
+does without a quiz, and its quiz actions say so. The quiz engine takes its timers from its
+dependencies and uses real ones unless it is given others, so the stage's pretend timers can run a
+round's hints and its end as the pretend clock moves.
+
+### Pretend time and memory
+
+The leaderboard script reads the time in many places and keeps a little memory between runs (whether
+the stream is live, Known Bot answers, the database it last checked). A stage runs each script call
+inside a context that makes the script read the stage's time and the stage's own memory instead.
+Calls the stage did not make never see the context, so a real Firebot event arriving in the middle
+of practice reads real time and real memory. The context is carried through everything a call waits
+for, so nothing in a call can step outside it.
+
+## Showing the reward on Twitch offline
+
+Separate from practice, the `First?` Settings screen gets a *Show on Twitch now* button and a *Hide*
+button. Show creates the reward if it is missing and enables it, whatever the stream's state, using the
+cost and places in Settings, so the streamer can look at it on their Twitch channel. Hide disables it.
+The reward is real while shown: any viewer may redeem it, and a redemption earns real points. The next
+Stream Offline event hides it and the next Stream Online event shows it again, as before. The button is
+there because the reward otherwise exists only while the streamer is live; whether Twitch lets viewers
+redeem while offline is Twitch's rule and is not checked here.
 
 ## The page
 
@@ -142,14 +163,15 @@ Practice, what each action does, and what still needs a real stream (see the tab
 | Who runs the actions | The streamer from the web page, plus the same stage in tests | Automated scenarios only; a page only | The streamer asked to see features themselves; tests catch regressions without anyone clicking |
 | Time | A pretend clock moved by the streamer | Real time with a shortened timer; no clock | A 40-minute quiz round and a lurk minute pass in a click, with no waiting |
 | The quiz | Its own practice half, reached through `globalThis` | Bundling the quiz engine into the service; stubbing the quiz out | Scripts are separate bundles that already meet through `globalThis`; the engine stays in one place |
-| The `First?` reward | A practice copy; Twitch untouched | Creating the real reward offline so it can be seen on Twitch | The service creates the reward only while live and hides it otherwise (see placement rewards); creating it early is a change of that rule, left as an open question |
+| The `First?` reward in practice | A practice copy; Twitch untouched | Creating the real reward during practice | Practice must never change anything real |
+| Seeing the real reward offline | Separate Show and Hide buttons on the `First?` Settings screen | Showing it as part of practice; creating it only when live | The streamer asked to see the reward; keeping it apart from practice keeps practice safe, and the buttons say that the reward is then real |
+| Pretend time for the script | A context the stage runs a call inside, giving time and memory | Passing a clock through every function; fake timers | The script reads time in many places and the context reaches them all without changing each signature |
 
 ## Open Questions & Future Decisions
 
 ### Open
-1. Whether the streamer also wants the real `First?` reward on Twitch offline, to look at its title and cost. That would be a button in Settings, separate from practice, and Twitch's rules for redeeming offline would need checking first.
-2. The number of pretend viewers a stage starts with (a dozen is proposed).
-3. Whether practice sessions need exporting, for example the chat log as a file.
+1. The number of pretend viewers a stage starts with (a dozen is proposed).
+2. Whether practice sessions need exporting, for example the chat log as a file.
 
 ### Deferred
 1. Replaying a recorded real stream as a scenario.

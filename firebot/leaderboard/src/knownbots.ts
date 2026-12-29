@@ -1,6 +1,7 @@
 // Known Bots: accounts Firebot shows with its Known Bot role earn nothing and win nothing. A script
 // is not told a viewer's roles, but it is given Firebot's restriction manager, whose Roles & Ranks
 // restriction checks them.
+import { nowMs } from "./clock";
 import { shared, type FirebotModules } from "./firebot";
 
 const KEPT_FOR_MS = 24 * 60 * 60 * 1000;
@@ -30,7 +31,7 @@ export function canCheckKnownBots(modules: FirebotModules | undefined): boolean 
 // @spec LB-132
 export function keptAnswer(userId: string): boolean | undefined {
   const kept = shared().knownBots?.get(userId);
-  return kept && Date.now() - kept.askedAt < KEPT_FOR_MS ? kept.bot : undefined;
+  return kept && nowMs() - kept.askedAt < KEPT_FOR_MS ? kept.bot : undefined;
 }
 
 // Undefined when Firebot does not answer.
@@ -80,7 +81,7 @@ export async function knownBotAnswers(
     const bot = await ask(modules!, viewer);
     if (!open || bot === undefined) return;
     answers.set(viewer.userId, bot);
-    state.knownBots!.set(viewer.userId, { bot, askedAt: Date.now() });
+    state.knownBots!.set(viewer.userId, { bot, askedAt: nowMs() });
   });
   try {
     await Promise.race([Promise.all(asked), new Promise<void>((resolve) => (timer = setTimeout(resolve, limitMs)))]);

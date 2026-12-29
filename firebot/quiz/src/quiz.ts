@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Quiz } from "./engine";
 import { loadData, saveData, type Loaded } from "./data";
 import type { Deps } from "./model";
+import { practiceFactory } from "./practice";
 import { registerPage, type PageModules } from "./page";
 import { pauseRewards, removeReward, syncRewards, type RewardsApi } from "./rewards";
 import { Trivia } from "./trivia";
@@ -12,6 +13,8 @@ import { Trivia } from "./trivia";
 // The leaderboard service's object on globalThis, through which points are recorded.
 const SERVICE_KEY = Symbol.for("stream-scripts.leaderboard.service");
 const SERVICE_CONTRACT = 1;
+// Where the leaderboard service finds the quiz to practise with.
+const PRACTICE_KEY = Symbol.for("stream-scripts.quiz.practice");
 
 interface Db {
   run(sql: string, params?: unknown[]): unknown;
@@ -201,8 +204,14 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     log("the leaderboard service is not running, so quiz points cannot be recorded. Start it, then restart Firebot.");
   }, 60 * 1000);
 
+  // @spec PRC-027
+  const practice = practiceFactory({ data: () => loaded.data, trivia });
+  (globalThis as unknown as Record<symbol, unknown>)[PRACTICE_KEY] = practice;
+
   stopRunning = () => {
     clearInterval(checkService);
+    const holder = globalThis as unknown as Record<symbol, unknown>;
+    if (holder[PRACTICE_KEY] === practice) delete holder[PRACTICE_KEY];
     modules?.eventManager?.off?.("event-triggered", handler);
     quiz.stop();
     active = false;

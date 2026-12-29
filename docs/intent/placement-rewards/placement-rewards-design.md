@@ -42,10 +42,11 @@ next time it acts.
 
 ## Which place a viewer gets
 
-The place is the viewer's order among the redemptions of the reward in the current stream session
-(the session that first-chat points and the top chatter already use): the first redemption is place
-1, the next place 2, and so on. The leaderboard script works it out when the redemption event
-arrives and records it with the session it belongs to.
+The place is the viewer's order among the placements recorded in the current stream: the first
+redemption is place 1, the next place 2, and so on. The stream begins when Firebot said it went
+live; when it said nothing, at the start of the open stream session (the session that first-chat
+points and the top chatter use); and when there is none, eight hours ago. The leaderboard script
+works the place out when the redemption event arrives.
 
 | Place | Points |
 |---|---|
@@ -58,10 +59,10 @@ The viewer is told their place in chat when it is recorded, in one message from 
 names them and the place. Nobody is told a place before they redeem, because nothing about the
 reward says which place is next.
 
-A viewer holds at most one place per stream session. Twitch's limit per viewer already ensures it
+A viewer holds at most one place per stream. Twitch's limit per viewer already ensures it
 for the reward the service made, and the script checks it again, so that a hand-made reward without
 that limit cannot pay a viewer twice: a second redemption by a viewer who already has a place in the
-session earns nothing and is not announced. The same holds for a redemption beyond the number of
+stream earns nothing and is not announced. The same holds for a redemption beyond the number of
 places.
 
 ## When the service acts
@@ -114,7 +115,7 @@ manager that Firebot gives every script.
 | Revealing the place | Only after redeeming | Showing which place is open | The place is not known until the redemption is counted, and the surprise is the point |
 | Rejecting a second redemption in a stream | Twitch's limit of one per viewer per stream | A per-stream check in the script alone | Twitch refuses it before it happens and returns the points; the script check is only a guard for rewards without the limit |
 | Closing when full | Twitch's limit per stream | The service pausing or disabling the reward | Twitch does it at the moment of the last redemption, with no race |
-| Where the place is counted | The leaderboard script, per stream session | The service | The script already records the placement and owns the session |
+| Where the place is counted | The leaderboard script, since the stream went live | The service | The script already records the placement |
 | Number of places | A setting, default 10 | Fixed at 10 | It changes the reward's limit only; cheap to offer |
 | Places after the third | 50 points each | Same as third; nothing | A redemption costs channel points, so it should pay something, and less than the podium |
 | Hand-made rewards | Left alone, with a log line | Taking them over | Twitch only lets the creator change a reward |

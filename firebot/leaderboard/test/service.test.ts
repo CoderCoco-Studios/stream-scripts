@@ -405,7 +405,7 @@ describe("loading", () => {
 
   // @spec LBS-011
   it("LBS-011: throws when a record is malformed", async () => {
-    seed([record("Amy", 10, { type: "placement", place: 7 })]);
+    seed([record("Amy", 10, { type: "placement", place: 0 })]);
     const { read } = await launch();
     expect(() => read(dataDir, countIn)).toThrow(/malformed/);
   });
@@ -912,7 +912,7 @@ describe("serving the interface", () => {
 });
 
 describe("placement rewards", () => {
-  // @spec LBR-020
+  // @spec LBR-015
   it("starts managing the rewards without stopping the service when that fails", async () => {
     const on = vi.fn(() => {
       throw new Error("no events");

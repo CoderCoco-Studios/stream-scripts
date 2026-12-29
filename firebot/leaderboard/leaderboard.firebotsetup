@@ -34,29 +34,11 @@
     },
     {
       "id": "leaderboard-first-reward",
-      "question": "What is your first place channel point reward called?",
-      "helpText": "The exact name of the reward on Twitch (capitals do not matter). Create the reward there first.",
+      "question": "What is your First? channel point reward called?",
+      "helpText": "The exact name of the reward on Twitch (capitals do not matter). The leaderboard service can create it for you, see the placement rewards guide.",
       "replaceToken": "%%LEADERBOARD_FIRST_REWARD%%",
       "answerType": "text",
-      "defaultAnswer": "First",
-      "presetOptions": []
-    },
-    {
-      "id": "leaderboard-second-reward",
-      "question": "What is your second place channel point reward called?",
-      "helpText": "The exact name of the reward on Twitch (capitals do not matter). Create the reward there first.",
-      "replaceToken": "%%LEADERBOARD_SECOND_REWARD%%",
-      "answerType": "text",
-      "defaultAnswer": "Second",
-      "presetOptions": []
-    },
-    {
-      "id": "leaderboard-third-reward",
-      "question": "What is your third place channel point reward called?",
-      "helpText": "The exact name of the reward on Twitch (capitals do not matter). Create the reward there first.",
-      "replaceToken": "%%LEADERBOARD_THIRD_REWARD%%",
-      "answerType": "text",
-      "defaultAnswer": "Third",
+      "defaultAnswer": "First?",
       "presetOptions": []
     }
   ],
@@ -841,7 +823,7 @@
           },
           {
             "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e21",
-            "name": "Leaderboard: First place reward",
+            "name": "Leaderboard: First? reward",
             "active": true,
             "sourceId": "twitch",
             "eventId": "channel-reward-redemption",
@@ -865,86 +847,6 @@
                   "scriptName": "leaderboard.js",
                   "parameters": {
                     "place": 1,
-                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                    "endStream": false,
-                    "period": "all-time",
-                    "giveaway": "off",
-                    "giveawaySupport": false,
-                    "lurk": false,
-                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-                  }
-                }
-              ]
-            },
-            "sortTags": []
-          },
-          {
-            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e22",
-            "name": "Leaderboard: Second place reward",
-            "active": true,
-            "sourceId": "twitch",
-            "eventId": "channel-reward-redemption",
-            "filterData": {
-              "mode": "inclusive",
-              "filters": [
-                {
-                  "type": "firebot:reward-name",
-                  "comparisonType": "is",
-                  "value": "%%LEADERBOARD_SECOND_REWARD%%"
-                }
-              ]
-            },
-            "effects": {
-              "id": "c6a2f7b8-9d0e-4f1a-8b2c-7a8b9c0d1e32",
-              "list": [
-                {
-                  "id": "d7b3a8c9-0e1f-4a2b-9c3d-8b9c0d1e2f42",
-                  "type": "firebot:customscript",
-                  "active": true,
-                  "scriptName": "leaderboard.js",
-                  "parameters": {
-                    "place": 2,
-                    "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
-                    "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
-                    "endStream": false,
-                    "period": "all-time",
-                    "giveaway": "off",
-                    "giveawaySupport": false,
-                    "lurk": false,
-                    "fishingBot": "%%LEADERBOARD_FISHING_BOT%%"
-                  }
-                }
-              ]
-            },
-            "sortTags": []
-          },
-          {
-            "id": "b0a6f1c2-3d4e-4f5a-8b6c-1a2b3c4d5e23",
-            "name": "Leaderboard: Third place reward",
-            "active": true,
-            "sourceId": "twitch",
-            "eventId": "channel-reward-redemption",
-            "filterData": {
-              "mode": "inclusive",
-              "filters": [
-                {
-                  "type": "firebot:reward-name",
-                  "comparisonType": "is",
-                  "value": "%%LEADERBOARD_THIRD_REWARD%%"
-                }
-              ]
-            },
-            "effects": {
-              "id": "c6a2f7b8-9d0e-4f1a-8b2c-7a8b9c0d1e33",
-              "list": [
-                {
-                  "id": "d7b3a8c9-0e1f-4a2b-9c3d-8b9c0d1e2f43",
-                  "type": "firebot:customscript",
-                  "active": true,
-                  "scriptName": "leaderboard.js",
-                  "parameters": {
-                    "place": 3,
                     "sourceName": "%%LEADERBOARD_TEXT_SOURCE%%",
                     "excludedUsers": "%%LEADERBOARD_EXCLUDED_USERS%%",
                     "endStream": false,

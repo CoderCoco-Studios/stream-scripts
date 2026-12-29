@@ -53,7 +53,7 @@ export function rankAll(records: PointRecord[]): RankedViewer[] {
     }
     viewer.score += points;
     if (data.type === "placement") {
-      viewer.places[(data.place as number) - 1] += 1;
+      if ((data.place as number) <= 3) viewer.places[(data.place as number) - 1] += 1;
     }
     const time = Date.parse(at);
     if (time >= viewer.latest) {

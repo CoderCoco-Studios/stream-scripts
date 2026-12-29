@@ -27,7 +27,7 @@ except the home page has exactly one sidebar entry, and every entry points at a 
 |---|---|---|
 | Home | `index.md` | What each script does, with links to Install and to each script |
 | Install | `install.md` | The one-line install command, what it writes, turning on custom scripts |
-| Leaderboard: Setup | `leaderboard/index.md` | Importing the setup file, the three rewards, importing again |
+| Leaderboard: Setup | `leaderboard/index.md` | Importing the setup file, the First? reward, importing again |
 | Leaderboard: Points | `leaderboard/points.md` | What earns points, and how many |
 | Leaderboard: Fishing points | `leaderboard/fishing.md` | LurkBaits setup |
 | Leaderboard: Giveaway | `leaderboard/giveaway.md` | Who can win, drawing, what counts towards prizes |

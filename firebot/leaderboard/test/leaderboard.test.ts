@@ -191,18 +191,18 @@ describe("leaderboard", () => {
     it("LB-001: keeps earlier records and gives each new one its own id", async () => {
       const earlier = placed("bob", 2);
       seed([earlier]);
-      await run({ place: 1, metadata: { redemptionId: "redemption-1" } });
-      await run({ place: 1, metadata: { redemptionId: "redemption-2" } });
+      await run({ place: 1, metadata: { userId: "1", redemptionId: "redemption-1" } });
+      await run({ place: 1, metadata: { userId: "2", redemptionId: "redemption-2" } });
       expect(records()).toHaveLength(3);
       expect(records()[0]).toEqual(earlier);
       expect(new Set(records().map((r: { id: string }) => r.id)).size).toBe(3);
     });
 
     // @spec LB-001
-    it("LB-001: records a Place passed as a string as a number", async () => {
+    it("LB-001: records a Place passed as a string as a placement", async () => {
       await run({ place: "2" });
       expect(records()).toEqual([
-        expect.objectContaining({ points: 300, data: expect.objectContaining({ place: 2 }) }),
+        expect.objectContaining({ points: 500, data: expect.objectContaining({ place: 1 }) }),
       ]);
     });
 
@@ -225,14 +225,40 @@ describe("leaderboard", () => {
       expect(records()).toEqual([]);
     });
 
-    // @spec LB-002
-    it.each([
-      [1, 500],
-      [2, 300],
-      [3, 100],
-    ])("LB-002: place %i is worth %i points", async (place, points) => {
-      await run({ place });
-      expect(records()).toEqual([expect.objectContaining({ points })]);
+    // @spec LB-002, LBR-016
+    it("LB-002: the places in order are worth 500, 300, 100, then 50 each", async () => {
+      for (let viewer = 1; viewer <= 5; viewer += 1) {
+        await run({ metadata: { userId: `viewer-${viewer}`, redemptionId: `r-${viewer}` } });
+      }
+      expect(records().map((r: { points: number; data: { place: number } }) => [r.data.place, r.points])).toEqual([
+        [1, 500],
+        [2, 300],
+        [3, 100],
+        [4, 50],
+        [5, 50],
+      ]);
+    });
+
+    // @spec LBR-018
+    it("LBR-018: gives a viewer one place in a stream, however they redeem again", async () => {
+      await run({ metadata: { redemptionId: "r-1" } });
+      const second = await run({ metadata: { redemptionId: "r-2" } });
+      expect(records()).toHaveLength(1);
+      expect(effectsOfType(second, CHAT)).toEqual([]);
+    });
+
+    // @spec LBR-016
+    it("LBR-016: counts places from when the stream went live, not from earlier streams", async () => {
+      seed([placed("bob", 1, new Date(Date.now() - 12 * 3_600_000).toISOString(), "id-bob")]);
+      await run({ metadata: { redemptionId: "r-1" } });
+      expect(records().at(-1).data.place).toBe(1);
+    });
+
+    // @spec LBR-016
+    it("LBR-016: lets a viewer place again in the next stream", async () => {
+      seed([placed("alice", 1, new Date(Date.now() - 12 * 3_600_000).toISOString(), "12345678")]);
+      await run({ metadata: { redemptionId: "r-1" } });
+      expect(records()).toHaveLength(2);
     });
 
     // @spec LB-003
@@ -259,8 +285,8 @@ describe("leaderboard", () => {
 
     // @spec LB-004
     it("LB-004: does not treat redemptions without a redemption ID as repeats", async () => {
-      await run({ metadata: { redemptionId: undefined } });
-      await run({ metadata: { redemptionId: undefined } });
+      await run({ metadata: { userId: "1", redemptionId: undefined } });
+      await run({ metadata: { userId: "2", redemptionId: undefined } });
       expect(records()).toHaveLength(2);
     });
 
@@ -307,8 +333,8 @@ describe("leaderboard", () => {
       expect(records()).toEqual([
         expect.objectContaining({
           user: "Alice",
-          points: POINTS[2],
-          data: { type: "placement", place: 2, redemptionId: "redemption-1" },
+          points: 500,
+          data: { type: "placement", place: 1, redemptionId: "redemption-1" },
         }),
       ]);
       expect(obsText(result)).toContain("Alice");
@@ -479,7 +505,7 @@ describe("leaderboard", () => {
       ["data that is JSON null", DATA, "null"],
       ["data without a type", DATA, "{}"],
       ["a placement without a place", DATA, placement({})],
-      ["a placement with place 4", DATA, placement({ place: 4 })],
+      ["a placement with place 0", DATA, placement({ place: 0 })],
       ["a redemption ID that is not text", DATA, placement({ place: 1, redemptionId: 7 })],
     ])("LB-007: leaves the file alone when one record has %s", async (_, column, value) => {
       const bad = row({ ...good, id: "b" });
@@ -598,7 +624,7 @@ describe("leaderboard", () => {
       ["missing data", { ...good, data: undefined }],
       ["data without a type", { ...good, data: {} }],
       ["a placement without a place", { ...good, data: { type: "placement" } }],
-      ["a placement with place 4", { ...good, data: { type: "placement", place: 4 } }],
+      ["a placement with place 0", { ...good, data: { type: "placement", place: 0 } }],
       ["a redemption ID that is not text", { ...good, data: { type: "placement", place: 1, redemptionId: 7 } }],
     ])("LB-018: leaves points.json alone when one record is %s", async (_, bad) => {
       seedJson([{ ...good, id: "first" }, bad]);
@@ -723,8 +749,8 @@ describe("leaderboard", () => {
     });
 
     // @spec LB-011
-    it.each([1, 2, 3])("LB-011: includes the new record in the OBS text for Place %i", async (place) => {
-      expect(obsText(await run({ place }))).toBe(`🏆 Leaderboard\n1. Alice - ${POINTS[place]} pts`);
+    it("LB-011: includes the new record in the OBS text for a placement", async () => {
+      expect(obsText(await run({ place: 1 }))).toBe("🏆 Leaderboard\n1. Alice - 500 pts");
     });
 
     // @spec LB-011
@@ -753,11 +779,18 @@ describe("leaderboard", () => {
       ]);
     });
 
-    // @spec LB-014
-    it.each([1, 2, 3, "1"])("LB-014: posts no chat message for Place %j", async (place) => {
+    // @spec LB-014, LBR-017
+    it.each([1, 2, 3, "1"])("LB-014: tells the viewer their place for Place %j", async (place) => {
       const result = await run({ place });
       expect(result.success).toBe(true);
-      expect(effectsOfType(result, CHAT)).toEqual([]);
+      expect(chatMessage(result)).toBe("🏁 @Alice you came number 1! +500 points");
+    });
+
+    // @spec LBR-017
+    it("LBR-017: posts nothing when the redemption recorded nothing", async () => {
+      await run();
+      const again = await run({ metadata: { redemptionId: "redemption-1" } });
+      expect(effectsOfType(again, CHAT)).toEqual([]);
     });
 
     // @spec LB-015

@@ -64,4 +64,4 @@ prefix: LBS
 - [x] **LBS-034**: Each viewer's points shall be split into seven columns: Placements (records of type `placement`), Chat (`first-chat`, `top-chatter`), Lurk (`lurk`), Fishing (`fishing`), Quiz (`quiz`), Streaks (`watch-streak`, `sub-streak`) and Support (`sub`, `gift`, `bits`, `raid`).
 - [x] **LBS-035**: Where any viewer in a period has a record of a type that LBS-034 does not name, that period shall add an Other column that holds the points of those records.
 - [x] **LBS-036**: Each viewer's column values shall add up to the viewer's total points.
-- [x] **LBS-037**: Each viewer shall carry their number of first, second and third place redemptions.
+- [x] **LBS-037**: Each viewer shall carry their number of first, second and third place redemptions (later places count for points only).

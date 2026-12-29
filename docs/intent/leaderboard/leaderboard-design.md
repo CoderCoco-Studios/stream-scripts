@@ -7,7 +7,7 @@ prefix: LB
 
 ## Context and Design Philosophy
 
-Viewers earn points by redeeming channel point rewards for being first, second or third to a
+Viewers earn points by redeeming the `First?` channel point reward among the first of a
 stream, by being among the first to chat or chatting the most during a stream, by staying in chat
 while the stream is live, by coming back stream after stream, by catching fish in the LurkBaits
 chat game, by answering [quiz](../quiz/quiz-design.md) questions, and by supporting the channel with subs, gifted subs, bits and raids. The streamer wants a running leaderboard on
@@ -29,7 +29,7 @@ One Firebot custom script, `leaderboard.js`, with nine parameters:
 
 | Parameter | Meaning |
 |---|---|
-| Place | `1`, `2` or `3` records that placement. `0` only shows the leaderboard |
+| Place | `1`, `2` or `3` records a redemption of the `First?` reward; the script works out the place. `0` only shows the leaderboard |
 | Text source name | OBS text source to update. Empty leaves OBS alone |
 | Excluded usernames | Comma-separated accounts that earn no chat or lurk points and cannot win a giveaway |
 | End stream | On a hotkey or command, ends the stream session and awards the top chatter |
@@ -39,7 +39,7 @@ One Firebot custom script, `leaderboard.js`, with nine parameters:
 | Lurk points | On a timer, pays everyone in chat for the minutes they were present while the stream is live |
 | Fishing bot account | The account whose catch announcements earn points. Empty, the default, leaves fishing points off |
 
-It is used once on each of the three rewards with its Place, once on a `!leaderboard` command
+It is used once on the `First?` reward with Place 1, once on a `!leaderboard` command
 with Place `0`, once on each Firebot event that awards points, on the Chat Message, Stream
 Started, Stream Ended and Outgoing Raid Complete events, on a 60-second timer with Lurk points on, on a hotkey or command
 with End stream on, and on a hotkey or command with Giveaway set. It also runs on the channel
@@ -47,7 +47,7 @@ point redemption events, to know who is [eligible for a giveaway](#who-can-win).
 
 | Run | Records | Updates OBS | Posts in chat |
 |---|---|---|---|
-| Place 1 to 3 | Yes, for a real viewer redemption | Yes | No |
+| Place 1 to 3 | Yes, for a real viewer redemption that is not a repeat | Yes | The viewer's place, when recorded |
 | Place 0 | No | Yes | Yes |
 | From a support or watch streak event | Yes, for a real event | Yes | No |
 | Lurk points, from a timer | One award per viewer in chat, for the time since they were last seen | Only when points are awarded | No |
@@ -79,8 +79,8 @@ Each award is one record:
 
 - `userId` is the Twitch user ID and identifies the viewer. `user` is the display name at the
   time; the leaderboard shows the most recent one.
-- `points` is fixed when awarded; a placement is worth 500, 300 and 100 for first, second and
-  third.
+- `points` is fixed when awarded; a placement is worth 500, 300 and 100 for the first, second and
+  third viewer in a stream, and 50 for each later one.
 - `data.type` names the kind of event; the rest of `data` belongs to that type. A new way of
   earning points adds a type and needs no change to totals or ranking.
 
@@ -665,7 +665,7 @@ as written, and tested against the script's parameter definitions. It keeps its 
 | `!monthly` command | This month's leaderboard in chat only |
 | `!endstream` command | End stream; streamer only |
 | `!giveaway` command | Last month's giveaway, support points not counted; streamer only |
-| Reward events | One per place (first, second, third): a channel point redemption event filtered to the reward's name, running the script with that place |
+| Reward event | One: a channel point redemption event filtered to the `First?` reward's name, running the script with Place 1 |
 
 Every effect runs `leaderboard.js` and carries all of the script's parameters. Every effect that
 updates OBS uses the all-time period, so the text source never switches between periods;
@@ -689,7 +689,7 @@ but show no tag until one with that id exists.
 |---|---|---|
 | OBS text source name | `Leaderboard` | Every effect that updates OBS |
 | Excluded usernames | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
-| First, second and third reward names | `First`, `Second`, `Third` | The reward name filter of that place's event |
+| `First?` reward name | `First?` | The reward name filter of the reward's event |
 | Fishing bot account | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
 
 Firebot replaces each question's token in every string of the components, and refuses to import
@@ -700,19 +700,21 @@ start.
 ### Channel point rewards
 
 A setup cannot hold channel point rewards, but Firebot's channel point redemption event has a
-Reward Name filter. The setup holds three such events, one per place, each filtered to the name
-the streamer gave for that place's reward, so the streamer creates the three rewards on Twitch and
-pastes nothing into them. A reward whose effects were pasted by hand under an earlier version
-would award twice, once from its own effect and once from the event. The three questions are the
-reward names; Twitch's own limit of one redemption per stream is still set on each reward there.
-The [placement rewards](../placement-rewards/placement-rewards-design.md) design describes the
-optional creation of the three rewards by the leaderboard service, which sets that limit itself.
+Reward Name filter. The setup holds one such event, filtered to the name the streamer gave the
+`First?` reward, so the streamer creates the reward on Twitch and pastes nothing into it. A reward
+whose effects were pasted by hand would award twice, once from its own effect and once from the
+event. The question is the reward's name; Twitch's own limits of 10 redemptions per stream and one
+per viewer are still set on the reward there. The
+[placement rewards](../placement-rewards/placement-rewards-design.md) design describes the
+optional creation of the reward by the leaderboard service, which sets those limits itself.
 
-The script treats a redemption event that carries Place 1, 2 or 3 as that place's redemption: it
-records the placement, skips a redemption ID it has recorded, and shows the board. The three
-events carry the same excluded usernames and Fishing bot answers as the others, so an excluded
-account that redeems a place reward earns nothing and is not recorded as active. A redemption event
-without a place only records that the viewer was active.
+The script treats a redemption event that carries Place 1, 2 or 3 as a redemption of the
+`First?` reward: it works out the viewer's place from the placements already recorded since the
+stream went live, records it, skips a redemption ID it has recorded, shows the board and tells the
+viewer their place in chat. A viewer who already has a place in the stream gets nothing. The event
+carries the same excluded usernames and Fishing bot answers as the others, so an excluded account
+that redeems the reward earns nothing and is not recorded as active. A redemption event without a
+place only records that the viewer was active.
 
 ### Importing again
 

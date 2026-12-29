@@ -273,7 +273,7 @@ export async function run(runRequest: ServiceRunRequest): Promise<void> {
   };
   (globalThis as unknown as Record<symbol, unknown>)[SERVICE_KEY] = handle;
   registerPages(runRequest.modules, owner, handle);
-  // @spec LBR-020
+  // @spec LBR-015
   try {
     startPlacementRewards(runRequest.modules, runRequest.scriptDataDir);
   } catch (error) {

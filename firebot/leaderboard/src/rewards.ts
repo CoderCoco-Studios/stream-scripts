@@ -187,7 +187,7 @@ export class PlacementRewards {
     const wanted: Reward = showing
       ? {
           ...found,
-          title: settings.title,
+          title: keepTitle ? found.title : settings.title,
           cost: settings.cost,
           isEnabled: true,
           isPaused: false,
@@ -222,8 +222,12 @@ export class PlacementRewards {
     const before =
       mine.find((reward) => reward.id === knownId) ??
       (renamedFrom && !sameTitle(renamedFrom, title) ? mine.find((reward) => sameTitle(reward.title, renamedFrom)) : undefined);
-    // While it is not shown, the reward the service made is the one to switch off, whatever the new title is.
-    if (!create && before && before.id !== existing?.id) return { reward: before, keepTitle: !!existing };
+    // The reward the service made stays the one it manages when the new title belongs to another reward
+    // that Firebot can change, or when it is being switched off; it keeps its own title then.
+    if (before && before.id !== existing?.id && (!create || changeable)) {
+      if (existing) this.log("warn", `Placement rewards: "${title}" is taken by another reward, so "${before.title}" keeps its title.`);
+      return { reward: before, keepTitle: !!existing };
+    }
     if (existing && !changeable) {
       this.log("warn", `Placement rewards: "${title}" was not made by Firebot, so it cannot be changed. Delete it on Twitch to let the service make it.`);
       return undefined;

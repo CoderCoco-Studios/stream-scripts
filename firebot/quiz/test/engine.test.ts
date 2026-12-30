@@ -175,7 +175,10 @@ describe("a round", () => {
     const q = own("a", "Beatles", { source: "service", choices: ["Beatles", "Stones"] });
     const r = rig([q], { hintMinutes: 5, roundMinutes: 5 });
     await open(r);
-    expect(r.said.at(-1)).toContain("Beatles / Stones");
+    expect(r.said).toHaveLength(2);
+    expect(r.said[0]).toContain("Question a?");
+    expect(r.said[0]).not.toContain("Stones");
+    expect(r.said[1]).toContain("Beatles / Stones");
     r.quiz.stop();
   });
 

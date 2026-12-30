@@ -228,8 +228,8 @@ function redemptionPlace({ trigger, parameters, scriptDataDir }: RunRequest): nu
 }
 
 // Whether a redeemed reward is the one the service makes. Its title, recorded by the service, is
-// read
-// from its data folder beside this script's, so renaming the reward needs no change in Firebot.
+// read from its data folder beside this script's, so renaming the reward needs no change in
+// Firebot.
 // @spec LB-140, LBR-029
 function isPlacementReward(rewardName: unknown, scriptDataDir: string): boolean {
   if (inPractice()) return true;

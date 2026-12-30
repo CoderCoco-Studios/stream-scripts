@@ -35,6 +35,8 @@ jobs:
               npm run build
             )
           done
+      - name: Check code layout
+        run: npm run check:layout
       - run: npm test
 
   # @spec GEN-003

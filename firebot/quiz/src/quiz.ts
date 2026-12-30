@@ -99,7 +99,9 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   let active = true;
   const persist = () => {
     // @spec QZ-069
-    if (active && !loaded.faulty && !saveData(dir, loaded)) log("quiz.json could not be written, so the last change is not saved.");
+    if (active && !loaded.faulty && !saveData(dir, loaded)) {
+      log("quiz.json could not be written, so the last change is not saved.");
+    }
   };
   const syncNow = async () => {
     if (!active) return;

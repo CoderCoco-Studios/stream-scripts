@@ -13,7 +13,9 @@ const CHAT_LIMIT = 500;
 
 // The categories a viewer may name, in one chat message.
 function unknownCategory(known: string[]): string {
-  if (!known.length) return "I don't know that category, and I have no categories to offer right now.";
+  if (!known.length) {
+    return "I don't know that category, and I have no categories to offer right now.";
+  }
   const head = "I don't know that category. Try one of: ";
   const more = ", and more.";
   let list = "";
@@ -21,14 +23,17 @@ function unknownCategory(known: string[]): string {
   for (const [index, name] of known.entries()) {
     const next = list ? `${list}, ${name}` : name;
     if (head.length + next.length + (index + 1 < known.length ? more.length : 1) > CHAT_LIMIT) {
-      // A name too long for the message is passed over; once the list holds something, a full message ends it.
+      // A name too long for the message is passed over; once the list holds something,
+      // a full message ends it.
       if (list) return head + list + more;
       skipped = true;
       continue;
     }
     list = next;
   }
-  if (!list) return "I don't know that category, and none of the categories I have fits in a chat message.";
+  if (!list) {
+    return "I don't know that category, and none of the categories I have fits in a chat message.";
+  }
   return `${head}${list}${skipped ? more : "."}`;
 }
 const SERVICE_STARS = [1, 2, 3];
@@ -146,7 +151,10 @@ export class Quiz {
     // The streamer may start a round to try the quiz, but still cannot win one.
     if (barred && !this.deps.isStreamer?.(who)) {
       note("account barred, no round started");
-      this.deps.say(`@${who.display} the bot and excluded accounts can't start a trivia round, so that redeem did nothing.`);
+      this.deps.say(
+        `@${who.display} the bot and excluded accounts can't start a trivia round, ` +
+          "so that redeem did nothing.",
+      );
       return;
     }
     if (this.data.settings.serviceOn && !this.deps.serviceCategories().length) {
@@ -173,7 +181,10 @@ export class Quiz {
       }
       this.line.push(redemption);
       note(`held in line, place ${this.line.length}`);
-      this.deps.say(`@${who.display} your trivia is waiting for the open round to end, number ${this.line.length} in the line.`);
+      this.deps.say(
+        `@${who.display} your trivia is waiting for the open round to end, ` +
+          `number ${this.line.length} in the line.`,
+      );
       return;
     }
     note(`round requested, stars=${reward.stars} category=${category}`);

@@ -91,13 +91,24 @@ describe("changes", () => {
   });
 
   // @spec QZ-040, QZ-055
-  it("keeps a reward when settings are saved afterwards from a page that was open before it", async () => {
+  it("keeps a reward when settings are saved from a page that was open before it", async () => {
     const { a, quiz } = actions();
     await applyChange("reward", { name: "Quiz", cost: "500", stars: "2" }, a);
     quiz.data.settings.rewards[0].id = "r1";
-    const stale = { enabled: "on", serviceOn: "on", intervalMinutes: "30", roundMinutes: "5", hintMinutes: "1", ownWeight: "3", worth: "", excluded: "" };
+    const stale = {
+      enabled: "on",
+      serviceOn: "on",
+      intervalMinutes: "30",
+      roundMinutes: "5",
+      hintMinutes: "1",
+      ownWeight: "3",
+      worth: "",
+      excluded: "",
+    };
     expect(await applyChange("settings", stale, a)).toBeUndefined();
-    expect(quiz.data.settings.rewards).toEqual([{ key: expect.any(String), id: "r1", name: "Quiz", cost: 500, stars: 2 }]);
+    expect(quiz.data.settings.rewards).toEqual([
+      { key: expect.any(String), id: "r1", name: "Quiz", cost: 500, stars: 2 },
+    ]);
     expect(quiz.data.settings.intervalMinutes).toBe(30);
   });
 

@@ -69,7 +69,8 @@ function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}
     questions,
     winners: [],
   };
-  return { quiz: new Quiz(data, deps), said, awards, paused, saved, deps, barred, notes, loaded, live, ready, service };
+  const quiz = new Quiz(data, deps);
+  return { quiz, said, awards, paused, saved, deps, barred, notes, loaded, live, ready, service };
 }
 
 const chat = (username: string, text: string) => ({ userId: `id-${username}`, username, display: username, text });

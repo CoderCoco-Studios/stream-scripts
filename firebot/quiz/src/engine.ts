@@ -133,7 +133,7 @@ export class Quiz {
   }
 
   // The quiz never cancels or refunds a redemption: it only reads it.
-  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038, QZ-064, QZ-065, QZ-066, QZ-067
+  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038, QZ-064, QZ-065, QZ-066, QZ-067, QZ-068
   async onRedemption(redeemed: Redeemed): Promise<void> {
     const reward = this.data.settings.rewards.find(({ id }) => id !== undefined && id === redeemed.rewardId);
     if (!reward) return;
@@ -143,7 +143,11 @@ export class Quiz {
     const lifecycle = this.lifecycle;
     const barred = await this.deps.isBarred(who);
     if (lifecycle !== this.lifecycle) return note("quiz stopped, ignored");
-    if (barred) return note("account barred, ignored");
+    if (barred) {
+      note("account barred, no round started");
+      this.deps.say(`@${who.display} the streamer, the bot and excluded accounts can't start a trivia round, so that redeem did nothing. Use practice mode to try the quiz yourself.`);
+      return;
+    }
     if (this.data.settings.serviceOn && !this.deps.serviceCategories().length) {
       try {
         await this.deps.loadCategories?.();

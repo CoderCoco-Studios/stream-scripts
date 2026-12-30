@@ -381,6 +381,18 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
+  // @spec QZ-068
+  it("tells a barred account that its redeem started no round", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.barred.add("dana");
+    await r.quiz.start();
+    await redeem(r, "music", "dana");
+    expect(r.said.join("\n")).toMatch(/dana.*can't start a trivia round/);
+    expect(r.said.join("\n")).not.toContain("Question a?");
+    expect(r.notes.join("\n")).toMatch(/barred/);
+    r.quiz.stop();
+  });
+
   // @spec QZ-066
   it("loads the service's categories before judging the category", async () => {
     const r = rig([], { serviceOn: true });

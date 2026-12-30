@@ -68,6 +68,7 @@ prefix: QZ
 - [x] **QZ-065**: When a redemption is held in the line (QZ-032), the quiz shall tell the viewer in chat that it is waiting and its place in the line.
 - [x] **QZ-066**: If the trivia service's categories were not loaded when a redemption names a category, then the quiz shall try to load them before it judges the category.
 - [x] **QZ-067**: The message that lists the known categories (QZ-034) shall fit in one Twitch chat message of 500 characters, shortening the list with "and more" when needed, and shall say so when the quiz knows no categories.
+- [x] **QZ-068**: When an account barred in QZ-018 redeems a quiz reward, the quiz shall say in chat that the redeem started no round, naming the streamer, the bot and excluded accounts as the ones that cannot.
 
 ## Quiz rewards
 

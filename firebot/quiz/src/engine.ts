@@ -126,7 +126,7 @@ export class Quiz {
   }
 
   // The quiz never cancels or refunds a redemption: it only reads it.
-  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038, QZ-060, QZ-061, QZ-062, QZ-063
+  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038, QZ-064, QZ-065, QZ-066, QZ-067
   async onRedemption(redeemed: Redeemed): Promise<void> {
     const reward = this.data.settings.rewards.find(({ id }) => id !== undefined && id === redeemed.rewardId);
     if (!reward) return;

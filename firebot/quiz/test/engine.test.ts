@@ -347,7 +347,7 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
-  // @spec QZ-060
+  // @spec QZ-064
   it("logs what it did with each redemption, without who or what they typed", async () => {
     const r = rig([own("a", "Beatles")]);
     await r.quiz.start();
@@ -360,7 +360,7 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
-  // @spec QZ-060
+  // @spec QZ-064
   it("logs a redemption while the quiz is turned off", async () => {
     const r = rig([own("a", "Beatles")], { enabled: false });
     await r.quiz.start();
@@ -370,7 +370,7 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
-  // @spec QZ-061
+  // @spec QZ-065
   it("tells the viewer when their redemption waits in the line", async () => {
     const r = rig([own("a", "Beatles"), own("b", "Stones")]);
     await r.quiz.start();
@@ -381,7 +381,7 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
-  // @spec QZ-062
+  // @spec QZ-066
   it("loads the service's categories before judging the category", async () => {
     const r = rig([], { serviceOn: true });
     r.deps.serviceCategories = () => [];
@@ -391,7 +391,7 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
-  // @spec QZ-063
+  // @spec QZ-067
   it("keeps the category list inside one chat message", async () => {
     const r = rig([], { serviceOn: true });
     r.deps.serviceCategories = () => Array.from({ length: 60 }, (_, i) => `Category number ${i}`);
@@ -403,7 +403,7 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
-  // @spec QZ-063
+  // @spec QZ-067
   it("says so when it knows no categories", async () => {
     const r = rig([]);
     r.deps.serviceCategories = () => [];

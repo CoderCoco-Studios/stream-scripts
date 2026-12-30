@@ -8,82 +8,143 @@ import { describe, expect, it } from "vitest";
 const root = new URL("../", import.meta.url);
 // fileURLToPath, not .pathname, so the paths also work on Windows.
 const path = (p) => fileURLToPath(new URL(p, root));
-const read = (p) => (existsSync(path(p)) ? readFileSync(path(p), "utf8").replace(/\r\n/g, "\n") : "");
+const read = (p) =>
+  existsSync(path(p))
+    ? readFileSync(path(p), "utf8").replace(/\r\n/g, "\n")
+    : "";
 const exists = (p) => existsSync(path(p));
 const SITE_URL = "https://codercoco-studios.github.io/stream-scripts/";
 
 const ci = () => read(".github/workflows/ci.yml");
 const siteYml = () => read(".github/workflows/site.yml");
-const jobOf = (workflow, name) => workflow.split(/\n(?=  [a-z-]+:\n)/).find((block) => block.startsWith(`  ${name}:\n`)) ?? "";
+const jobOf = (workflow, name) =>
+  workflow
+    .split(/\n(?=  [a-z-]+:\n)/)
+    .find((block) => block.startsWith(`  ${name}:\n`)) ?? "";
 const siteJob = () => jobOf(ci(), "site");
 const triggers = (workflow) => {
   const block = workflow.match(/\non:\n((?:[ \t]+.*\n|\n)*)/)?.[1] ?? "";
   return [...block.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]).sort();
 };
 
-const sidebar = async () => (await import(new URL("site/.vitepress/sidebar.mjs", root).href)).default;
-const linksOf = (items) => items.flatMap((i) => [...(i.link ? [i.link] : []), ...linksOf(i.items ?? [])]);
-const fileFor = (link) => `site${link.endsWith("/") ? `${link}index.md` : `${link}.md`}`;
+const sidebar = async () =>
+  (await import(new URL("site/.vitepress/sidebar.mjs", root).href)).default;
+const linksOf = (items) =>
+  items.flatMap((i) => [
+    ...(i.link ? [i.link] : []),
+    ...linksOf(i.items ?? []),
+  ]);
+const fileFor = (link) =>
+  `site${link.endsWith("/") ? `${link}index.md` : `${link}.md`}`;
 
 const markdownUnder = (dir, base = dir) => {
-  if (!existsSync(path(dir))) return [];
+  if (!existsSync(path(dir))) {
+    return [];
+  }
   return readdirSync(path(dir)).flatMap((name) => {
-    if (name === "node_modules" || name === ".vitepress") return [];
+    if (name === "node_modules" || name === ".vitepress") {
+      return [];
+    }
     const rel = `${dir}/${name}`;
-    if (statSync(path(rel)).isDirectory()) return markdownUnder(rel, base);
+    if (statSync(path(rel)).isDirectory()) {
+      return markdownUnder(rel, base);
+    }
     return name.endsWith(".md") ? [rel.slice(base.length + 1)] : [];
   });
 };
 
 const trackedReadmes = () =>
-  execFileSync("git", ["ls-files", "*README.md"], { cwd: path("."), encoding: "utf8" })
+  execFileSync("git", ["ls-files", "*README.md"], {
+    cwd: path("."),
+    encoding: "utf8",
+  })
     .split("\n")
     .filter((f) => f && /(^|\/)README\.md$/.test(f));
-const siteLinks = (file) => [...read(file).matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).filter((u) => u.startsWith(SITE_URL));
+const siteLinks = (file) =>
+  [...read(file).matchAll(/\]\(([^)\s]+)\)/g)]
+    .map((m) => m[1])
+    .filter((u) => u.startsWith(SITE_URL));
 
 describe("site pages", () => {
   // @spec SITE-001
   it("SITE-001: has every page of the site", () => {
-    const pages = ["index", "install", "troubleshooting", "countdown", ...["index", "points", "fishing", "giveaway", "ending-a-stream", "manual-setup", "data", "standings-page"].map((p) => `leaderboard/${p}`)];
-    for (const page of pages) expect(exists(`site/${page}.md`), `site/${page}.md`).toBe(true);
+    const pages = [
+      "index",
+      "install",
+      "troubleshooting",
+      "countdown",
+      ...[
+        "index",
+        "points",
+        "fishing",
+        "giveaway",
+        "ending-a-stream",
+        "manual-setup",
+        "data",
+        "standings-page",
+      ].map((p) => `leaderboard/${p}`),
+    ];
+    for (const page of pages) {
+      expect(exists(`site/${page}.md`), `site/${page}.md`).toBe(true);
+    }
   });
 
   // @spec SITE-002
   it("SITE-002: every page but the home page is the target of exactly one sidebar link", async () => {
     const targets = linksOf(await sidebar()).map(fileFor);
-    const pages = markdownUnder("site").filter((p) => p !== "index.md").map((p) => `site/${p}`);
+    const pages = markdownUnder("site")
+      .filter((p) => p !== "index.md")
+      .map((p) => `site/${p}`);
     expect(pages.length).toBeGreaterThan(0);
-    for (const page of pages) expect(targets.filter((t) => t === page), page).toHaveLength(1);
+    for (const page of pages) {
+      expect(
+        targets.filter((t) => t === page),
+        page,
+      ).toHaveLength(1);
+    }
   });
 
   // @spec SITE-003
   it("SITE-003: every sidebar link points at a page that exists", async () => {
     const links = linksOf(await sidebar());
     expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(exists(fileFor(link)), link).toBe(true);
+    for (const link of links) {
+      expect(exists(fileFor(link)), link).toBe(true);
+    }
   });
 
   // @spec SITE-004
   it("SITE-004: search is VitePress's local index", () => {
-    expect(read("site/.vitepress/config.mjs")).toMatch(/search:\s*\{\s*provider:\s*["']local["']/);
+    expect(read("site/.vitepress/config.mjs")).toMatch(
+      /search:\s*\{\s*provider:\s*["']local["']/,
+    );
   });
 });
 
 describe("READMEs", () => {
   // @spec SITE-005
   it("SITE-005: the three READMEs each link to the published site", () => {
-    for (const file of ["README.md", "firebot/leaderboard/README.md", "firebot/countdown/README.md"]) {
+    for (const file of [
+      "README.md",
+      "firebot/leaderboard/README.md",
+      "firebot/countdown/README.md",
+    ]) {
       expect(siteLinks(file).length, file).toBeGreaterThan(0);
     }
   });
 
   // @spec SITE-006
   it("SITE-006: every README link to the site names a page file", () => {
-    const all = trackedReadmes().flatMap((file) => siteLinks(file).map((url) => ({ file, url })));
+    const all = trackedReadmes().flatMap((file) =>
+      siteLinks(file).map((url) => ({ file, url })),
+    );
     expect(all.length).toBeGreaterThan(0);
     for (const { file, url } of all) {
       const rest = url.slice(SITE_URL.length).replace(/#.*$/, "");
-      const page = rest === "" || rest.endsWith("/") ? `site/${rest}index.md` : `site/${rest}.md`;
+      const page =
+        rest === "" || rest.endsWith("/")
+          ? `site/${rest}index.md`
+          : `site/${rest}.md`;
       expect(exists(page), `${file}: ${url}`).toBe(true);
     }
   });
@@ -114,16 +175,26 @@ describe("site build", () => {
 
   // @spec SITE-010
   it("SITE-010: a SITE_BASE path gets exactly one slash at each end", async () => {
-    const { siteBase } = await import(new URL("site/.vitepress/base.mjs", root).href);
-    for (const value of ["docs", "/docs", "/docs/"]) expect(siteBase(value)).toBe("/docs/");
+    const { siteBase } = await import(
+      new URL("site/.vitepress/base.mjs", root).href
+    );
+    for (const value of ["docs", "/docs", "/docs/"]) {
+      expect(siteBase(value)).toBe("/docs/");
+    }
     expect(siteBase("/stream-scripts")).toBe("/stream-scripts/");
-    expect(read("site/.vitepress/config.mjs")).toContain("siteBase(process.env.SITE_BASE)");
+    expect(read("site/.vitepress/config.mjs")).toContain(
+      "siteBase(process.env.SITE_BASE)",
+    );
   });
 
   // @spec SITE-011
   it("SITE-011: unset, empty or / gives /", async () => {
-    const { siteBase } = await import(new URL("site/.vitepress/base.mjs", root).href);
-    for (const value of [undefined, "", "/"]) expect(siteBase(value)).toBe("/");
+    const { siteBase } = await import(
+      new URL("site/.vitepress/base.mjs", root).href
+    );
+    for (const value of [undefined, "", "/"]) {
+      expect(siteBase(value)).toBe("/");
+    }
   });
 });
 
@@ -168,7 +239,9 @@ describe("site workflows", () => {
     const workflow = siteYml();
     expect(triggers(workflow)).toContain("workflow_dispatch");
     expect(jobOf(workflow, "build")).not.toMatch(/\n    if:/);
-    expect(jobOf(workflow, "deploy")).toContain("if: github.ref == 'refs/heads/main'");
+    expect(jobOf(workflow, "deploy")).toContain(
+      "if: github.ref == 'refs/heads/main'",
+    );
   });
 
   // @spec SITE-016
@@ -186,12 +259,16 @@ describe("site workflows", () => {
     expect(workflow.match(/pages: write/g) ?? []).toHaveLength(1);
     expect(jobOf(workflow, "deploy")).toMatch(/pages: write/);
     expect(jobOf(workflow, "deploy")).toMatch(/id-token: write/);
-    expect(jobOf(workflow, "deploy")).toMatch(/environment:\s*\n\s+name: github-pages/);
+    expect(jobOf(workflow, "deploy")).toMatch(
+      /environment:\s*\n\s+name: github-pages/,
+    );
   });
 
   // @spec SITE-018
   it("SITE-018: a newer run waits for the one in progress", () => {
-    expect(siteYml()).toMatch(/\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n/);
+    expect(siteYml()).toMatch(
+      /\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n/,
+    );
   });
 
   // @spec SITE-019

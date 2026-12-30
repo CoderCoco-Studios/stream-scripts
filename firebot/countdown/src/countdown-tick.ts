@@ -7,7 +7,9 @@ import {
   TEXT_PARAMETERS,
   COUNTDOWN_STATE,
   type CountdownState,
-  type ParameterDefinition, type RunRequest, type ScriptResult,
+  type ParameterDefinition,
+  type RunRequest,
+  type ScriptResult,
 } from "./types";
 
 interface TickParams {
@@ -37,7 +39,10 @@ export function formatRemaining(
     mm: String(minutes).padStart(2, "0"),
     ss: String(totalSeconds % 60).padStart(2, "0"),
   };
-  return template.replace(/\{(h|mm|m|ss)\}/g, (_, name: string) => tokens[name]);
+  return template.replace(
+    /\{(h|mm|m|ss)\}/g,
+    (_, name: string) => tokens[name],
+  );
 }
 
 export function getScriptManifest() {
@@ -49,10 +54,23 @@ export function getScriptManifest() {
   };
 }
 
-export function getDefaultParameters(): Record<keyof TickParams, ParameterDefinition> {
+export function getDefaultParameters(): Record<
+  keyof TickParams,
+  ParameterDefinition
+> {
   return {
-    endTime: { type: "number", default: 0, title: "End time", description: "Countdown end (ms since epoch)" },
-    sourceName: { type: "string", default: "Countdown", title: "Text source name", description: "OBS text source name" },
+    endTime: {
+      type: "number",
+      default: 0,
+      title: "End time",
+      description: "Countdown end (ms since epoch)",
+    },
+    sourceName: {
+      type: "string",
+      default: "Countdown",
+      title: "Text source name",
+      description: "OBS text source name",
+    },
     ...TEXT_PARAMETERS,
   };
 }
@@ -63,7 +81,11 @@ export function run(runRequest: RunRequest<TickParams>): ScriptResult {
   const { sourceName, countdownText, finishedText } = runRequest.parameters;
 
   if (!Number.isFinite(endTime) || !sourceName) {
-    return { success: false, errorMessage: "endTime and sourceName are required.", effects: [] };
+    return {
+      success: false,
+      errorMessage: "endTime and sourceName are required.",
+      effects: [],
+    };
   }
 
   const msLeft = endTime - Date.now();
@@ -78,10 +100,19 @@ export function run(runRequest: RunRequest<TickParams>): ScriptResult {
   if (msLeft <= 0) {
     effects.push({ ...STOP_COUNTDOWN });
     // @spec LOG-009
-    const state = (globalThis as unknown as Record<symbol, CountdownState | undefined>)[COUNTDOWN_STATE];
+    const state = (
+      globalThis as unknown as Record<symbol, CountdownState | undefined>
+    )[COUNTDOWN_STATE];
     if (!state?.finished || state.endTime !== endTime) {
-      if (state && state.endTime === endTime) state.finished = true;
-      logFor("countdown", "Countdown", runRequest.scriptDataDir, runRequest.modules?.logger).info("finished");
+      if (state && state.endTime === endTime) {
+        state.finished = true;
+      }
+      logFor(
+        "countdown",
+        "Countdown",
+        runRequest.scriptDataDir,
+        runRequest.modules?.logger,
+      ).info("finished");
     }
   }
 

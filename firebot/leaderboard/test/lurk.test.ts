@@ -3,7 +3,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest } from "../src/leaderboard";
 
@@ -22,11 +30,22 @@ let getChatters: ReturnType<typeof vi.fn>;
 const databaseFile = () => path.join(dataDir, "points.sqlite");
 
 function awards(): any[] {
-  if (!fs.existsSync(databaseFile())) return [];
+  if (!fs.existsSync(databaseFile())) {
+    return [];
+  }
   const db = new SQL.Database(fs.readFileSync(databaseFile()));
   try {
-    const rows = db.exec("SELECT user_id, user, at, points, data FROM points ORDER BY rowid")[0]?.values ?? [];
-    return rows.map(([userId, user, at, points, data]) => ({ userId, user, at, points, data: JSON.parse(data as string) }));
+    const rows =
+      db.exec(
+        "SELECT user_id, user, at, points, data FROM points ORDER BY rowid",
+      )[0]?.values ?? [];
+    return rows.map(([userId, user, at, points, data]) => ({
+      userId,
+      user,
+      at,
+      points,
+      data: JSON.parse(data as string),
+    }));
   } finally {
     db.close();
   }
@@ -36,10 +55,13 @@ const names = () => awards().map((award) => award.user);
 
 // The last-seen times the script keeps, by user ID.
 function seen(): Record<string, string> {
-  if (!fs.existsSync(databaseFile())) return {};
+  if (!fs.existsSync(databaseFile())) {
+    return {};
+  }
   const db = new SQL.Database(fs.readFileSync(databaseFile()));
   try {
-    const rows = db.exec("SELECT user_id, seen_at FROM lurk_seen")[0]?.values ?? [];
+    const rows =
+      db.exec("SELECT user_id, seen_at FROM lurk_seen")[0]?.values ?? [];
     return Object.fromEntries(rows as [string, string][]);
   } catch {
     return {};
@@ -49,7 +71,11 @@ function seen(): Record<string, string> {
 }
 
 // A chatter as Twitch lists one.
-const viewer = (userName: string, userDisplayName = userName, userId = `id-${userName}`) => ({
+const viewer = (
+  userName: string,
+  userDisplayName = userName,
+  userId = `id-${userName}`,
+) => ({
   userId,
   userName,
   userDisplayName,
@@ -57,9 +83,17 @@ const viewer = (userName: string, userDisplayName = userName, userId = `id-${use
 
 type Parameters = Partial<RunRequest["parameters"]>;
 
-function lurk(parameters: Parameters = {}, type: RunRequest["trigger"]["type"] = "timer") {
+function lurk(
+  parameters: Parameters = {},
+  type: RunRequest["trigger"]["type"] = "timer",
+) {
   return leaderboard.run({
-    parameters: { place: 0, sourceName: "Leaderboard", lurk: true, ...parameters },
+    parameters: {
+      place: 0,
+      sourceName: "Leaderboard",
+      lurk: true,
+      ...parameters,
+    },
     scriptDataDir: dataDir,
     // Firebot gives a timer run the streamer's name and ID.
     trigger: { type, metadata: { username: "thestreamer", userId: "900" } },
@@ -79,7 +113,8 @@ function lurk(parameters: Parameters = {}, type: RunRequest["trigger"]["type"] =
 }
 
 const after = (ms: number) => vi.advanceTimersByTime(ms);
-const restartFirebot = () => delete (globalThis as Record<symbol, unknown>)[SHARED];
+const restartFirebot = () =>
+  delete (globalThis as Record<symbol, unknown>)[SHARED];
 
 beforeAll(async () => {
   SQL = await initSqlJs();
@@ -101,16 +136,31 @@ afterEach(() => {
 
 describe("lurk points", () => {
   // @spec LB-091
-  it.each(["timer", "scheduled_task"] as const)("LB-091: pays 5 points a minute to everyone in chat from a %s", async (type) => {
-    await lurk({}, type);
-    after(MINUTE);
-    expect(await lurk({}, type)).toMatchObject({ success: true });
-    const at = new Date(START + MINUTE).toISOString();
-    expect(awards()).toEqual([
-      { userId: "id-amy", user: "Amy", at, points: 5, data: { type: "lurk" } },
-      { userId: "id-bob", user: "bob", at, points: 5, data: { type: "lurk" } },
-    ]);
-  });
+  it.each(["timer", "scheduled_task"] as const)(
+    "LB-091: pays 5 points a minute to everyone in chat from a %s",
+    async (type) => {
+      await lurk({}, type);
+      after(MINUTE);
+      expect(await lurk({}, type)).toMatchObject({ success: true });
+      const at = new Date(START + MINUTE).toISOString();
+      expect(awards()).toEqual([
+        {
+          userId: "id-amy",
+          user: "Amy",
+          at,
+          points: 5,
+          data: { type: "lurk" },
+        },
+        {
+          userId: "id-bob",
+          user: "bob",
+          at,
+          points: 5,
+          data: { type: "lurk" },
+        },
+      ]);
+    },
+  );
 
   // @spec LB-091
   it.each([
@@ -119,12 +169,15 @@ describe("lurk points", () => {
     [MINUTE, 5],
     [MINUTE + 12 * SECOND, 6],
     [2 * MINUTE, 10],
-  ])("LB-091: pays for the %i ms since the viewer was last seen", async (wait, points) => {
-    await lurk();
-    after(wait);
-    await lurk();
-    expect(awards().map((award) => award.points)).toEqual([points, points]);
-  });
+  ])(
+    "LB-091: pays for the %i ms since the viewer was last seen",
+    async (wait, points) => {
+      await lurk();
+      after(wait);
+      await lurk();
+      expect(awards().map((award) => award.points)).toEqual([points, points]);
+    },
+  );
 
   // @spec LB-091
   it("LB-091: pays a viewer listed twice once", async () => {
@@ -149,7 +202,11 @@ describe("lurk points", () => {
       await lurk();
       after(MINUTE);
     }
-    expect(awards().filter((award) => award.userId === "id-amy").map((award) => award.points)).toEqual([5, 5, 5, 5]);
+    expect(
+      awards()
+        .filter((award) => award.userId === "id-amy")
+        .map((award) => award.points),
+    ).toEqual([5, 5, 5, 5]);
     expect(seen()["id-amy"]).toBe(new Date(START + 4 * MINUTE).toISOString());
   });
 
@@ -255,19 +312,22 @@ describe("lurk points", () => {
       },
     ],
     ["only excluded accounts", async () => [viewer("thebot", "TheBot", "901")]],
-  ])("LB-095: writes nothing when the chatter list is %s, and a later run still pays", async (_, answer) => {
-    await lurk();
-    const before = seen();
-    getChatters = vi.fn(answer);
-    after(MINUTE);
-    expect(await lurk()).toEqual({ success: true, effects: [] });
-    expect(seen()).toEqual(before);
-    getChatters = vi.fn(async () => [viewer("amy")]);
-    after(MINUTE);
-    await lurk();
-    expect(names()).toEqual(["amy"]);
-    expect(awards()[0].points).toBe(10);
-  });
+  ])(
+    "LB-095: writes nothing when the chatter list is %s, and a later run still pays",
+    async (_, answer) => {
+      await lurk();
+      const before = seen();
+      getChatters = vi.fn(answer);
+      after(MINUTE);
+      expect(await lurk()).toEqual({ success: true, effects: [] });
+      expect(seen()).toEqual(before);
+      getChatters = vi.fn(async () => [viewer("amy")]);
+      after(MINUTE);
+      await lurk();
+      expect(names()).toEqual(["amy"]);
+      expect(awards()[0].points).toBe(10);
+    },
+  );
 
   // @spec LB-095
   it("LB-095: writes nothing when the first chatter list is empty", async () => {
@@ -289,11 +349,17 @@ describe("lurk points", () => {
   });
 
   // @spec LB-096
-  it.each(["command", "hotkey", "manual", "channel_reward"] as const)("LB-096: does nothing from a %s", async (type) => {
-    expect(await lurk({ place: 1 }, type)).toEqual({ success: true, effects: [] });
-    expect(fs.existsSync(databaseFile())).toBe(false);
-    expect(getChatters).not.toHaveBeenCalled();
-  });
+  it.each(["command", "hotkey", "manual", "channel_reward"] as const)(
+    "LB-096: does nothing from a %s",
+    async (type) => {
+      expect(await lurk({ place: 1 }, type)).toEqual({
+        success: true,
+        effects: [],
+      });
+      expect(fs.existsSync(databaseFile())).toBe(false);
+      expect(getChatters).not.toHaveBeenCalled();
+    },
+  );
 
   // @spec LB-097
   it.each<[string, Parameters]>([
@@ -312,14 +378,19 @@ describe("lurk points", () => {
     after(MINUTE);
     const result = await lurk();
     expect(result.effects.map((effect) => effect.type)).toEqual([OBS]);
-    expect(result.effects[0].text).toBe("🏆 Leaderboard\n1. Amy - 5 pts\n2. bob - 5 pts");
+    expect(result.effects[0].text).toBe(
+      "🏆 Leaderboard\n1. Amy - 5 pts\n2. bob - 5 pts",
+    );
   });
 
   // @spec LB-098
   it("LB-098: returns no effects without a text source name", async () => {
     await lurk({ sourceName: "" });
     after(MINUTE);
-    expect(await lurk({ sourceName: "" })).toEqual({ success: true, effects: [] });
+    expect(await lurk({ sourceName: "" })).toEqual({
+      success: true,
+      effects: [],
+    });
     expect(awards()).toHaveLength(2);
   });
 
@@ -397,11 +468,14 @@ describe("lurk points", () => {
         throw new Error("no");
       },
     ],
-  ])("LB-094: leaves every last-seen time alone when the stream is %s", async (_, answer) => {
-    await lurk();
-    getStream = vi.fn(answer);
-    after(MINUTE);
-    expect(await lurk()).toEqual({ success: true, effects: [] });
-    expect(Object.keys(seen()).sort()).toEqual(["id-amy", "id-bob"]);
-  });
+  ])(
+    "LB-094: leaves every last-seen time alone when the stream is %s",
+    async (_, answer) => {
+      await lurk();
+      getStream = vi.fn(answer);
+      after(MINUTE);
+      expect(await lurk()).toEqual({ success: true, effects: [] });
+      expect(Object.keys(seen()).sort()).toEqual(["id-amy", "id-bob"]);
+    },
+  );
 });

@@ -26,7 +26,9 @@ export function monthOf(date: Date): Month {
 }
 
 export function monthBefore({ year, index }: Month): Month {
-  return index === 0 ? { year: year - 1, index: 11 } : { year, index: index - 1 };
+  return index === 0
+    ? { year: year - 1, index: 11 }
+    : { year, index: index - 1 };
 }
 
 export function monthName({ index }: Month): string {
@@ -39,7 +41,10 @@ export function monthKey({ year, index }: Month): string {
 
 // The month's first instant and the next month's, in milliseconds.
 export function monthSpan({ year, index }: Month): [number, number] {
-  return [new Date(year, index, 1).getTime(), new Date(year, index + 1, 1).getTime()];
+  return [
+    new Date(year, index, 1).getTime(),
+    new Date(year, index + 1, 1).getTime(),
+  ];
 }
 
 export function inMonth(records: PointRecord[], month: Month): PointRecord[] {

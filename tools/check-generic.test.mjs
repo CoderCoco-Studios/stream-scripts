@@ -16,9 +16,21 @@ const token = "ghp_" + "a".repeat(36);
 
 describe("repository hygiene", () => {
   let repo;
-  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: repo, encoding: "utf8" });
   const commit = (email, message) =>
-    git("-c", `user.email=${email}`, "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-qm", message, "--allow-empty");
+    git(
+      "-c",
+      `user.email=${email}`,
+      "-c",
+      "user.name=t",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      message,
+      "--allow-empty",
+    );
 
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), "generic-"));
@@ -34,7 +46,9 @@ describe("repository hygiene", () => {
     expect(scanText(personalEmail)).toEqual(["email address"]);
     expect(scanText(sessionLink)).toEqual(["session link"]);
     expect(scanText(token)).toEqual(["secret"]);
-    expect(scanText("%APPDATA%\\Firebot and $HOME/project " + noreply)).toEqual([]);
+    expect(scanText("%APPDATA%\\Firebot and $HOME/project " + noreply)).toEqual(
+      [],
+    );
   });
 
   // @spec GEN-001
@@ -74,7 +88,9 @@ describe("repository hygiene", () => {
 
   // @spec GEN-003
   it("GEN-003: scans added lines that start with ++", () => {
-    expect(addThenRemove(`++counter; // ${token}`)).toEqual([expect.stringMatching(/diff: secret$/)]);
+    expect(addThenRemove(`++counter; // ${token}`)).toEqual([
+      expect.stringMatching(/diff: secret$/),
+    ]);
   });
 
   // @spec GEN-003
@@ -84,6 +100,8 @@ describe("repository hygiene", () => {
 
   // @spec GEN-003
   it("GEN-003: reports a personal address added on its own line", () => {
-    expect(addThenRemove(personalEmail)).toEqual([expect.stringMatching(/diff: email address$/)]);
+    expect(addThenRemove(personalEmail)).toEqual([
+      expect.stringMatching(/diff: email address$/),
+    ]);
   });
 });

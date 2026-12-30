@@ -23,7 +23,8 @@ function gift(subs: number): Award {
   return { points: GIFT_POINTS * subs, data: { type: "gift", count: subs } };
 }
 
-const streakPoints = (length: number) => Math.min(length * POINTS_PER_STREAK_STEP, MAX_STREAK_POINTS);
+const streakPoints = (length: number) =>
+  Math.min(length * POINTS_PER_STREAK_STEP, MAX_STREAK_POINTS);
 
 // Firebot's `streak` is the months in a row when the viewer shares them and empty when not. It is
 // also 1 on a first sub, which is not a streak.
@@ -37,7 +38,10 @@ function sub({ subPlan, isResub, streak }: Record<string, unknown>): Award[] {
   ];
 }
 
-function awardsFor(eventId: string | undefined, eventData: Record<string, unknown>): Award[] {
+function awardsFor(
+  eventId: string | undefined,
+  eventData: Record<string, unknown>,
+): Award[] {
   switch (eventId) {
     case "sub":
       return sub(eventData);
@@ -50,16 +54,31 @@ function awardsFor(eventId: string | undefined, eventData: Record<string, unknow
     case "bits-powerup-celebration":
     case "bits-powerup-gigantified-emote": {
       const bits = count(eventData.bits);
-      return [{ points: Math.floor(bits / 100) * POINTS_PER_100_BITS, data: { type: "bits", bits } }];
+      return [
+        {
+          points: Math.floor(bits / 100) * POINTS_PER_100_BITS,
+          data: { type: "bits", bits },
+        },
+      ];
     }
     case "raid": {
       const viewers = count(eventData.viewerCount);
-      return [{ points: Math.min(viewers * POINTS_PER_RAIDER, MAX_RAID_POINTS), data: { type: "raid", viewers } }];
+      return [
+        {
+          points: Math.min(viewers * POINTS_PER_RAIDER, MAX_RAID_POINTS),
+          data: { type: "raid", viewers },
+        },
+      ];
     }
     // @spec LB-099
     case "watch-streak": {
       const streak = count(eventData.streakCount);
-      return [{ points: streakPoints(streak), data: { type: "watch-streak", streak } }];
+      return [
+        {
+          points: streakPoints(streak),
+          data: { type: "watch-streak", streak },
+        },
+      ];
     }
     default:
       return [];
@@ -69,7 +88,12 @@ function awardsFor(eventId: string | undefined, eventData: Record<string, unknow
 // Empty when the event earns nothing. An anonymous event carries the streamer's name, so it is
 // never awarded.
 // @spec LB-020, LB-021, LB-022, LB-023, LB-024, LB-025
-export function eventAwards(eventId: string | undefined, eventData: Record<string, unknown>): Award[] {
-  if (eventData.isAnonymous === true) return [];
+export function eventAwards(
+  eventId: string | undefined,
+  eventData: Record<string, unknown>,
+): Award[] {
+  if (eventData.isAnonymous === true) {
+    return [];
+  }
   return awardsFor(eventId, eventData).filter((award) => award.points > 0);
 }

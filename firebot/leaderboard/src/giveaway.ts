@@ -24,7 +24,15 @@ export interface SavedGiveaway {
 const TOP_PLACES = ["1st", "2nd", "3rd"];
 const PRACTICE = "🧪 Practice only, nothing saved.";
 // Points earned by playing. A type not listed here cannot affect anyone's chance of a prize.
-const PLAY_TYPES = new Set(["placement", "first-chat", "top-chatter", "lurk", "watch-streak", "fishing", "quiz"]);
+const PLAY_TYPES = new Set([
+  "placement",
+  "first-chat",
+  "top-chatter",
+  "lurk",
+  "watch-streak",
+  "fishing",
+  "quiz",
+]);
 
 // Added beside `points` without a new user_version, like the session tables.
 const SCHEMA = `
@@ -46,12 +54,25 @@ export function eligibleViewers(
   active: Set<string>,
   barred: (userId: string, name: string) => boolean,
 ): RankedViewer[] {
-  const excluded = new Set(records.filter(({ userId, user }) => barred(userId, user)).map(({ userId }) => userId));
-  const counted = inMonth(records, month).filter(({ data }) => countSupport || PLAY_TYPES.has(data.type));
-  return rankAll(counted).filter(({ userId, score }) => score > 0 && active.has(userId) && !excluded.has(userId));
+  const excluded = new Set(
+    records
+      .filter(({ userId, user }) => barred(userId, user))
+      .map(({ userId }) => userId),
+  );
+  const counted = inMonth(records, month).filter(
+    ({ data }) => countSupport || PLAY_TYPES.has(data.type),
+  );
+  return rankAll(counted).filter(
+    ({ userId, score }) =>
+      score > 0 && active.has(userId) && !excluded.has(userId),
+  );
 }
 
-const winner = ({ userId, name, score }: RankedViewer): Winner => ({ userId, user: name, points: score });
+const winner = ({ userId, name, score }: RankedViewer): Winner => ({
+  userId,
+  user: name,
+  points: score,
+});
 
 // @spec LB-065, LB-066
 export function drawWinners(eligible: RankedViewer[]): Winners {
@@ -63,39 +84,68 @@ export function drawWinners(eligible: RankedViewer[]): Winners {
 }
 
 // The newest result for the month, if any.
-export function savedGiveaway(db: Database, month: Month): SavedGiveaway | undefined {
+export function savedGiveaway(
+  db: Database,
+  month: Month,
+): SavedGiveaway | undefined {
   db.exec(SCHEMA);
-  const statement = db.prepare("SELECT drawn_at, winners FROM giveaways WHERE month = ? ORDER BY rowid DESC");
+  const statement = db.prepare(
+    "SELECT drawn_at, winners FROM giveaways WHERE month = ? ORDER BY rowid DESC",
+  );
   try {
     statement.bind([monthKey(month)]);
-    if (!statement.step()) return undefined;
+    if (!statement.step()) {
+      return undefined;
+    }
     const [drawnAt, winners] = statement.get();
-    return { drawnAt: new Date(drawnAt as string), winners: JSON.parse(winners as string) as Winners };
+    return {
+      drawnAt: new Date(drawnAt as string),
+      winners: JSON.parse(winners as string) as Winners,
+    };
   } finally {
     statement.free();
   }
 }
 
 // @spec LB-068, LB-070
-export function saveGiveaway(db: Database, month: Month, countSupport: boolean, winners: Winners, now: Date): true {
+export function saveGiveaway(
+  db: Database,
+  month: Month,
+  countSupport: boolean,
+  winners: Winners,
+  now: Date,
+): true {
   db.exec(SCHEMA);
-  db.run("INSERT INTO giveaways (month, drawn_at, support_counted, winners) VALUES (?, ?, ?, ?)", [
-    monthKey(month),
-    now.toISOString(),
-    countSupport ? 1 : 0,
-    JSON.stringify(winners),
-  ]);
+  db.run(
+    "INSERT INTO giveaways (month, drawn_at, support_counted, winners) VALUES (?, ?, ?, ?)",
+    [
+      monthKey(month),
+      now.toISOString(),
+      countSupport ? 1 : 0,
+      JSON.stringify(winners),
+    ],
+  );
   return true;
 }
 
 const title = (month: Month) => `${monthName(month)} ${month.year}`;
 
-const places = (top: Winner[]) => top.map(({ user, points }, index) => `${TOP_PLACES[index]} ${user} (${points} pts)`);
+const places = (top: Winner[]) =>
+  top.map(
+    ({ user, points }, index) => `${TOP_PLACES[index]} ${user} (${points} pts)`,
+  );
 
 // @spec LB-067, LB-069
-export function winnersMessage(month: Month, { top, random }: Winners, drawnAt?: Date): string {
+export function winnersMessage(
+  month: Month,
+  { top, random }: Winners,
+  drawnAt?: Date,
+): string {
   const drawn = drawnAt ? ` (drawn ${formatDay(drawnAt)})` : "";
-  const parts = [...places(top), ...(random ? [`Random draw: ${random.user}`] : [])];
+  const parts = [
+    ...places(top),
+    ...(random ? [`Random draw: ${random.user}`] : []),
+  ];
   return `🎉 ${title(month)} giveaway winners${drawn}! ${parts.join(" | ")}`;
 }
 
@@ -120,10 +170,17 @@ export function botsNotCheckedMessage(practice: boolean): string {
 
 // Names no random winner, so nobody is told they won something that was not saved.
 // @spec LB-073
-export function practiceMessage(month: Month, eligible: RankedViewer[]): string {
-  if (eligible.length === 0) return `${PRACTICE} ${nobodyMessage(month)}`;
+export function practiceMessage(
+  month: Month,
+  eligible: RankedViewer[],
+): string {
+  if (eligible.length === 0) {
+    return `${PRACTICE} ${nobodyMessage(month)}`;
+  }
   const others = eligible.length - TOP_PLACES.length;
   const parts = places(eligible.slice(0, TOP_PLACES.length).map(winner));
-  if (others > 0) parts.push(`Random draw: 1 of ${others} other viewers`);
+  if (others > 0) {
+    parts.push(`Random draw: 1 of ${others} other viewers`);
+  }
   return `${PRACTICE} ${title(month)} giveaway: ${parts.join(" | ")}`;
 }

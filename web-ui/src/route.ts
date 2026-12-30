@@ -13,9 +13,13 @@ export const SECTIONS: { id: Section; title: string }[] = [
 
 // The section a path opens; any path that names none opens Standings.
 export function sectionOf(pathname: string): Section {
-  if (!pathname.startsWith(`${BASE}/`)) return "standings";
+  if (!pathname.startsWith(`${BASE}/`)) {
+    return "standings";
+  }
   const rest = pathname.slice(BASE.length + 1).replace(/\/$/, "");
-  return rest === "quiz" || rest === "practice" || rest === "settings" ? rest : "standings";
+  return rest === "quiz" || rest === "practice" || rest === "settings"
+    ? rest
+    : "standings";
 }
 
 export function pathOf(section: Section): string {

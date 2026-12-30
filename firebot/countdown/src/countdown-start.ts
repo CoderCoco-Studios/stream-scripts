@@ -25,16 +25,30 @@ const TICK_SCRIPT = "countdown-tick.js";
 export function getScriptManifest() {
   return {
     name: "Countdown Start",
-    description: "Starts a countdown that updates an OBS text source every second.",
+    description:
+      "Starts a countdown that updates an OBS text source every second.",
     author: "me",
     version: VERSION,
   };
 }
 
-export function getDefaultParameters(): Record<keyof StartParams, ParameterDefinition> {
+export function getDefaultParameters(): Record<
+  keyof StartParams,
+  ParameterDefinition
+> {
   return {
-    minutes: { type: "number", default: 5, title: "Minutes", description: "Countdown length in minutes" },
-    sourceName: { type: "string", default: "Countdown", title: "Text source name", description: "OBS text source name" },
+    minutes: {
+      type: "number",
+      default: 5,
+      title: "Minutes",
+      description: "Countdown length in minutes",
+    },
+    sourceName: {
+      type: "string",
+      default: "Countdown",
+      title: "Text source name",
+      description: "OBS text source name",
+    },
     ...TEXT_PARAMETERS,
   };
 }
@@ -44,21 +58,39 @@ export function run(runRequest: RunRequest<StartParams>): ScriptResult {
   const minutes = Number(runRequest.parameters.minutes);
   const sourceName = runRequest.parameters.sourceName;
   // Effects saved before these parameters existed do not carry them.
-  const countdownText = runRequest.parameters.countdownText || DEFAULT_COUNTDOWN_TEXT;
-  const finishedText = runRequest.parameters.finishedText ?? DEFAULT_FINISHED_TEXT;
+  const countdownText =
+    runRequest.parameters.countdownText || DEFAULT_COUNTDOWN_TEXT;
+  const finishedText =
+    runRequest.parameters.finishedText ?? DEFAULT_FINISHED_TEXT;
 
   if (!Number.isFinite(minutes) || minutes <= 0 || !sourceName) {
-    return { success: false, errorMessage: "minutes must be above 0 and sourceName is required.", effects: [] };
+    return {
+      success: false,
+      errorMessage: "minutes must be above 0 and sourceName is required.",
+      effects: [],
+    };
   }
 
   const endTime = Date.now() + minutes * 60000;
   // @spec LOG-005, LOG-009
-  const log = logFor("countdown", "Countdown", runRequest.scriptDataDir, runRequest.modules?.logger);
-  const holder = globalThis as unknown as Record<symbol, CountdownState | undefined>;
+  const log = logFor(
+    "countdown",
+    "Countdown",
+    runRequest.scriptDataDir,
+    runRequest.modules?.logger,
+  );
+  const holder = globalThis as unknown as Record<
+    symbol,
+    CountdownState | undefined
+  >;
   const running = holder[COUNTDOWN_STATE];
-  if (running && !running.finished && running.endTime > Date.now()) log.info("replaced the countdown that was still running");
+  if (running && !running.finished && running.endTime > Date.now()) {
+    log.info("replaced the countdown that was still running");
+  }
   holder[COUNTDOWN_STATE] = { endTime, finished: false };
-  log.info(`version ${VERSION} started a countdown of ${minutes} minutes for the text source "${sourceName}"`);
+  log.info(
+    `version ${VERSION} started a countdown of ${minutes} minutes for the text source "${sourceName}"`,
+  );
   // An upper bound: the tick ends the loop when it reaches zero. The two spare passes cover
   // the tick at zero and a delay that fires slightly early.
   const ticks = Math.ceil(minutes * 60) + 2;

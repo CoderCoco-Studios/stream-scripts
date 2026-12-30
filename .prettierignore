@@ -1,0 +1,15 @@
+node_modules
+dist
+package-lock.json
+*.firebotsetup
+mintlify
+site
+docs
+**/*.md
+**/*.mdx
+**/*.json
+**/*.yml
+**/*.ps1
+**/*.cmd
+**/*.css
+**/*.html

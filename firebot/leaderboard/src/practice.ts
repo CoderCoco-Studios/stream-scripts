@@ -11,7 +11,13 @@ import * as leaderboard from "./leaderboard";
 import type { RunRequest, ScriptResult } from "./leaderboard";
 import type { Settings } from "./rewards";
 import { standingsData } from "./standings";
-import { appendRecords, loadFileRecords, openSqlite, readStore, type PointRecord } from "./store";
+import {
+  appendRecords,
+  loadFileRecords,
+  openSqlite,
+  readStore,
+  type PointRecord,
+} from "./store";
 
 export const PRACTICE_FOLDER = "practice";
 export const PREFIX = "practice_";
@@ -20,9 +26,30 @@ export const QUIZ_FACTORY_KEY = Symbol.for("stream-scripts.quiz.practice");
 const MINUTE = 60 * 1000;
 const ACTIVE_MS = 5 * MINUTE;
 const MINUTE_CHOICES = [1, 5, 10, 40];
-const STARTING_VIEWERS = ["amy", "bea", "cal", "dee", "eli", "fay", "gus", "hal", "ivy", "jon", "kit", "lou"];
-const STREAMER = { username: `${PREFIX}streamer`, userId: `${PREFIX}streamer-id`, loggedIn: true };
-const BOT = { username: `${PREFIX}bot`, userId: `${PREFIX}bot-id`, loggedIn: true };
+const STARTING_VIEWERS = [
+  "amy",
+  "bea",
+  "cal",
+  "dee",
+  "eli",
+  "fay",
+  "gus",
+  "hal",
+  "ivy",
+  "jon",
+  "kit",
+  "lou",
+];
+const STREAMER = {
+  username: `${PREFIX}streamer`,
+  userId: `${PREFIX}streamer-id`,
+  loggedIn: true,
+};
+const BOT = {
+  username: `${PREFIX}bot`,
+  userId: `${PREFIX}bot-id`,
+  loggedIn: true,
+};
 
 // What the stage gives a practice quiz, and what it gives back. The quiz script publishes a factory
 // under QUIZ_FACTORY_KEY; the stage does without a quiz when it finds none.
@@ -36,7 +63,11 @@ export interface PretendTimers {
 export interface QuizHost {
   now(): number;
   say(message: string): void;
-  award(winner: { userId: string; user: string }, points: number, data: Record<string, unknown>): boolean;
+  award(
+    winner: { userId: string; user: string },
+    points: number,
+    data: Record<string, unknown>,
+  ): boolean;
   isLive(): boolean;
   isBarred(who: { userId: string; username: string }): boolean;
   timers: PretendTimers;
@@ -55,7 +86,10 @@ export interface QuizPractice {
   onStream(live: boolean): void;
   onChat(chatter: QuizChatter): void;
   onRedemption(redeemed: QuizChatter & { rewardId: string }): Promise<void>;
-  info(): { rewards: { id: string; name: string; stars: number }[]; open?: { question: string; stars: number; category: string } };
+  info(): {
+    rewards: { id: string; name: string; stars: number }[];
+    open?: { question: string; stars: number; category: string };
+  };
 }
 
 export interface QuizFactory {
@@ -86,7 +120,13 @@ export interface PracticeState {
   time: number;
   viewers: { name: string; bot: boolean; lurking: boolean }[];
   chat: ChatLine[];
-  reward: { enabled: boolean; title: string; cost: number; places: number; taken: { name: string; place: number; points: number }[] };
+  reward: {
+    enabled: boolean;
+    title: string;
+    cost: number;
+    places: number;
+    taken: { name: string; place: number; points: number }[];
+  };
   quiz: ReturnType<QuizPractice["info"]> | undefined;
 }
 
@@ -103,7 +143,10 @@ export interface PracticeOptions {
 
 // Timers that fire when the pretend clock reaches them.
 class Timers implements PretendTimers {
-  private items = new Map<number, { at: number; fn: () => void; every?: number; order: number }>();
+  private items = new Map<
+    number,
+    { at: number; fn: () => void; every?: number; order: number }
+  >();
   private next = 1;
 
   constructor(private readonly clock: () => number) {}
@@ -116,7 +159,12 @@ class Timers implements PretendTimers {
 
   setInterval(fn: () => void, ms: number): number {
     const id = this.next++;
-    this.items.set(id, { at: this.clock() + ms, fn, every: ms, order: id });
+    this.items.set(id, {
+      at: this.clock() + ms,
+      fn,
+      every: ms,
+      order: id,
+    });
     return id;
   }
 
@@ -130,16 +178,31 @@ class Timers implements PretendTimers {
 
   // The earliest timer due by `time`, taken out (an interval is set again).
   take(time: number): { at: number; fn: () => void } | undefined {
-    let best: [number, { at: number; fn: () => void; every?: number; order: number }] | undefined;
+    let best:
+      | [number, { at: number; fn: () => void; every?: number; order: number }]
+      | undefined;
     for (const entry of this.items) {
-      if (entry[1].at > time) continue;
-      if (!best || entry[1].at < best[1].at || (entry[1].at === best[1].at && entry[1].order < best[1].order)) best = entry;
+      if (entry[1].at > time) {
+        continue;
+      }
+      if (
+        !best ||
+        entry[1].at < best[1].at ||
+        (entry[1].at === best[1].at && entry[1].order < best[1].order)
+      ) {
+        best = entry;
+      }
     }
-    if (!best) return undefined;
+    if (!best) {
+      return undefined;
+    }
     const [id, item] = best;
     const due = { at: item.at, fn: item.fn };
-    if (item.every) item.at += item.every;
-    else this.items.delete(id);
+    if (item.every) {
+      item.at += item.every;
+    } else {
+      this.items.delete(id);
+    }
     return due;
   }
 
@@ -149,17 +212,30 @@ class Timers implements PretendTimers {
 }
 
 const settle = async () => {
-  for (let round = 0; round < 3; round += 1) await new Promise<void>((resolve) => setImmediate(resolve));
+  for (let round = 0; round < 3; round += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
 };
 
-const viewerFor = (name: string): Viewer => ({ name, userId: `id-${name}`, bot: false, lurking: false, lastActive: undefined });
+const viewerFor = (name: string): Viewer => ({
+  name,
+  userId: `id-${name}`,
+  bot: false,
+  lurking: false,
+  lastActive: undefined,
+});
 const practiceName = (name: string) => {
-  const clean = name.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const clean = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "");
   return clean.startsWith(PREFIX) ? clean : `${PREFIX}${clean}`;
 };
 
 export class PracticeStage {
-  private viewers: Viewer[] = STARTING_VIEWERS.map((name) => viewerFor(`${PREFIX}${name}`));
+  private viewers: Viewer[] = STARTING_VIEWERS.map((name) =>
+    viewerFor(`${PREFIX}${name}`),
+  );
   private chatLog: ChatLine[] = [];
   // Every line ever logged, so an action can find its own lines even once the log is full.
   private chatCount = 0;
@@ -184,14 +260,22 @@ export class PracticeStage {
   // The quiz as the quiz script offers it now, so a quiz started or changed after the stage was made is
   // found when a stream starts.
   private findQuiz(): QuizPractice | undefined {
-    const factory = this.options.quiz ?? ((globalThis as unknown as Record<symbol, QuizFactory | undefined>)[QUIZ_FACTORY_KEY] as QuizFactory | undefined);
-    return factory && typeof factory.create === "function" ? factory.create(this.quizHost()) : undefined;
+    const factory =
+      this.options.quiz ??
+      ((globalThis as unknown as Record<symbol, QuizFactory | undefined>)[
+        QUIZ_FACTORY_KEY
+      ] as QuizFactory | undefined);
+    return factory && typeof factory.create === "function"
+      ? factory.create(this.quizHost())
+      : undefined;
   }
 
   // @spec PRC-001, PRC-004
   static async create(options: PracticeOptions): Promise<PracticeStage> {
     const memory = {};
-    const sqlite = await inScope({ now: () => Date.now(), memory }, () => openSqlite());
+    const sqlite = await inScope({ now: () => Date.now(), memory }, () =>
+      openSqlite(),
+    );
     const stage = new PracticeStage(options, sqlite);
     stage.memory = memory;
     return stage;
@@ -205,33 +289,71 @@ export class PracticeStage {
   // The script's view of Firebot.
   // @spec PRC-010, PRC-011, PRC-012, PRC-013, PRC-014
   private modules(): NonNullable<RunRequest["modules"]> {
-    const find = (name: string) => this.viewers.find((viewer) => viewer.name === name.toLowerCase());
+    const find = (name: string) =>
+      this.viewers.find((viewer) => viewer.name === name.toLowerCase());
     return {
       logger: { info: () => undefined, warn: () => undefined },
       twitchApi: {
-        streams: { getStreamersCurrentStream: async () => (this.live ? { startDate: new Date(this.startedAt ?? this.time) } : null) },
+        streams: {
+          getStreamersCurrentStream: async () =>
+            this.live
+              ? { startDate: new Date(this.startedAt ?? this.time) }
+              : null,
+        },
         users: {
           getUsersByNames: async (names: string[]) =>
             names.flatMap((name) => {
               const viewer = find(name);
-              return viewer ? [{ id: viewer.userId, name: viewer.name, displayName: viewer.name }] : [];
+              return viewer
+                ? [
+                    {
+                      id: viewer.userId,
+                      name: viewer.name,
+                      displayName: viewer.name,
+                    },
+                  ]
+                : [];
             }),
         },
         chat: {
           getAllChatters: async () =>
             this.viewers
-              .filter((viewer) => viewer.lurking || (viewer.lastActive !== undefined && this.time - viewer.lastActive <= ACTIVE_MS))
-              .map((viewer) => ({ userId: viewer.userId, userName: viewer.name, userDisplayName: viewer.name })),
+              .filter(
+                (viewer) =>
+                  viewer.lurking ||
+                  (viewer.lastActive !== undefined &&
+                    this.time - viewer.lastActive <= ACTIVE_MS),
+              )
+              .map((viewer) => ({
+                userId: viewer.userId,
+                userName: viewer.name,
+                userDisplayName: viewer.name,
+              })),
         },
       },
       // The streamer pressing the End stream button answers the dialog "yes".
-      frontendCommunicator: { fireEventAsync: async () => "yes", send: () => undefined },
+      frontendCommunicator: {
+        fireEventAsync: async () => "yes",
+        send: () => undefined,
+      },
       effectRunner: { processEffects: (context: unknown) => this.say(context) },
-      viewerDatabase: { getAllUsernamesWithIds: async () => this.viewers.map((viewer) => ({ id: viewer.userId, username: viewer.name, displayName: viewer.name })) },
+      viewerDatabase: {
+        getAllUsernamesWithIds: async () =>
+          this.viewers.map((viewer) => ({
+            id: viewer.userId,
+            username: viewer.name,
+            displayName: viewer.name,
+          })),
+      },
       restrictionManager: {
         runRestrictionPredicates: async (trigger: unknown) => {
-          const userId = (trigger as { metadata?: { userId?: string } }).metadata?.userId;
-          return { success: this.viewers.some((viewer) => viewer.userId === userId && viewer.bot) };
+          const userId = (trigger as { metadata?: { userId?: string } })
+            .metadata?.userId;
+          return {
+            success: this.viewers.some(
+              (viewer) => viewer.userId === userId && viewer.bot,
+            ),
+          };
         },
       },
     };
@@ -239,23 +361,38 @@ export class PracticeStage {
 
   // Chat effects reach the practice chat log, which is as far as they go.
   private say(context: unknown): void {
-    const list = (context as { effects?: { list?: { type?: string; message?: string }[] } }).effects?.list ?? [];
+    const list =
+      (
+        context as {
+          effects?: { list?: { type?: string; message?: string }[] };
+        }
+      ).effects?.list ?? [];
     this.sayEffects(list);
   }
 
   private sayEffects(effects: { type?: string; message?: string }[]): void {
     for (const effect of effects) {
-      if (effect.type === "firebot:chat" && typeof effect.message === "string") this.log("bot", effect.message);
+      if (
+        effect.type === "firebot:chat" &&
+        typeof effect.message === "string"
+      ) {
+        this.log("bot", effect.message);
+      }
     }
   }
 
   private log(from: string, text: string): void {
     this.chatLog.push({ at: this.time, from, text });
     this.chatCount += 1;
-    if (this.chatLog.length > 500) this.chatLog.splice(0, this.chatLog.length - 500);
+    if (this.chatLog.length > 500) {
+      this.chatLog.splice(0, this.chatLog.length - 500);
+    }
   }
 
-  private async call(trigger: RunRequest["trigger"], parameters: Partial<RunRequest["parameters"]> = {}): Promise<ScriptResult> {
+  private async call(
+    trigger: RunRequest["trigger"],
+    parameters: Partial<RunRequest["parameters"]> = {},
+  ): Promise<ScriptResult> {
     const result = await this.within(() =>
       leaderboard.run({
         parameters: { place: 0, sourceName: "Leaderboard", ...parameters },
@@ -269,7 +406,11 @@ export class PracticeStage {
     return result;
   }
 
-  private eventOf(id: string, viewer: { name: string; userId: string }, eventData: Record<string, unknown> = {}): RunRequest["trigger"] {
+  private eventOf(
+    id: string,
+    viewer: { name: string; userId: string },
+    eventData: Record<string, unknown> = {},
+  ): RunRequest["trigger"] {
     return {
       type: "event",
       metadata: {
@@ -289,16 +430,25 @@ export class PracticeStage {
 
   // The lines logged since `since` lines had been logged in all.
   private chatSince(since: number): ChatLine[] {
-    return this.chatLog.slice(Math.max(0, this.chatLog.length - (this.chatCount - since)));
+    return this.chatLog.slice(
+      Math.max(0, this.chatLog.length - (this.chatCount - since)),
+    );
   }
 
   private fail(error: string, since: number): ActionResult {
     return { ok: false, error, chat: this.chatSince(since) };
   }
 
-  private async finish(since: number, before: Set<string>, who?: Viewer): Promise<ActionResult> {
+  private async finish(
+    since: number,
+    before: Set<string>,
+    who?: Viewer,
+  ): Promise<ActionResult> {
     await settle();
-    const added = this.records().filter((record) => !before.has(record.id) && (!who || record.userId === who.userId));
+    const added = this.records().filter(
+      (record) =>
+        !before.has(record.id) && (!who || record.userId === who.userId),
+    );
     const placed = added.find((record) => record.data.type === "placement");
     return {
       ok: true,
@@ -311,7 +461,6 @@ export class PracticeStage {
   private ids(): Set<string> {
     return new Set(this.records().map((record) => record.id));
   }
-
 
   // One action at a time, in the order asked for: an action reads and moves the pretend clock, so two
   // running together would see each other half done.
@@ -337,7 +486,11 @@ export class PracticeStage {
   redeem(name: string): Promise<ActionResult> {
     return this.enqueue(() => this.do_redeem(name));
   }
-  redeemQuiz(name: string, text: string, rewardId: string): Promise<ActionResult> {
+  redeemQuiz(
+    name: string,
+    text: string,
+    rewardId: string,
+  ): Promise<ActionResult> {
     return this.enqueue(() => this.do_redeemQuiz(name, text, rewardId));
   }
   advance(minutes: number): Promise<ActionResult> {
@@ -347,15 +500,27 @@ export class PracticeStage {
   // @spec PRC-015
   private async do_startStream(): Promise<ActionResult> {
     const since = this.chatCount;
-    if (this.live) return this.fail("The stream is already live.", since);
+    if (this.live) {
+      return this.fail("The stream is already live.", since);
+    }
     const before = this.ids();
     // Real time moves on between streams. Pretend time only moves when asked, so a new stream starts
     // after every earlier record: the places of the last stream do not count in this one.
-    const latest = this.records().reduce((last, record) => Math.max(last, Date.parse(record.at) || 0), 0);
-    if (latest >= this.time) this.time = latest + 1000;
+    const latest = this.records().reduce(
+      (last, record) => Math.max(last, Date.parse(record.at) || 0),
+      0,
+    );
+    if (latest >= this.time) {
+      this.time = latest + 1000;
+    }
     this.live = true;
     this.startedAt = this.time;
-    const result = await this.call(this.eventOf("stream-online", { name: STREAMER.username, userId: STREAMER.userId }));
+    const result = await this.call(
+      this.eventOf("stream-online", {
+        name: STREAMER.username,
+        userId: STREAMER.userId,
+      }),
+    );
     if (!result.success) {
       // A stream that did not start is not live, so it can be started again.
       this.live = false;
@@ -369,12 +534,21 @@ export class PracticeStage {
   // @spec PRC-016
   private async do_endStream(): Promise<ActionResult> {
     const since = this.chatCount;
-    if (!this.live) return this.fail("The stream is not live.", since);
+    if (!this.live) {
+      return this.fail("The stream is not live.", since);
+    }
     const before = this.ids();
-    const result = await this.call(this.eventOf("stream-offline", { name: STREAMER.username, userId: STREAMER.userId }));
+    const result = await this.call(
+      this.eventOf("stream-offline", {
+        name: STREAMER.username,
+        userId: STREAMER.userId,
+      }),
+    );
     await settle();
     // A stream that did not end stays live, so it can be ended again.
-    if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
+    if (!result.success) {
+      return this.fail(result.errorMessage ?? "The script failed.", since);
+    }
     this.live = false;
     this.startedAt = undefined;
     this.quiz?.onStream(false);
@@ -386,40 +560,71 @@ export class PracticeStage {
   private async do_chat(name: string, text: string): Promise<ActionResult> {
     const since = this.chatCount;
     const viewer = this.viewer(name);
-    if (!viewer) return this.fail("That viewer is not in practice.", since);
-    if (!this.live) return this.fail("Start the stream first.", since);
+    if (!viewer) {
+      return this.fail("That viewer is not in practice.", since);
+    }
+    if (!this.live) {
+      return this.fail("Start the stream first.", since);
+    }
     const before = this.ids();
     viewer.lastActive = this.time;
     this.log(viewer.name, text);
-    this.quiz?.onChat({ userId: viewer.userId, username: viewer.name, display: viewer.name, text });
-    const result = await this.call(this.eventOf("chat-message", viewer, { messageText: text }));
-    if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
+    this.quiz?.onChat({
+      userId: viewer.userId,
+      username: viewer.name,
+      display: viewer.name,
+      text,
+    });
+    const result = await this.call(
+      this.eventOf("chat-message", viewer, { messageText: text }),
+    );
+    if (!result.success) {
+      return this.fail(result.errorMessage ?? "The script failed.", since);
+    }
     return this.finish(since, before, viewer);
   }
 
   // @spec PRC-018
   private async do_lurk(names: string[]): Promise<ActionResult> {
     const since = this.chatCount;
-    if (!this.live) return this.fail("Start the stream first.", since);
+    if (!this.live) {
+      return this.fail("Start the stream first.", since);
+    }
     const chosen = names.map((name) => this.viewer(name));
-    if (chosen.some((viewer) => !viewer)) return this.fail("That viewer is not in practice.", since);
-    for (const viewer of this.viewers) viewer.lurking = chosen.includes(viewer);
+    if (chosen.some((viewer) => !viewer)) {
+      return this.fail("That viewer is not in practice.", since);
+    }
+    for (const viewer of this.viewers) {
+      viewer.lurking = chosen.includes(viewer);
+    }
     const before = this.ids();
     const result = await this.lurkRun();
-    if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
+    if (!result.success) {
+      return this.fail(result.errorMessage ?? "The script failed.", since);
+    }
     return this.finish(since, before);
   }
 
   private lurkRun(): Promise<ScriptResult> {
-    return this.call({ type: "timer", metadata: { username: STREAMER.username } }, { lurk: true });
+    return this.call(
+      { type: "timer", metadata: { username: STREAMER.username } },
+      { lurk: true },
+    );
   }
 
   // The places in the pretend stream.
   private taken(): { name: string; place: number; points: number }[] {
     const since = this.startedAt ?? 0;
     return this.records()
-      .filter((record) => record.data.type === "placement" && Date.parse(record.at) >= since)
-      .map((record) => ({ name: record.user, place: record.data.place as number, points: record.points }))
+      .filter(
+        (record) =>
+          record.data.type === "placement" && Date.parse(record.at) >= since,
+      )
+      .map((record) => ({
+        name: record.user,
+        place: record.data.place as number,
+        points: record.points,
+      }))
       .sort((a, b) => a.place - b.place);
   }
 
@@ -427,32 +632,72 @@ export class PracticeStage {
   private async do_redeem(name: string): Promise<ActionResult> {
     const since = this.chatCount;
     const viewer = this.viewer(name);
-    if (!viewer) return this.fail("That viewer is not in practice.", since);
-    if (!this.live) return this.fail("The reward is only open while the stream is live.", since);
+    if (!viewer) {
+      return this.fail("That viewer is not in practice.", since);
+    }
+    if (!this.live) {
+      return this.fail(
+        "The reward is only open while the stream is live.",
+        since,
+      );
+    }
     const taken = this.taken();
-    if (taken.some((entry) => entry.name === viewer.name)) return this.fail("Twitch would refuse this: one place per viewer each stream.", since);
-    if (taken.length >= this.options.settings().places) return this.fail("Twitch would refuse this: every place is taken.", since);
+    if (taken.some((entry) => entry.name === viewer.name)) {
+      return this.fail(
+        "Twitch would refuse this: one place per viewer each stream.",
+        since,
+      );
+    }
+    if (taken.length >= this.options.settings().places) {
+      return this.fail(
+        "Twitch would refuse this: every place is taken.",
+        since,
+      );
+    }
     const before = this.ids();
     viewer.lastActive = this.time;
     const result = await this.call(
-      this.eventOf("channel-reward-redemption", viewer, { redemptionId: randomUUID(), rewardName: this.options.settings().title }),
+      this.eventOf("channel-reward-redemption", viewer, {
+        redemptionId: randomUUID(),
+        rewardName: this.options.settings().title,
+      }),
       { place: 1 },
     );
-    if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
+    if (!result.success) {
+      return this.fail(result.errorMessage ?? "The script failed.", since);
+    }
     const done = await this.finish(since, before, viewer);
-    return done.ok && done.place === undefined ? this.fail("No place was recorded.", since) : done;
+    return done.ok && done.place === undefined
+      ? this.fail("No place was recorded.", since)
+      : done;
   }
 
   // @spec PRC-023
-  private async do_redeemQuiz(name: string, text: string, rewardId: string): Promise<ActionResult> {
+  private async do_redeemQuiz(
+    name: string,
+    text: string,
+    rewardId: string,
+  ): Promise<ActionResult> {
     const since = this.chatCount;
     const viewer = this.viewer(name);
-    if (!viewer) return this.fail("That viewer is not in practice.", since);
-    if (!this.quiz) return this.fail("The quiz is not running.", since);
-    if (!this.live) return this.fail("Start the stream first.", since);
+    if (!viewer) {
+      return this.fail("That viewer is not in practice.", since);
+    }
+    if (!this.quiz) {
+      return this.fail("The quiz is not running.", since);
+    }
+    if (!this.live) {
+      return this.fail("Start the stream first.", since);
+    }
     viewer.lastActive = this.time;
     this.log(viewer.name, text);
-    await this.quiz.onRedemption({ userId: viewer.userId, username: viewer.name, display: viewer.name, text, rewardId });
+    await this.quiz.onRedemption({
+      userId: viewer.userId,
+      username: viewer.name,
+      display: viewer.name,
+      text,
+      rewardId,
+    });
     await settle();
     return { ok: true, points: 0, chat: this.chatSince(since) };
   }
@@ -460,7 +705,9 @@ export class PracticeStage {
   // @spec PRC-024, PRC-047
   private async do_advance(minutes: number): Promise<ActionResult> {
     const since = this.chatCount;
-    if (!MINUTE_CHOICES.includes(minutes)) return this.fail("Choose 1, 5, 10 or 40 minutes.", since);
+    if (!MINUTE_CHOICES.includes(minutes)) {
+      return this.fail("Choose 1, 5, 10 or 40 minutes.", since);
+    }
     const before = this.ids();
     for (let minute = 0; minute < minutes; minute += 1) {
       const target = this.time + MINUTE;
@@ -468,14 +715,20 @@ export class PracticeStage {
       this.time = target;
       if (this.live && this.viewers.some((viewer) => viewer.lurking)) {
         const result = await this.lurkRun();
-        if (!result.success) return this.fail(result.errorMessage ?? "The script failed.", since);
+        if (!result.success) {
+          return this.fail(result.errorMessage ?? "The script failed.", since);
+        }
       }
     }
     return this.finish(since, before);
   }
 
   private async runTimers(until: number): Promise<void> {
-    for (let due = this.timers.take(until); due; due = this.timers.take(until)) {
+    for (
+      let due = this.timers.take(until);
+      due;
+      due = this.timers.take(until)
+    ) {
       this.time = Math.max(this.time, due.at);
       this.within(() => due.fn());
       await settle();
@@ -491,7 +744,14 @@ export class PracticeStage {
         try {
           this.within(() =>
             appendRecords(this.sqlite, this.practiceDir, [
-              { id: randomUUID(), userId, user, at: new Date(this.time).toISOString(), points, data: { ...data, type: "quiz" } },
+              {
+                id: randomUUID(),
+                userId,
+                user,
+                at: new Date(this.time).toISOString(),
+                points,
+                data: { ...data, type: "quiz" },
+              },
             ]),
           );
           return true;
@@ -500,22 +760,29 @@ export class PracticeStage {
         }
       },
       isLive: () => this.live,
-      isBarred: ({ userId }) => this.viewers.some((viewer) => viewer.userId === userId && viewer.bot),
+      isBarred: ({ userId }) =>
+        this.viewers.some((viewer) => viewer.userId === userId && viewer.bot),
       timers: this.timers,
     };
   }
 
   private async startQuiz(): Promise<void> {
-    if (this.quizRunning) return;
+    if (this.quizRunning) {
+      return;
+    }
     this.quiz = this.findQuiz();
-    if (!this.quiz) return;
+    if (!this.quiz) {
+      return;
+    }
     this.quizRunning = true;
     this.quiz.onStream(true);
     await this.quiz.start();
   }
 
   private stopQuiz(): void {
-    if (!this.quizRunning) return;
+    if (!this.quizRunning) {
+      return;
+    }
     this.quizRunning = false;
     this.quiz?.stop();
     this.timers.clear();
@@ -524,7 +791,9 @@ export class PracticeStage {
   // @spec PRC-026
   addViewer(name: string): boolean {
     const clean = practiceName(name);
-    if (clean === PREFIX || this.viewer(clean)) return false;
+    if (clean === PREFIX || this.viewer(clean)) {
+      return false;
+    }
     this.viewers.push(viewerFor(clean));
     return true;
   }
@@ -538,7 +807,9 @@ export class PracticeStage {
   // @spec PRC-012
   markBot(name: string, bot: boolean): boolean {
     const viewer = this.viewer(name);
-    if (!viewer) return false;
+    if (!viewer) {
+      return false;
+    }
     viewer.bot = bot;
     return true;
   }
@@ -550,7 +821,12 @@ export class PracticeStage {
 
   // @spec PRC-034
   standings() {
-    return this.within(() => standingsData({ dataDir: this.practiceDir, read: (dir, fn) => readStore(this.sqlite, dir, fn) }));
+    return this.within(() =>
+      standingsData({
+        dataDir: this.practiceDir,
+        read: (dir, fn) => readStore(this.sqlite, dir, fn),
+      }),
+    );
   }
 
   // @spec PRC-033
@@ -560,9 +836,19 @@ export class PracticeStage {
       live: this.live,
       startedAt: this.startedAt,
       time: this.time,
-      viewers: this.viewers.map(({ name, bot, lurking }) => ({ name, bot, lurking })),
+      viewers: this.viewers.map(({ name, bot, lurking }) => ({
+        name,
+        bot,
+        lurking,
+      })),
       chat: [...this.chatLog],
-      reward: { enabled: settings.enabled, title: settings.title, cost: settings.cost, places: settings.places, taken: this.taken() },
+      reward: {
+        enabled: settings.enabled,
+        title: settings.title,
+        cost: settings.cost,
+        places: settings.places,
+        taken: this.taken(),
+      },
       quiz: this.quiz?.info(),
     };
   }
@@ -582,7 +868,13 @@ export class PracticeStage {
     this.memory = { sqlite: (this.memory as { sqlite?: unknown }).sqlite };
     this.timers.clear();
     this.time = (this.options.now ?? Date.now)();
-    for (const viewer of this.viewers) Object.assign(viewer, { bot: false, lurking: false, lastActive: undefined });
+    for (const viewer of this.viewers) {
+      Object.assign(viewer, {
+        bot: false,
+        lurking: false,
+        lastActive: undefined,
+      });
+    }
     fs.rmSync(this.practiceDir, { recursive: true, force: true });
   }
 

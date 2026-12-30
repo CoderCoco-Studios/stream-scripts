@@ -3,7 +3,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import { chattersNow, shared } from "../src/firebot";
 import { createLog } from "../../../shared/log";
@@ -42,10 +50,16 @@ const record = (data: Record<string, unknown>, points: number) => ({
 describe("leaderboard logging", () => {
   // @spec LOG-005
   it("LOG-005: logs its version once for each start, then nothing for a run that writes nothing", async () => {
-    const request = { parameters: { place: 9, sourceName: "" }, scriptDataDir: dataDir, trigger: { type: "command", metadata: {} } } as never;
+    const request = {
+      parameters: { place: 9, sourceName: "" },
+      scriptDataDir: dataDir,
+      trigger: { type: "command", metadata: {} },
+    } as never;
     await leaderboard.run(request);
     await leaderboard.run(request);
-    expect(logLines(dataDir).filter((line) => /^version \S+ started/.test(line))).toHaveLength(1);
+    expect(
+      logLines(dataDir).filter((line) => /^version \S+ started/.test(line)),
+    ).toHaveLength(1);
   });
 
   // @spec LOG-007, LB-139, LOG-010
@@ -53,9 +67,15 @@ describe("leaderboard logging", () => {
     const log = createLog({ script: "leaderboard", dataDir });
     onRecordInserted((r) => log.info(`points recorded: ${describeAward(r)}`));
     appendRecords(sqlite, dataDir, [
-      record({ type: "placement", place: 2, redemptionId: "secret-redemption" }, 300),
+      record(
+        { type: "placement", place: 2, redemptionId: "secret-redemption" },
+        300,
+      ),
       record({ type: "lurk" }, 10),
-      record({ type: "top-chatter", messages: 40, sessionId: "secret-session" }, 100),
+      record(
+        { type: "top-chatter", messages: 40, sessionId: "secret-session" },
+        100,
+      ),
     ]);
     expect(logLines(dataDir)).toEqual([
       "points recorded: kind=placement points=300 place=2",
@@ -71,22 +91,41 @@ describe("leaderboard logging", () => {
     onRecordInserted((r) => log.info(`points recorded: ${describeAward(r)}`));
     fs.mkdirSync(dataDir, { recursive: true });
     fs.mkdirSync(path.join(dataDir, "points.sqlite.tmp"));
-    expect(() => appendRecords(sqlite, dataDir, [record({ type: "lurk" }, 10)])).toThrow();
+    expect(() =>
+      appendRecords(sqlite, dataDir, [record({ type: "lurk" }, 10)]),
+    ).toThrow();
     expect(logLines(dataDir)).toEqual([]);
   });
 
   // @spec LOG-006
   it("LOG-006: warns, once in a while, when the chatters list fails or is too slow", async () => {
     vi.useFakeTimers();
-    shared().log = createLog({ script: "leaderboard", dataDir, now: () => new Date() });
-    const failing = { twitchApi: { chat: { getAllChatters: async () => Promise.reject(new Error("no access to the secret folder")) } } };
+    shared().log = createLog({
+      script: "leaderboard",
+      dataDir,
+      now: () => new Date(),
+    });
+    const failing = {
+      twitchApi: {
+        chat: {
+          getAllChatters: async () =>
+            Promise.reject(new Error("no access to the secret folder")),
+        },
+      },
+    };
     expect(await chattersNow(failing as never)).toEqual([]);
     expect(await chattersNow(failing as never)).toEqual([]);
-    const slow = { twitchApi: { chat: { getAllChatters: () => new Promise<never>(() => {}) } } };
+    const slow = {
+      twitchApi: {
+        chat: { getAllChatters: () => new Promise<never>(() => {}) },
+      },
+    };
     const pending = chattersNow(slow as never);
     await vi.advanceTimersByTimeAsync(60_000);
     await pending;
-    expect(logLines(dataDir)).toEqual([expect.stringContaining("could not list the chatters")]);
+    expect(logLines(dataDir)).toEqual([
+      expect.stringContaining("could not list the chatters"),
+    ]);
     await vi.advanceTimersByTimeAsync(11 * 60_000);
     await chattersNow(failing as never);
     expect(logLines(dataDir)).toHaveLength(2);
@@ -101,6 +140,8 @@ describe("leaderboard logging", () => {
     expect(problem).not.toHaveBeenCalled();
     fs.writeFileSync(path.join(dataDir, "placement-rewards.json"), "{ nope");
     expect(readSettings(dataDir, problem).enabled).toBe(false);
-    expect(problem).toHaveBeenCalledWith(expect.stringContaining("placement-rewards.json could not be read"));
+    expect(problem).toHaveBeenCalledWith(
+      expect.stringContaining("placement-rewards.json could not be read"),
+    );
   });
 });

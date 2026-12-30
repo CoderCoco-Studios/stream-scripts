@@ -6,27 +6,55 @@ describe("answers", () => {
   // @spec QZ-016
   it("ignores capitals, punctuation, a leading article and extra spaces", () => {
     expect(normalise("  The   Beatles! ", false)).toBe("beatles");
-    expect(isCorrect("the beatles", { answer: "Beatles", extra: [], quote: false })).toBe(true);
-    expect(isCorrect("A. Lincoln", { answer: "The Lincoln", extra: [], quote: false })).toBe(true);
+    expect(
+      isCorrect("the beatles", { answer: "Beatles", extra: [], quote: false }),
+    ).toBe(true);
+    expect(
+      isCorrect("A. Lincoln", {
+        answer: "The Lincoln",
+        extra: [],
+        quote: false,
+      }),
+    ).toBe(true);
   });
 
   // @spec QZ-016
   it("accepts an extra accepted answer", () => {
-    expect(isCorrect("honest abe", { answer: "Abraham Lincoln", extra: ["Honest Abe"], quote: false })).toBe(true);
+    expect(
+      isCorrect("honest abe", {
+        answer: "Abraham Lincoln",
+        extra: ["Honest Abe"],
+        quote: false,
+      }),
+    ).toBe(true);
   });
 
   // @spec QZ-016, QZ-019
   it("accepts a small slip in a long answer only", () => {
-    expect(isCorrect("beetles", { answer: "Beatles", extra: [], quote: false })).toBe(true);
-    expect(isCorrect("mars", { answer: "Mark", extra: [], quote: false })).toBe(false);
-    expect(isCorrect("rom", { answer: "Rome", extra: [], quote: false })).toBe(false);
-    expect(isCorrect("1969", { answer: "1968", extra: [], quote: false })).toBe(false);
-    expect(isCorrect("1968", { answer: "1968", extra: [], quote: false })).toBe(true);
+    expect(
+      isCorrect("beetles", { answer: "Beatles", extra: [], quote: false }),
+    ).toBe(true);
+    expect(isCorrect("mars", { answer: "Mark", extra: [], quote: false })).toBe(
+      false,
+    );
+    expect(isCorrect("rom", { answer: "Rome", extra: [], quote: false })).toBe(
+      false,
+    );
+    expect(isCorrect("1969", { answer: "1968", extra: [], quote: false })).toBe(
+      false,
+    );
+    expect(isCorrect("1968", { answer: "1968", extra: [], quote: false })).toBe(
+      true,
+    );
   });
 
   // @spec QZ-017
   it("needs exact spelling for a quote, but not capitals or punctuation", () => {
-    const quote = { answer: "Houston, we have a problem", extra: [], quote: true };
+    const quote = {
+      answer: "Houston, we have a problem",
+      extra: [],
+      quote: true,
+    };
     expect(isCorrect("houston we have a problem!", quote)).toBe(true);
     expect(isCorrect("houston we have a problm", quote)).toBe(false);
     expect(isCorrect("we have a problem", quote)).toBe(false);

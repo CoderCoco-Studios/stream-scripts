@@ -9,14 +9,21 @@ import type { Question } from "./choose";
 export interface Host {
   now(): number;
   say(message: string): void;
-  award(winner: { userId: string; user: string }, points: number, data: Record<string, unknown>): boolean;
+  award(
+    winner: { userId: string; user: string },
+    points: number,
+    data: Record<string, unknown>,
+  ): boolean;
   isLive(): boolean;
   isBarred(who: { userId: string; username: string }): boolean;
   timers: Timers;
 }
 
 interface QuestionSource {
-  question(wanted: { stars?: number; category?: string }, asked: Set<string>): Promise<Question | undefined>;
+  question(
+    wanted: { stars?: number; category?: string },
+    asked: Set<string>,
+  ): Promise<Question | undefined>;
   categories(): string[];
 }
 
@@ -26,11 +33,17 @@ export interface Practice {
   onStream(live: boolean): void;
   onChat(chatter: Chatter): void;
   onRedemption(redeemed: Chatter & { rewardId: string }): Promise<void>;
-  info(): { rewards: { id: string; name: string; stars: number }[]; open?: { question: string; stars: number; category: string } };
+  info(): {
+    rewards: { id: string; name: string; stars: number }[];
+    open?: { question: string; stars: number; category: string };
+  };
 }
 
 // @spec PRC-027, PRC-028, PRC-030
-export function practiceFactory(source: { data: () => QuizData; trivia: QuestionSource | undefined }) {
+export function practiceFactory(source: {
+  data: () => QuizData;
+  trivia: QuestionSource | undefined;
+}) {
   return {
     create(host: Host): Practice {
       const data = structuredClone(source.data());
@@ -42,10 +55,13 @@ export function practiceFactory(source: { data: () => QuizData; trivia: Question
         ready: () => true,
         award: (winner, points, extra) => host.award(winner, points, extra),
         setRewardsPaused: () => undefined,
-        serviceQuestion: async (wanted, asked) => source.trivia?.question(wanted, asked),
+        serviceQuestion: async (wanted, asked) =>
+          source.trivia?.question(wanted, asked),
         serviceCategories: () => source.trivia?.categories() ?? [],
         isLive: async () => host.isLive(),
-        isBarred: async ({ userId, username }) => host.isBarred({ userId, username }) || data.settings.excluded.includes(username.toLowerCase()),
+        isBarred: async ({ userId, username }) =>
+          host.isBarred({ userId, username }) ||
+          data.settings.excluded.includes(username.toLowerCase()),
         save: () => undefined,
         timers: host.timers,
       };
@@ -59,8 +75,18 @@ export function practiceFactory(source: { data: () => QuizData; trivia: Question
         info: () => {
           const open = quiz.open;
           return {
-            rewards: data.settings.rewards.flatMap(({ id, name, stars }) => (id ? [{ id, name, stars }] : [])),
-            ...(open ? { open: { question: open.question.question, stars: open.question.stars, category: open.question.category } } : {}),
+            rewards: data.settings.rewards.flatMap(({ id, name, stars }) =>
+              id ? [{ id, name, stars }] : [],
+            ),
+            ...(open
+              ? {
+                  open: {
+                    question: open.question.question,
+                    stars: open.question.stars,
+                    category: open.question.category,
+                  },
+                }
+              : {}),
           };
         },
       };

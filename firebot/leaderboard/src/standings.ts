@@ -16,7 +16,11 @@ const COLUMNS: [string, string[]][] = [
   ["Streaks", ["watch-streak", "sub-streak"]],
   ["Support", ["sub", "gift", "bits", "raid"]],
 ];
-const COLUMN_OF = new Map(COLUMNS.flatMap(([title, types], index) => types.map((type) => [type, index] as const)));
+const COLUMN_OF = new Map(
+  COLUMNS.flatMap(([title, types], index) =>
+    types.map((type) => [type, index] as const),
+  ),
+);
 const OTHER = COLUMNS.length;
 
 export interface DetailRow {
@@ -39,7 +43,9 @@ function detailRows(db: Database, between?: [number, number]): DetailRow[] {
   const columns = new Map<string, number[]>();
   for (const [userId, type, points] of sums) {
     let row = columns.get(userId as string);
-    if (!row) columns.set(userId as string, (row = new Array(OTHER + 1).fill(0)));
+    if (!row) {
+      columns.set(userId as string, (row = new Array(OTHER + 1).fill(0)));
+    }
     row[COLUMN_OF.get(type as string) ?? OTHER] += points as number;
   }
   return viewers.map(({ userId, name, score, places }) => ({
@@ -52,7 +58,12 @@ function detailRows(db: Database, between?: [number, number]): DetailRow[] {
 
 export interface PeriodData {
   titles: string[];
-  rows: { name: string; score: number; places: [number, number, number]; columns: number[] }[];
+  rows: {
+    name: string;
+    score: number;
+    places: [number, number, number];
+    columns: number[];
+  }[];
 }
 
 // Every viewer in the span, with the column titles that apply: Other only when someone has points in it.
@@ -62,14 +73,20 @@ function periodData(db: Database, between?: [number, number]): PeriodData {
   const withOther = rows.some((row) => row.columns[OTHER] !== 0);
   const keep = withOther ? OTHER + 1 : OTHER;
   return {
-    titles: [...COLUMNS.map(([title]) => title), ...(withOther ? ["Other"] : [])],
+    titles: [
+      ...COLUMNS.map(([title]) => title),
+      ...(withOther ? ["Other"] : []),
+    ],
     rows: rows.map((row) => ({ ...row, columns: row.columns.slice(0, keep) })),
   };
 }
 
 // What the page shows: all time and this month, as the leaderboard ranks them.
 // @spec LBS-026, LBS-027, LBS-029, WUI-008
-export function standingsData(handle: { dataDir: string; read<T>(dataDir: string, fn: (db: Database) => T): T }): { monthName: string; allTime: PeriodData; month: PeriodData } {
+export function standingsData(handle: {
+  dataDir: string;
+  read<T>(dataDir: string, fn: (db: Database) => T): T;
+}): { monthName: string; allTime: PeriodData; month: PeriodData } {
   const month = monthOf(nowDate());
   return handle.read(handle.dataDir, (db) => ({
     monthName: monthName(month),

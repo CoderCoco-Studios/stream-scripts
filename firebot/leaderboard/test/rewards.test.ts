@@ -15,7 +15,10 @@ interface FakeReward {
   isInStock: boolean;
   shouldRedemptionsSkipRequestQueue: boolean;
   maxPerStreamSetting: { isEnabled: boolean; maxPerStream: number };
-  maxPerUserPerStreamSetting?: { isEnabled: boolean; maxPerUserPerStream: number };
+  maxPerUserPerStreamSetting?: {
+    isEnabled: boolean;
+    maxPerUserPerStream: number;
+  };
 }
 
 let dir: string;
@@ -33,27 +36,43 @@ let warn: ReturnType<typeof vi.fn>;
 let nextId: number;
 let gate: Promise<void> | undefined;
 
-const settings = (value: unknown) => fs.writeFileSync(path.join(dir, "placement-rewards.json"), JSON.stringify(value));
-const on = (extra: Record<string, unknown> = {}) => settings({ enabled: true, ...extra });
+const settings = (value: unknown) =>
+  fs.writeFileSync(
+    path.join(dir, "placement-rewards.json"),
+    JSON.stringify(value),
+  );
+const on = (extra: Record<string, unknown> = {}) =>
+  settings({ enabled: true, ...extra });
 const reward = () => rewards.find((candidate) => candidate.title === "First?")!;
 const modules = () => ({
   logger: { info: vi.fn(), warn, error: vi.fn() },
-  eventManager: { on: (name: string, callback: (event: unknown) => void) => name === "event-triggered" && listeners.push(callback) },
+  eventManager: {
+    on: (name: string, callback: (event: unknown) => void) =>
+      name === "event-triggered" && listeners.push(callback),
+  },
   twitchApi: {
     streams: {
       getStreamersCurrentStream: async () => {
         await gate;
-        if (live === "unknown") throw new Error("offline api");
+        if (live === "unknown") {
+          throw new Error("offline api");
+        }
         return live ? { startDate: new Date() } : null;
       },
     },
-    channelRewards: { getCustomChannelRewards: list, createCustomChannelReward: create, updateCustomChannelReward: update },
+    channelRewards: {
+      getCustomChannelRewards: list,
+      createCustomChannelReward: create,
+      updateCustomChannelReward: update,
+    },
   },
 });
 
 const start = (retryMs = 0) => startPlacementRewards(modules(), dir, retryMs)!;
 const emit = (id: string, meta: Record<string, unknown> = {}) =>
-  listeners.forEach((listener) => listener({ event: { id }, source: { id: "twitch" }, meta }));
+  listeners.forEach((listener) =>
+    listener({ event: { id }, source: { id: "twitch" }, meta }),
+  );
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "rewards-"));
   rewards = [];
@@ -66,7 +85,11 @@ beforeEach(() => {
   nextId = 0;
   gate = undefined;
   warn = vi.fn();
-  list = vi.fn(async (onlyManageable?: boolean) => rewards.filter((reward) => !onlyManageable || manageable.has(reward.id)).map((reward) => ({ ...reward })));
+  list = vi.fn(async (onlyManageable?: boolean) =>
+    rewards
+      .filter((reward) => !onlyManageable || manageable.has(reward.id))
+      .map((reward) => ({ ...reward })),
+  );
   create = vi.fn(async (reward: Omit<FakeReward, "id">) => {
     const made = { ...reward, id: `reward-${(nextId += 1)}`, isInStock: true };
     rewards.push(made);
@@ -95,7 +118,11 @@ describe("settings", () => {
     ["enabled left out", () => settings({ title: "A" })],
     ["enabled false", () => settings({ enabled: false })],
     ["enabled not true", () => settings({ enabled: "yes" })],
-    ["a file that is not JSON", () => fs.writeFileSync(path.join(dir, "placement-rewards.json"), "{ nope")],
+    [
+      "a file that is not JSON",
+      () =>
+        fs.writeFileSync(path.join(dir, "placement-rewards.json"), "{ nope"),
+    ],
   ])("makes no reward call with %s", async (_name, arrange) => {
     arrange();
     live = true;
@@ -114,7 +141,11 @@ describe("settings", () => {
     const service = start();
     await service.idle();
     expect(created).toHaveLength(1);
-    expect(created[0]).toMatchObject({ title: "Early bird", cost: 300, maxPerStreamSetting: { isEnabled: true, maxPerStream: 5 } });
+    expect(created[0]).toMatchObject({
+      title: "Early bird",
+      cost: 300,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 5 },
+    });
   });
 
   // @spec LBR-003
@@ -131,7 +162,11 @@ describe("settings", () => {
     live = true;
     const service = start();
     await service.idle();
-    expect(created[0]).toMatchObject({ title: "First?", cost: 100, maxPerStreamSetting: { maxPerStream: 10 } });
+    expect(created[0]).toMatchObject({
+      title: "First?",
+      cost: 100,
+      maxPerStreamSetting: { maxPerStream: 10 },
+    });
   });
 
   // @spec LBR-004
@@ -179,7 +214,17 @@ describe("the reward", () => {
   it("finds the reward by its title ignoring case", async () => {
     on();
     live = true;
-    rewards.push({ id: "mine", title: "first?", cost: 100, isEnabled: false, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true, maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 } });
+    rewards.push({
+      id: "mine",
+      title: "first?",
+      cost: 100,
+      isEnabled: false,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 },
+      maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
+    });
     manageable.add("mine");
     const service = start();
     await service.idle();
@@ -191,7 +236,16 @@ describe("the reward", () => {
   it("leaves a reward Firebot cannot change alone and logs its title", async () => {
     on();
     live = true;
-    rewards.push({ id: "hand", title: "First?", cost: 100, isEnabled: true, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true, maxPerStreamSetting: { isEnabled: false, maxPerStream: 0 } });
+    rewards.push({
+      id: "hand",
+      title: "First?",
+      cost: 100,
+      isEnabled: true,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: false, maxPerStream: 0 },
+    });
     const service = start();
     await service.idle();
     expect(create).not.toHaveBeenCalled();
@@ -203,7 +257,17 @@ describe("the reward", () => {
   it("sets the limits when the reward's limits are not the places and one per viewer", async () => {
     on({ places: 8 });
     live = true;
-    rewards.push({ id: "mine", title: "First?", cost: 100, isEnabled: true, isPaused: true, isInStock: true, shouldRedemptionsSkipRequestQueue: true, maxPerStreamSetting: { isEnabled: true, maxPerStream: 1 }, maxPerUserPerStreamSetting: { isEnabled: false, maxPerUserPerStream: 0 } });
+    rewards.push({
+      id: "mine",
+      title: "First?",
+      cost: 100,
+      isEnabled: true,
+      isPaused: true,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 1 },
+      maxPerUserPerStreamSetting: { isEnabled: false, maxPerUserPerStream: 0 },
+    });
     manageable.add("mine");
     const service = start();
     await service.idle();
@@ -231,7 +295,17 @@ describe("when it acts", () => {
   it("enables the reward when Firebot starts while the stream is live", async () => {
     on();
     live = true;
-    rewards.push({ id: "mine", title: "First?", cost: 100, isEnabled: false, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true, maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 } });
+    rewards.push({
+      id: "mine",
+      title: "First?",
+      cost: 100,
+      isEnabled: false,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 },
+      maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
+    });
     manageable.add("mine");
     const service = start();
     await service.idle();
@@ -284,7 +358,9 @@ describe("when it acts", () => {
     live = true;
     const service = start();
     await service.idle();
-    listeners.forEach((listener) => listener({ event: { id: "stream-offline" }, source: { id: "firebot" } }));
+    listeners.forEach((listener) =>
+      listener({ event: { id: "stream-offline" }, source: { id: "firebot" } }),
+    );
     await service.idle();
     expect(reward().isEnabled).toBe(true);
   });
@@ -292,7 +368,17 @@ describe("when it acts", () => {
 
 describe("failures", () => {
   const existing = () => {
-    rewards.push({ id: "mine", title: "First?", cost: 100, isEnabled: false, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true, maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 } });
+    rewards.push({
+      id: "mine",
+      title: "First?",
+      cost: 100,
+      isEnabled: false,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 },
+      maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
+    });
     manageable.add("mine");
   };
 
@@ -324,7 +410,10 @@ describe("failures", () => {
     on();
     live = true;
     existing();
-    update.mockRejectedValueOnce(new Error("boom")).mockRejectedValueOnce(new Error("boom")).mockRejectedValueOnce(new Error("boom"));
+    update
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockRejectedValueOnce(new Error("boom"));
     const service = start();
     await service.idle();
     emit("stream-online");
@@ -345,15 +434,29 @@ describe("failures", () => {
 
   // @spec LBR-015
   it("does not start without the Twitch rewards API", () => {
-    expect(startPlacementRewards({ eventManager: { on: () => undefined }, twitchApi: {} }, dir, 0)).toBeUndefined();
+    expect(
+      startPlacementRewards(
+        { eventManager: { on: () => undefined }, twitchApi: {} },
+        dir,
+        0,
+      ),
+    ).toBeUndefined();
   });
 });
 
 describe("after the settings are saved", () => {
   const mine = (extra: Partial<FakeReward> = {}) => {
     rewards.push({
-      id: "mine", title: "First?", cost: 100, isEnabled: true, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true,
-      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 }, ...extra,
+      id: "mine",
+      title: "First?",
+      cost: 100,
+      isEnabled: true,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 },
+      maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
+      ...extra,
     });
     manageable.add("mine");
   };
@@ -368,7 +471,10 @@ describe("after the settings are saved", () => {
     on({ cost: 400, places: 3 });
     service.saved("First?");
     await service.idle();
-    expect(rewards[0]).toMatchObject({ cost: 400, maxPerStreamSetting: { maxPerStream: 3 } });
+    expect(rewards[0]).toMatchObject({
+      cost: 400,
+      maxPerStreamSetting: { maxPerStream: 3 },
+    });
   });
 
   // @spec LBR-026
@@ -460,14 +566,25 @@ describe("after the settings are saved", () => {
     on();
     live = true;
     mine();
-    rewards.push({ id: "other", title: "Early bird", cost: 100, isEnabled: false, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true });
+    rewards.push({
+      id: "other",
+      title: "Early bird",
+      cost: 100,
+      isEnabled: false,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+    });
     manageable.add("other");
     const service = start();
     await service.idle();
     on({ title: "Early bird" });
     service.saved("First?");
     await service.idle();
-    expect(rewards.find((r) => r.id === "mine")).toMatchObject({ title: "First?", isEnabled: true });
+    expect(rewards.find((r) => r.id === "mine")).toMatchObject({
+      title: "First?",
+      isEnabled: true,
+    });
     expect(rewards.find((r) => r.id === "other")!.isEnabled).toBe(false);
     expect(create).not.toHaveBeenCalled();
   });
@@ -494,7 +611,9 @@ describe("after the settings are saved", () => {
     service.saved("First?");
     await service.idle();
     expect(recognisedTitle(dir)).toBe("First?");
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('titled "First?", not the saved title'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('titled "First?", not the saved title'),
+    );
   });
 
   // @spec LBR-029
@@ -536,12 +655,23 @@ describe("after the settings are saved", () => {
     settings({ enabled: false, title: "Early bird" });
     live = true;
     mine();
-    rewards.push({ id: "other", title: "Early bird", cost: 100, isEnabled: true, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true });
+    rewards.push({
+      id: "other",
+      title: "Early bird",
+      cost: 100,
+      isEnabled: true,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+    });
     manageable.add("other");
     const service = start();
     service.saved("First?");
     await service.idle();
-    expect(rewards.find((r) => r.id === "mine")).toMatchObject({ title: "First?", isEnabled: false });
+    expect(rewards.find((r) => r.id === "mine")).toMatchObject({
+      title: "First?",
+      isEnabled: false,
+    });
     expect(rewards.find((r) => r.id === "other")!.isEnabled).toBe(true);
   });
 });
@@ -557,7 +687,10 @@ describe("showing the reward while offline", () => {
     service.preview(true);
     await service.idle();
     expect(created).toHaveLength(1);
-    expect(created[0]).toMatchObject({ isEnabled: true, maxPerStreamSetting: { isEnabled: true, maxPerStream: 5 } });
+    expect(created[0]).toMatchObject({
+      isEnabled: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 5 },
+    });
   });
 
   // @spec PRC-049

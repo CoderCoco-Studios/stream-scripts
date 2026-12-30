@@ -12,12 +12,16 @@ export const STOP_COUNTDOWN = {
 export const DEFAULT_COUNTDOWN_TEXT = "Stream starts in {mm}:{ss}";
 export const DEFAULT_FINISHED_TEXT = "Starting now!";
 
-export const TEXT_PARAMETERS: Record<"countdownText" | "finishedText", ParameterDefinition> = {
+export const TEXT_PARAMETERS: Record<
+  "countdownText" | "finishedText",
+  ParameterDefinition
+> = {
   countdownText: {
     type: "string",
     default: DEFAULT_COUNTDOWN_TEXT,
     title: "Countdown text",
-    description: "Shown while counting. Tokens: {h} hours, {m} or {mm} minutes, {ss} seconds",
+    description:
+      "Shown while counting. Tokens: {h} hours, {m} or {mm} minutes, {ss} seconds",
   },
   finishedText: {
     type: "string",
@@ -42,7 +46,13 @@ export interface RunRequest<P> {
   parameters: P;
   // Where Firebot keeps this script's data, and Firebot's logger; absent where Firebot gives none.
   scriptDataDir?: string;
-  modules?: { logger?: { info?: (message: string) => void; warn?: (message: string) => void; error?: (message: string) => void } };
+  modules?: {
+    logger?: {
+      info?: (message: string) => void;
+      warn?: (message: string) => void;
+      error?: (message: string) => void;
+    };
+  };
 }
 
 // The countdown that is running, kept between runs of the two scripts.

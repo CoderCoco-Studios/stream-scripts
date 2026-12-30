@@ -22,15 +22,20 @@ export interface LurkRun {
 // forgets nothing.
 // @spec LB-126
 function lastSeen(db: Database): Map<string, number> {
-  const rows = db.exec("SELECT user_id, seen_at FROM lurk_seen")[0]?.values ?? [];
-  return new Map(rows.map(([userId, at]) => [userId as string, Date.parse(at as string)]));
+  const rows =
+    db.exec("SELECT user_id, seen_at FROM lurk_seen")[0]?.values ?? [];
+  return new Map(
+    rows.map(([userId, at]) => [userId as string, Date.parse(at as string)]),
+  );
 }
 
 // Forgets when everyone was last seen: a stream is starting or ending, so the next one starts
 // every viewer afresh.
 // @spec LB-130
 export function forgetLurkSeen(db: Database): true | undefined {
-  if (db.exec("SELECT 1 FROM lurk_seen LIMIT 1").length === 0) return undefined;
+  if (db.exec("SELECT 1 FROM lurk_seen LIMIT 1").length === 0) {
+    return undefined;
+  }
   db.run("DELETE FROM lurk_seen");
   return true;
 }
@@ -38,8 +43,14 @@ export function forgetLurkSeen(db: Database): true | undefined {
 // Pays each viewer present for the time since they were last seen, and notes that they were seen
 // now. Everyone else's last-seen time is forgotten. Undefined when nothing changed.
 // @spec LB-091, LB-093, LB-095, LB-126, LB-127, LB-128
-export function awardLurk(db: Database, present: Chatter[], now: Date): LurkRun | undefined {
-  if (present.length === 0) return undefined;
+export function awardLurk(
+  db: Database,
+  present: Chatter[],
+  now: Date,
+): LurkRun | undefined {
+  if (present.length === 0) {
+    return undefined;
+  }
   const at = now.toISOString();
   const seen = lastSeen(db);
   const here = new Set(present.map(({ userId }) => userId));
@@ -47,14 +58,18 @@ export function awardLurk(db: Database, present: Chatter[], now: Date): LurkRun 
   let awarded = 0;
 
   for (const [userId] of seen) {
-    if (here.has(userId)) continue;
+    if (here.has(userId)) {
+      continue;
+    }
     db.run("DELETE FROM lurk_seen WHERE user_id = ?", [userId]);
     changed = true;
   }
   for (const { userId, name } of present) {
     const before = seen.get(userId);
     const apart = before === undefined ? Infinity : now.getTime() - before;
-    if (apart < MIN_APART_MS) continue;
+    if (apart < MIN_APART_MS) {
+      continue;
+    }
     if (apart <= MAX_GAP_MS) {
       insertRecord(db, {
         id: randomUUID(),
@@ -66,7 +81,10 @@ export function awardLurk(db: Database, present: Chatter[], now: Date): LurkRun 
       });
       awarded += 1;
     }
-    db.run("INSERT OR REPLACE INTO lurk_seen (user_id, seen_at) VALUES (?, ?)", [userId, at]);
+    db.run(
+      "INSERT OR REPLACE INTO lurk_seen (user_id, seen_at) VALUES (?, ?)",
+      [userId, at],
+    );
     changed = true;
   }
   return changed ? { awarded } : undefined;

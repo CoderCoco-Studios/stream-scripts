@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { chooseSource, matchCategory, nearestStars, pickOwn, type Question } from "../src/choose";
+import {
+  chooseSource,
+  matchCategory,
+  nearestStars,
+  pickOwn,
+  type Question,
+} from "../src/choose";
 
-const q = (id: string, stars: number, category: string, lastAsked?: string): Question => ({
+const q = (
+  id: string,
+  stars: number,
+  category: string,
+  lastAsked?: string,
+): Question => ({
   id,
   question: id,
   answer: id,
@@ -17,9 +28,18 @@ const q = (id: string, stars: number, category: string, lastAsked?: string): Que
 describe("choosing", () => {
   // @spec QZ-028
   it("takes the own question asked longest ago, or never asked, within a group", () => {
-    const own = [q("a", 1, "Music", "2026-01-02"), q("b", 1, "Music", "2026-01-01"), q("c", 1, "Music"), q("d", 2, "Music")];
-    expect(pickOwn(own, { stars: 1, category: "music" }, new Set())?.id).toBe("c");
-    expect(pickOwn(own.slice(0, 2), { stars: 1, category: "Music" }, new Set())?.id).toBe("b");
+    const own = [
+      q("a", 1, "Music", "2026-01-02"),
+      q("b", 1, "Music", "2026-01-01"),
+      q("c", 1, "Music"),
+      q("d", 2, "Music"),
+    ];
+    expect(pickOwn(own, { stars: 1, category: "music" }, new Set())?.id).toBe(
+      "c",
+    );
+    expect(
+      pickOwn(own.slice(0, 2), { stars: 1, category: "Music" }, new Set())?.id,
+    ).toBe("b");
   });
 
   // @spec QZ-029
@@ -31,11 +51,46 @@ describe("choosing", () => {
 
   // @spec QZ-027
   it("weights the own questions, counting only sources that have a question", () => {
-    expect(chooseSource({ own: true, service: true, weight: 3, random: () => 0.74 })).toBe("own");
-    expect(chooseSource({ own: true, service: true, weight: 3, random: () => 0.76 })).toBe("service");
-    expect(chooseSource({ own: false, service: true, weight: 3, random: () => 0 })).toBe("service");
-    expect(chooseSource({ own: true, service: false, weight: 3, random: () => 0.99 })).toBe("own");
-    expect(chooseSource({ own: false, service: false, weight: 3, random: () => 0 })).toBeUndefined();
+    expect(
+      chooseSource({
+        own: true,
+        service: true,
+        weight: 3,
+        random: () => 0.74,
+      }),
+    ).toBe("own");
+    expect(
+      chooseSource({
+        own: true,
+        service: true,
+        weight: 3,
+        random: () => 0.76,
+      }),
+    ).toBe("service");
+    expect(
+      chooseSource({
+        own: false,
+        service: true,
+        weight: 3,
+        random: () => 0,
+      }),
+    ).toBe("service");
+    expect(
+      chooseSource({
+        own: true,
+        service: false,
+        weight: 3,
+        random: () => 0.99,
+      }),
+    ).toBe("own");
+    expect(
+      chooseSource({
+        own: false,
+        service: false,
+        weight: 3,
+        random: () => 0,
+      }),
+    ).toBeUndefined();
   });
 
   // @spec QZ-035

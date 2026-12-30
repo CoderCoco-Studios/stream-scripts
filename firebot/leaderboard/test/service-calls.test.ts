@@ -16,7 +16,11 @@ const NOW = "2026-07-15T16:00:00.000Z";
 let root: string;
 let dataDir: string; // the script's own data folder
 let backingDir: string; // where the stand-in service keeps the history
-let logger: { info: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+let logger: {
+  info: ReturnType<typeof vi.fn>;
+  warn: ReturnType<typeof vi.fn>;
+  error: ReturnType<typeof vi.fn>;
+};
 
 interface StandIn {
   contract: unknown;
@@ -27,32 +31,53 @@ interface StandIn {
 
 // A service that keeps the history in a folder of its own, so that anything the script writes to
 // its data folder was written without it.
-async function installService(overrides: Partial<StandIn> = {}): Promise<StandIn> {
+async function installService(
+  overrides: Partial<StandIn> = {},
+): Promise<StandIn> {
   const sqlite = await openSqlite();
   const standIn: StandIn = {
     contract: 1,
     dataDir,
-    read: vi.fn((_dir: string, fn: (db: Database) => unknown) => readStore(sqlite, backingDir, fn)),
-    update: vi.fn((_dir: string, fn: (db: Database) => unknown) => updateStore(sqlite, backingDir, fn)),
+    read: vi.fn((_dir: string, fn: (db: Database) => unknown) =>
+      readStore(sqlite, backingDir, fn),
+    ),
+    update: vi.fn((_dir: string, fn: (db: Database) => unknown) =>
+      updateStore(sqlite, backingDir, fn),
+    ),
     ...overrides,
   };
   (globalThis as unknown as Record<symbol, unknown>)[HANDLE] = standIn;
   return standIn;
 }
 
-function run(trigger: RunRequest["trigger"], parameters: Partial<RunRequest["parameters"]> = {}) {
+function run(
+  trigger: RunRequest["trigger"],
+  parameters: Partial<RunRequest["parameters"]> = {},
+) {
   return leaderboard.run({
     parameters: { place: 0, sourceName: "Leaderboard", ...parameters },
     scriptDataDir: dataDir,
     trigger,
-    firebot: { accounts: { streamer: { username: "thestreamer", userId: "900", loggedIn: true } } },
+    firebot: {
+      accounts: {
+        streamer: { username: "thestreamer", userId: "900", loggedIn: true },
+      },
+    },
     modules: { logger } as never,
   });
 }
 
 const redeem = (redemptionId = "redemption-1") =>
   run(
-    { type: "channel_reward", metadata: { username: "amy", userId: "id-amy", userDisplayName: "Amy", redemptionId } },
+    {
+      type: "channel_reward",
+      metadata: {
+        username: "amy",
+        userId: "id-amy",
+        userDisplayName: "Amy",
+        redemptionId,
+      },
+    },
     { place: 1 },
   );
 const show = () => run({ type: "command", metadata: { username: "amy" } });
@@ -62,7 +87,9 @@ const pointsIn = (dir: string) => {
   return fs.existsSync(file);
 };
 const serviceMessages = () =>
-  [logger.info, logger.warn, logger.error].flatMap((fn) => fn.mock.calls.map(([message]) => String(message))).filter((m) => /service/i.test(m));
+  [logger.info, logger.warn, logger.error]
+    .flatMap((fn) => fn.mock.calls.map(([message]) => String(message)))
+    .filter((m) => /service/i.test(m));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW), toFake: ["Date"] });
@@ -109,7 +136,9 @@ describe("through the service", () => {
     await installService();
     expect(await redeem()).toMatchObject({ success: true });
     expect(await show()).toMatchObject({ success: true });
-    expect(fs.readFileSync(path.join(dataDir, "points.sqlite"), "utf8")).toBe("not a database");
+    expect(fs.readFileSync(path.join(dataDir, "points.sqlite"), "utf8")).toBe(
+      "not a database",
+    );
   });
 
   // @spec LB-124
@@ -129,7 +158,9 @@ describe("on its own", () => {
 
   // @spec LB-125
   it("LB-125: opens points.sqlite itself when the service owns another folder", async () => {
-    const service = await installService({ dataDir: path.join(root, "script-data", "another") });
+    const service = await installService({
+      dataDir: path.join(root, "script-data", "another"),
+    });
     expect(await redeem()).toMatchObject({ success: true });
     expect(service.read).not.toHaveBeenCalled();
     expect(service.update).not.toHaveBeenCalled();
@@ -137,13 +168,16 @@ describe("on its own", () => {
   });
 
   // @spec LB-125
-  it.each([2, 0, "1", undefined])("LB-125: ignores a service with contract %j and opens the file itself", async (contract) => {
-    const service = await installService({ contract });
-    expect(await redeem()).toMatchObject({ success: true });
-    expect(service.read).not.toHaveBeenCalled();
-    expect(service.update).not.toHaveBeenCalled();
-    expect(pointsIn(dataDir)).toBe(true);
-  });
+  it.each([2, 0, "1", undefined])(
+    "LB-125: ignores a service with contract %j and opens the file itself",
+    async (contract) => {
+      const service = await installService({ contract });
+      expect(await redeem()).toMatchObject({ success: true });
+      expect(service.read).not.toHaveBeenCalled();
+      expect(service.update).not.toHaveBeenCalled();
+      expect(pointsIn(dataDir)).toBe(true);
+    },
+  );
 
   // @spec LB-125
   it("LB-125: logs once that it ignores a service with an unknown contract", async () => {

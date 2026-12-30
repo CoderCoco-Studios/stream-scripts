@@ -4,9 +4,17 @@
   "scripts": {
     "test": "vitest run",
     "check:generic": "node tools/check-generic.mjs",
-    "docs:preview": "node bin/mint-preview.mjs"
+    "docs:preview": "node bin/mint-preview.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{ts,tsx,mjs,js}\" && eslint . --fix && prettier --write \"**/*.{ts,tsx,mjs,js}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mjs,js}\"",
+    "check:layout": "npm run lint && npm run format:check"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.1.2",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
   }
 }

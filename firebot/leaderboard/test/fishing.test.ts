@@ -3,7 +3,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest } from "../src/leaderboard";
 import { logLines } from "./logfile";
@@ -13,7 +21,8 @@ const SECOND = 1000;
 const OBS = "firebot:obs-set-source-text";
 const SHARED = Symbol.for("stream-scripts.leaderboard");
 const BOT = "examplefishingbot";
-const CATCH = "@SampleViewer you caught a common Salmon weighing 10.8kg worth 11 gold! You now have 68 gold";
+const CATCH =
+  "@SampleViewer you caught a common Salmon weighing 10.8kg worth 11 gold! You now have 68 gold";
 
 let SQL: SqlJsStatic;
 let root: string;
@@ -26,7 +35,9 @@ let info: ReturnType<typeof vi.fn>;
 const databaseFile = () => path.join(dataDir, "points.sqlite");
 
 function select(sql: string): any[] {
-  if (!fs.existsSync(databaseFile())) return [];
+  if (!fs.existsSync(databaseFile())) {
+    return [];
+  }
   const db = new SQL.Database(fs.readFileSync(databaseFile()));
   try {
     return db.exec(sql)[0]?.values ?? [];
@@ -36,7 +47,9 @@ function select(sql: string): any[] {
 }
 
 const awards = () =>
-  select("SELECT user_id, user, at, points, data FROM points ORDER BY rowid").map(([userId, user, at, points, data]) => ({
+  select(
+    "SELECT user_id, user, at, points, data FROM points ORDER BY rowid",
+  ).map(([userId, user, at, points, data]) => ({
     userId,
     user,
     at,
@@ -52,9 +65,17 @@ interface Options extends Parameters {
   type?: "event" | "manual";
 }
 
-function request(trigger: RunRequest["trigger"], parameters: Parameters = {}): RunRequest {
+function request(
+  trigger: RunRequest["trigger"],
+  parameters: Parameters = {},
+): RunRequest {
   return {
-    parameters: { place: 0, sourceName: "Leaderboard", fishingBot: BOT, ...parameters },
+    parameters: {
+      place: 0,
+      sourceName: "Leaderboard",
+      fishingBot: BOT,
+      ...parameters,
+    },
     scriptDataDir: dataDir,
     trigger,
     firebot: {
@@ -68,14 +89,25 @@ function request(trigger: RunRequest["trigger"], parameters: Parameters = {}): R
       twitchApi: {
         users: { getUsersByNames },
         streams: { getStreamersCurrentStream: getStream },
-        chat: { getAllChatters: async () => [{ userId: "id-bot", userName: "examplefishingbot", userDisplayName: "ExampleFishingBot" }] },
+        chat: {
+          getAllChatters: async () => [
+            {
+              userId: "id-bot",
+              userName: "examplefishingbot",
+              userDisplayName: "ExampleFishingBot",
+            },
+          ],
+        },
       },
       viewerDatabase: { getAllUsernamesWithIds },
     },
   };
 }
 
-function say(messageText: string, { from = BOT, type = "event", ...parameters }: Options = {}) {
+function say(
+  messageText: string,
+  { from = BOT, type = "event", ...parameters }: Options = {},
+) {
   const userId = `id-${from.toLowerCase()}`;
   return leaderboard.run(
     request(
@@ -86,7 +118,12 @@ function say(messageText: string, { from = BOT, type = "event", ...parameters }:
           userId,
           event: { id: "chat-message" },
           eventSource: { id: "twitch" },
-          eventData: { username: from, userId, userDisplayName: from, messageText },
+          eventData: {
+            username: from,
+            userId,
+            userDisplayName: from,
+            messageText,
+          },
         },
       },
       parameters,
@@ -123,7 +160,11 @@ beforeEach(() => {
   delete (globalThis as Record<symbol, unknown>)[SHARED];
   // Twitch knows every username asked for.
   getUsersByNames = vi.fn(async (logins: string[]) =>
-    logins.map((login) => ({ id: `id-${login}`, name: login, displayName: login === "sampleviewer" ? "SampleViewer" : login })),
+    logins.map((login) => ({
+      id: `id-${login}`,
+      name: login,
+      displayName: login === "sampleviewer" ? "SampleViewer" : login,
+    })),
   );
   getAllUsernamesWithIds = vi.fn(async () => []);
   getStream = vi.fn(async () => ({ startDate: new Date(NOW) }));
@@ -145,7 +186,13 @@ describe("fishing points", () => {
         user: "SampleViewer",
         at: NOW,
         points: 110,
-        data: { type: "fishing", rarity: "common", fish: "Salmon", weight: 10.8, gold: 11 },
+        data: {
+          type: "fishing",
+          rarity: "common",
+          fish: "Salmon",
+          weight: 10.8,
+          gold: 11,
+        },
       },
     ]);
   });
@@ -208,7 +255,10 @@ describe("fishing points", () => {
   // @spec LB-103
   it("LB-103: reads thousands separators", async () => {
     await say(caught("a mythic Whale", "1,234", "2,500.5"));
-    expect(fishing()[0]).toMatchObject({ points: 1000, data: { gold: 1234, weight: 2500.5 } });
+    expect(fishing()[0]).toMatchObject({
+      points: 1000,
+      data: { gold: 1234, weight: 2500.5 },
+    });
   });
 
   // @spec LB-104
@@ -227,11 +277,14 @@ describe("fishing points", () => {
     ["examplefishingbot", "fishbot"],
     ["examplefishingbot", ""],
     ["examplefishingbot", undefined],
-  ])("LB-104: takes no catch from %s with the parameter %j", async (from, fishingBot) => {
-    await say(CATCH, { from, fishingBot });
-    expect(fishing()).toEqual([]);
-    expect(getUsersByNames).not.toHaveBeenCalled();
-  });
+  ])(
+    "LB-104: takes no catch from %s with the parameter %j",
+    async (from, fishingBot) => {
+      await say(CATCH, { from, fishingBot });
+      expect(fishing()).toEqual([]);
+      expect(getUsersByNames).not.toHaveBeenCalled();
+    },
+  );
 
   // @spec LB-104
   it("LB-104: reads no account by default", () => {
@@ -239,15 +292,23 @@ describe("fishing points", () => {
   });
 
   // @spec LB-105
-  it.each(["", "examplefishingbot"])("LB-105: gives the fishing bot no chat points (excluded: %j)", async (excludedUsers) => {
-    await say("hello", { excludedUsers });
-    await say(CATCH, { excludedUsers });
-    expect(awards().map((award) => award.data.type)).toEqual(["fishing"]);
-  });
+  it.each(["", "examplefishingbot"])(
+    "LB-105: gives the fishing bot no chat points (excluded: %j)",
+    async (excludedUsers) => {
+      await say("hello", { excludedUsers });
+      await say(CATCH, { excludedUsers });
+      expect(awards().map((award) => award.data.type)).toEqual(["fishing"]);
+    },
+  );
 
   // @spec LB-105
   it("LB-105: gives the fishing bot no lurk points", async () => {
-    await leaderboard.run(request({ type: "timer", metadata: { username: "thestreamer" } }, { lurk: true }));
+    await leaderboard.run(
+      request(
+        { type: "timer", metadata: { username: "thestreamer" } },
+        { lurk: true },
+      ),
+    );
     expect(awards()).toEqual([]);
   });
 
@@ -258,14 +319,26 @@ describe("fishing points", () => {
     // A catch naming the bot would be refused, so its points come from a redemption.
     await leaderboard.run(
       request(
-        { type: "channel_reward", metadata: { username: "examplefishingbot", userId: "id-bot", userDisplayName: "ExampleFishingBot" } },
+        {
+          type: "channel_reward",
+          metadata: {
+            username: "examplefishingbot",
+            userId: "id-bot",
+            userDisplayName: "ExampleFishingBot",
+          },
+        },
         { place: 1 },
       ),
     );
     const result = await leaderboard.run(
-      request({ type: "hotkey", metadata: { username: "thestreamer" } }, { giveaway: "current" }),
+      request(
+        { type: "hotkey", metadata: { username: "thestreamer" } },
+        { giveaway: "current" },
+      ),
     );
-    expect(result.effects[0].message).toBe("🎉 December 2026 giveaway winners! 1st SampleViewer (110 pts)");
+    expect(result.effects[0].message).toBe(
+      "🎉 December 2026 giveaway winners! 1st SampleViewer (110 pts)",
+    );
   });
 
   // The bot's display name need not resemble its username, and records hold display names.
@@ -274,18 +347,32 @@ describe("fishing points", () => {
     await redeems();
     await leaderboard.run(
       request(
-        { type: "channel_reward", metadata: { username: BOT, userId: `id-${BOT}`, userDisplayName: "釣りボット" } },
+        {
+          type: "channel_reward",
+          metadata: {
+            username: BOT,
+            userId: `id-${BOT}`,
+            userDisplayName: "釣りボット",
+          },
+        },
         { place: 1 },
       ),
     );
-    return leaderboard.run(request({ type: "hotkey", metadata: { username: "thestreamer" } }, { giveaway: "current" }));
+    return leaderboard.run(
+      request(
+        { type: "hotkey", metadata: { username: "thestreamer" } },
+        { giveaway: "current" },
+      ),
+    );
   }
 
   // @spec LB-105
   it("LB-105: never draws a fishing bot with a localized display name", async () => {
     const result = await drawWithLocalizedBot();
     expect(getUsersByNames).toHaveBeenCalledWith([BOT]);
-    expect(result.effects[0].message).toBe("🎉 December 2026 giveaway winners! 1st SampleViewer (110 pts)");
+    expect(result.effects[0].message).toBe(
+      "🎉 December 2026 giveaway winners! 1st SampleViewer (110 pts)",
+    );
   });
 
   // @spec LB-064, LB-105
@@ -293,9 +380,14 @@ describe("fishing points", () => {
     await say(CATCH);
     getUsersByNames = vi.fn(async () => []);
     const result = await leaderboard.run(
-      request({ type: "hotkey", metadata: { username: "thestreamer" } }, { giveaway: "current" }),
+      request(
+        { type: "hotkey", metadata: { username: "thestreamer" } },
+        { giveaway: "current" },
+      ),
     );
-    expect(result.effects[0].message).toContain("The giveaway draw did not happen");
+    expect(result.effects[0].message).toContain(
+      "The giveaway draw did not happen",
+    );
   });
 
   // @spec LB-105
@@ -316,14 +408,23 @@ describe("fishing points", () => {
     expect(getAllUsernamesWithIds).not.toHaveBeenCalled();
   });
 
-  const localized = "@テスト視聴者 you caught a common Salmon weighing 1kg worth 2 gold!";
-  const knownViewers = async () => [{ id: "id-jp", username: "jpviewer", displayName: "テスト視聴者" }];
+  const localized =
+    "@テスト視聴者 you caught a common Salmon weighing 1kg worth 2 gold!";
+  const knownViewers = async () => [
+    { id: "id-jp", username: "jpviewer", displayName: "テスト視聴者" },
+  ];
 
   // @spec LB-106
   it("LB-106: finds a localized display name in the Firebot viewer database", async () => {
     getAllUsernamesWithIds = vi.fn(knownViewers);
     await say(localized);
-    expect(fishing()).toEqual([expect.objectContaining({ userId: "id-jp", user: "テスト視聴者", points: 20 })]);
+    expect(fishing()).toEqual([
+      expect.objectContaining({
+        userId: "id-jp",
+        user: "テスト視聴者",
+        points: 20,
+      }),
+    ]);
     expect(getUsersByNames).not.toHaveBeenCalled();
   });
 
@@ -337,39 +438,60 @@ describe("fishing points", () => {
       },
     ],
     ["does not answer", () => new Promise(() => {})],
-  ])("LB-106: falls back to the viewer database when Twitch %s", async (_, answer) => {
-    getUsersByNames = vi.fn(answer);
-    getAllUsernamesWithIds = vi.fn(async () => [{ id: "id-sv", username: "sampleviewer", displayName: "SampleViewer" }]);
-    const result = say(CATCH);
-    await vi.advanceTimersByTimeAsync(3 * SECOND);
-    await result;
-    expect(fishing()).toEqual([expect.objectContaining({ userId: "id-sv", user: "SampleViewer" })]);
-  });
+  ])(
+    "LB-106: falls back to the viewer database when Twitch %s",
+    async (_, answer) => {
+      getUsersByNames = vi.fn(answer);
+      getAllUsernamesWithIds = vi.fn(async () => [
+        { id: "id-sv", username: "sampleviewer", displayName: "SampleViewer" },
+      ]);
+      const result = say(CATCH);
+      await vi.advanceTimersByTimeAsync(3 * SECOND);
+      await result;
+      expect(fishing()).toEqual([
+        expect.objectContaining({ userId: "id-sv", user: "SampleViewer" }),
+      ]);
+    },
+  );
 
   // @spec LB-107
   it.each([
     ["knows nobody", async () => []],
     ["does not answer", () => new Promise(() => {})],
-  ])("LB-107: records nothing and logs it when the viewer database %s", async (_, answer) => {
-    getUsersByNames = vi.fn(async () => []);
-    getAllUsernamesWithIds = vi.fn(answer);
-    const result = say(CATCH);
-    await vi.advanceTimersByTimeAsync(3 * SECOND);
-    expect(await result).toEqual({ success: true, effects: [] });
-    expect(fs.existsSync(databaseFile())).toBe(false);
-    const lines = logLines(dataDir).filter((line) => line.includes("catch not recorded"));
-    expect(lines).toHaveLength(1);
-    expect(lines[0].toLowerCase()).not.toContain("sampleviewer");
-  });
+  ])(
+    "LB-107: records nothing and logs it when the viewer database %s",
+    async (_, answer) => {
+      getUsersByNames = vi.fn(async () => []);
+      getAllUsernamesWithIds = vi.fn(answer);
+      const result = say(CATCH);
+      await vi.advanceTimersByTimeAsync(3 * SECOND);
+      expect(await result).toEqual({ success: true, effects: [] });
+      expect(fs.existsSync(databaseFile())).toBe(false);
+      const lines = logLines(dataDir).filter((line) =>
+        line.includes("catch not recorded"),
+      );
+      expect(lines).toHaveLength(1);
+      expect(lines[0].toLowerCase()).not.toContain("sampleviewer");
+    },
+  );
 
   // @spec LB-108
-  it.each(["TheStreamer", "TheBot", "ExampleFishingBot", "Excluded"])("LB-108: gives %s nothing for a catch", async (name) => {
-    getUsersByNames = vi.fn(async ([login]: string[]) => [
-      { id: { thestreamer: "900", thebot: "901" }[login] ?? `id-${login}`, name: login, displayName: name },
-    ]);
-    await say(CATCH.replace("SampleViewer", name), { excludedUsers: "excluded, examplefishingbot" });
-    expect(awards()).toEqual([]);
-  });
+  it.each(["TheStreamer", "TheBot", "ExampleFishingBot", "Excluded"])(
+    "LB-108: gives %s nothing for a catch",
+    async (name) => {
+      getUsersByNames = vi.fn(async ([login]: string[]) => [
+        {
+          id: { thestreamer: "900", thebot: "901" }[login] ?? `id-${login}`,
+          name: login,
+          displayName: name,
+        },
+      ]);
+      await say(CATCH.replace("SampleViewer", name), {
+        excludedUsers: "excluded, examplefishingbot",
+      });
+      expect(awards()).toEqual([]);
+    },
+  );
 
   // @spec LB-108
   it("LB-108: records nothing for a catch worth no gold", async () => {
@@ -387,6 +509,8 @@ describe("fishing points", () => {
   it("LB-109: updates OBS and posts no chat message", async () => {
     const result = await say(CATCH);
     expect(result.effects.map((effect) => effect.type)).toEqual([OBS]);
-    expect(result.effects[0].text).toBe("🏆 Leaderboard\n1. SampleViewer - 110 pts");
+    expect(result.effects[0].text).toBe(
+      "🏆 Leaderboard\n1. SampleViewer - 110 pts",
+    );
   });
 });

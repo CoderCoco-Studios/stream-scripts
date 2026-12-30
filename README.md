@@ -23,6 +23,12 @@ One-time step: in the repository's Settings > Pages, set Source to GitHub Action
 `main` came first, its `site` run failed; run it again, or start the workflow by hand on `main`
 (`gh workflow run site.yml`).
 
+## Code layout
+
+Code is kept spread over several lines: one statement per line, braces on every block, and long
+signatures, calls and chains wrapped. Prettier wraps at 80 columns and ESLint rejects condensed
+code. Run `npm run format` to fix a file, and `npm run check:layout` to check (CI runs it).
+
 ## Cut a release
 
 In GitHub, open Actions > release > Run workflow on `main`. Or:

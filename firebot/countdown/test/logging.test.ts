@@ -10,7 +10,11 @@ let root: string;
 let dataDir: string;
 const lines = () => {
   const folder = join(root, "script-data", "stream-scripts-logs");
-  return readdirSync(folder).flatMap((name) => readFileSync(join(folder, name), "utf8").split("\n").filter(Boolean)).map((l) => l.replace(/^\[[^\]]+\] /, ""));
+  return readdirSync(folder)
+    .flatMap((name) =>
+      readFileSync(join(folder, name), "utf8").split("\n").filter(Boolean),
+    )
+    .map((l) => l.replace(/^\[[^\]]+\] /, ""));
 };
 
 beforeEach(() => {
@@ -27,27 +31,46 @@ afterEach(() => {
 describe("countdown logging", () => {
   // @spec LOG-005, LOG-009
   it("LOG-009: logs a start with its version and settings, and a finish once", () => {
-    start.run({ parameters: { minutes: 5, sourceName: "Countdown" }, scriptDataDir: dataDir });
+    start.run({
+      parameters: { minutes: 5, sourceName: "Countdown" },
+      scriptDataDir: dataDir,
+    });
     const endTime = Date.now() + 5 * 60_000;
     vi.advanceTimersByTime(5 * 60_000 + 1000);
-    tick.run({ parameters: { endTime, sourceName: "Countdown" }, scriptDataDir: dataDir });
-    tick.run({ parameters: { endTime, sourceName: "Countdown" }, scriptDataDir: dataDir });
+    tick.run({
+      parameters: { endTime, sourceName: "Countdown" },
+      scriptDataDir: dataDir,
+    });
+    tick.run({
+      parameters: { endTime, sourceName: "Countdown" },
+      scriptDataDir: dataDir,
+    });
     expect(lines()).toEqual([
-      expect.stringMatching(/^\[INFO\] \[countdown\] version \S+ started a countdown of 5 minutes for the text source "Countdown"$/),
+      expect.stringMatching(
+        /^\[INFO\] \[countdown\] version \S+ started a countdown of 5 minutes for the text source "Countdown"$/,
+      ),
       "[INFO] [countdown] finished",
     ]);
   });
 
   // @spec LOG-009
   it("LOG-009: logs that a countdown still running was replaced", () => {
-    start.run({ parameters: { minutes: 5, sourceName: "Countdown" }, scriptDataDir: dataDir });
-    start.run({ parameters: { minutes: 3, sourceName: "Countdown" }, scriptDataDir: dataDir });
+    start.run({
+      parameters: { minutes: 5, sourceName: "Countdown" },
+      scriptDataDir: dataDir,
+    });
+    start.run({
+      parameters: { minutes: 3, sourceName: "Countdown" },
+      scriptDataDir: dataDir,
+    });
     expect(lines().filter((line) => line.includes("replaced"))).toHaveLength(1);
   });
 
   // @spec LOG-003
   it("LOG-003: runs normally with no data folder or logger", () => {
-    const result = start.run({ parameters: { minutes: 5, sourceName: "Countdown" } });
+    const result = start.run({
+      parameters: { minutes: 5, sourceName: "Countdown" },
+    });
     expect(result.success).toBe(true);
   });
 });

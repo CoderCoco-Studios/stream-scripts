@@ -32,7 +32,10 @@ export interface ServiceHandle {
   contract: number;
   dataDir: string;
   read<T>(dataDir: string, fn: (db: Database) => T): T;
-  update<T>(dataDir: string, fn: (db: Database) => T | undefined): T | undefined;
+  update<T>(
+    dataDir: string,
+    fn: (db: Database) => T | undefined,
+  ): T | undefined;
 }
 
 // Whatever is on globalThis under the service's key, checked or not.
@@ -72,7 +75,8 @@ export const SCHEMA = `
 
 // Viewers Firebot has reported as Known Bots, left out of every ranking.
 // @spec LBS-042
-export const KNOWN_BOTS_SCHEMA = "CREATE TABLE IF NOT EXISTS known_bots (user_id TEXT PRIMARY KEY);";
+export const KNOWN_BOTS_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS known_bots (user_id TEXT PRIMARY KEY);";
 
 // Added beside `points` without a new user_version, so any version of the script reads the file.
 export const SESSION_SCHEMA = `
@@ -112,11 +116,16 @@ export function openSqlite(): Promise<SqlJsStatic> {
   const state = shared();
   if (!state.sqlite) {
     const loading = initSqlJs({
-      wasmBinary: wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength) as ArrayBuffer,
+      wasmBinary: wasm.buffer.slice(
+        wasm.byteOffset,
+        wasm.byteOffset + wasm.byteLength,
+      ) as ArrayBuffer,
     });
     state.sqlite = loading;
     loading.catch(() => {
-      if (state.sqlite === loading) state.sqlite = undefined;
+      if (state.sqlite === loading) {
+        state.sqlite = undefined;
+      }
     });
   }
   return state.sqlite;
@@ -127,15 +136,32 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isRecord(value: unknown): value is PointRecord {
-  if (!isObject(value) || !isObject(value.data)) return false;
+  if (!isObject(value) || !isObject(value.data)) {
+    return false;
+  }
   const { id, userId, user, at, points, data } = value;
-  if (typeof id !== "string" || !id || typeof userId !== "string" || !userId) return false;
-  if (typeof user !== "string" || typeof at !== "string" || Number.isNaN(Date.parse(at))) return false;
-  if (typeof points !== "number" || !Number.isFinite(points)) return false;
-  if (typeof data.type !== "string" || !data.type) return false;
-  if (data.type !== "placement") return true;
+  if (typeof id !== "string" || !id || typeof userId !== "string" || !userId) {
+    return false;
+  }
+  if (
+    typeof user !== "string" ||
+    typeof at !== "string" ||
+    Number.isNaN(Date.parse(at))
+  ) {
+    return false;
+  }
+  if (typeof points !== "number" || !Number.isFinite(points)) {
+    return false;
+  }
+  if (typeof data.type !== "string" || !data.type) {
+    return false;
+  }
+  if (data.type !== "placement") {
+    return true;
+  }
   return (
-    Number.isInteger(data.place) && (data.place as number) >= 1 &&
+    Number.isInteger(data.place) &&
+    (data.place as number) >= 1 &&
     (data.redemptionId === undefined || typeof data.redemptionId === "string")
   );
 }
@@ -144,12 +170,18 @@ function readIfPresent(file: string): Buffer | undefined {
   try {
     return fs.readFileSync(file);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
     throw error;
   }
 }
 
-function withDatabase<T>(sqlite: SqlJsStatic, content: Buffer | undefined, use: (db: Database) => T): T {
+function withDatabase<T>(
+  sqlite: SqlJsStatic,
+  content: Buffer | undefined,
+  use: (db: Database) => T,
+): T {
   const db = new sqlite.Database(content);
   try {
     return use(db);
@@ -159,7 +191,9 @@ function withDatabase<T>(sqlite: SqlJsStatic, content: Buffer | undefined, use: 
 }
 
 function parseData(text: unknown): unknown {
-  if (typeof text !== "string") return undefined;
+  if (typeof text !== "string") {
+    return undefined;
+  }
   try {
     return JSON.parse(text);
   } catch {
@@ -173,23 +207,41 @@ export function recordsIn(db: Database, file: string): PointRecord[] {
   const notOurs = `${file} is not a version ${VERSION} points database.`;
   let rows;
   try {
-    if (db.exec("PRAGMA user_version")[0].values[0][0] !== VERSION) throw new Error(notOurs);
-    rows = db.exec("SELECT id, user_id, user, at, points, type, data FROM points ORDER BY rowid")[0]?.values ?? [];
+    if (db.exec("PRAGMA user_version")[0].values[0][0] !== VERSION) {
+      throw new Error(notOurs);
+    }
+    rows =
+      db.exec(
+        "SELECT id, user_id, user, at, points, type, data FROM points ORDER BY rowid",
+      )[0]?.values ?? [];
   } catch {
     throw new Error(notOurs);
   }
 
   return rows.map(([id, userId, user, at, points, type, text], index) => {
-    const record = { id, userId, user, at, points, data: parseData(text) };
+    const record = {
+      id,
+      userId,
+      user,
+      at,
+      points,
+      data: parseData(text),
+    };
     if (!isRecord(record) || record.data.type !== type) {
-      throw new Error(`${file} has a malformed record at position ${index + 1}.`);
+      throw new Error(
+        `${file} has a malformed record at position ${index + 1}.`,
+      );
     }
     return record;
   });
 }
 
 // @spec LB-007
-function readDatabase(sqlite: SqlJsStatic, content: Buffer, file: string): PointRecord[] {
+function readDatabase(
+  sqlite: SqlJsStatic,
+  content: Buffer,
+  file: string,
+): PointRecord[] {
   return withDatabase(sqlite, content, (db) => recordsIn(db, file));
 }
 
@@ -200,7 +252,11 @@ function parseJsonHistory(content: string, file: string): PointRecord[] {
   } catch {
     throw new Error(`${file} is not valid JSON.`);
   }
-  if (!isObject(parsed) || parsed.version !== VERSION || !Array.isArray(parsed.records)) {
+  if (
+    !isObject(parsed) ||
+    parsed.version !== VERSION ||
+    !Array.isArray(parsed.records)
+  ) {
     throw new Error(`${file} is not a version ${VERSION} record file.`);
   }
   const bad = parsed.records.findIndex((record) => !isRecord(record));
@@ -213,7 +269,9 @@ function parseJsonHistory(content: string, file: string): PointRecord[] {
 // Told of every record that is written, so a run can log the award. Never given a name or id.
 // @spec LB-139
 let recorded: ((record: PointRecord) => void) | undefined;
-export function onRecordInserted(listener: ((record: PointRecord) => void) | undefined): void {
+export function onRecordInserted(
+  listener: ((record: PointRecord) => void) | undefined,
+): void {
   recorded = listener;
 }
 
@@ -222,28 +280,36 @@ export function describeAward(record: PointRecord): string {
   const detail = ["place", "messages", "stars", "category", "seconds"]
     .filter((key) => record.data[key] !== undefined)
     .map((key) => `${key}=${String(record.data[key])}`);
-  return [`kind=${record.data.type}`, `points=${record.points}`, ...detail].join(" ");
+  return [
+    `kind=${record.data.type}`,
+    `points=${record.points}`,
+    ...detail,
+  ].join(" ");
 }
 
-export function insertRecord(db: Database, record: PointRecord, quiet = false): void {
+export function insertRecord(
+  db: Database,
+  record: PointRecord,
+  quiet = false,
+): void {
   const { id, userId, user, at, points, data } = record;
-  db.run("INSERT INTO points (id, user_id, user, at, points, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)", [
-    id,
-    userId,
-    user,
-    at,
-    points,
-    data.type,
-    JSON.stringify(data),
-  ]);
-  if (!quiet) pending.push(record);
+  db.run(
+    "INSERT INTO points (id, user_id, user, at, points, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [id, userId, user, at, points, data.type, JSON.stringify(data)],
+  );
+  if (!quiet) {
+    pending.push(record);
+  }
 }
 
 // Records written by the update that is running. They are announced only once it has been accepted,
 // so the log never holds an award that was rolled back or not saved.
 let pending: PointRecord[] = [];
 
-function settled<T>(write: () => T, accepted: (result: T) => boolean = () => true): T {
+function settled<T>(
+  write: () => T,
+  accepted: (result: T) => boolean = () => true,
+): T {
   pending = [];
   try {
     const result = write();
@@ -279,16 +345,23 @@ function writeDatabase(dataDir: string, db: Database): void {
 
 // The database is written before the JSON file is renamed, so a failure never loses history.
 // @spec LB-017, LB-018
-function importJsonHistory(sqlite: SqlJsStatic, dataDir: string): PointRecord[] {
+function importJsonHistory(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+): PointRecord[] {
   const file = path.join(dataDir, JSON_NAME);
   const content = readIfPresent(file);
-  if (!content) return [];
+  if (!content) {
+    return [];
+  }
 
   const records = parseJsonHistory(content.toString("utf8"), file);
   withDatabase(sqlite, undefined, (db) => {
     db.exec(SCHEMA);
     // Throws on a repeated id, before anything is written.
-    for (const record of records) insertRecord(db, record, true);
+    for (const record of records) {
+      insertRecord(db, record, true);
+    }
     writeDatabase(dataDir, db);
   });
   fs.renameSync(file, `${file}.imported`);
@@ -296,38 +369,61 @@ function importJsonHistory(sqlite: SqlJsStatic, dataDir: string): PointRecord[] 
 }
 
 // @spec LB-124
-export function loadRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[] {
+export function loadRecords(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+): PointRecord[] {
   const service = serviceFor(dataDir);
-  if (service) return service.read(dataDir, (db) => recordsIn(db, path.join(dataDir, DATABASE_NAME)));
+  if (service) {
+    return service.read(dataDir, (db) =>
+      recordsIn(db, path.join(dataDir, DATABASE_NAME)),
+    );
+  }
   return loadFileRecords(sqlite, dataDir);
 }
 
 // Reads the file itself, never through the service: checks every record, or imports a JSON
 // history when there is no database.
 // @spec LB-007, LB-017
-export function loadFileRecords(sqlite: SqlJsStatic, dataDir: string): PointRecord[] {
+export function loadFileRecords(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+): PointRecord[] {
   const file = path.join(dataDir, DATABASE_NAME);
   const content = readIfPresent(file);
-  return content ? readDatabase(sqlite, content, file) : importJsonHistory(sqlite, dataDir);
+  return content
+    ? readDatabase(sqlite, content, file)
+    : importJsonHistory(sqlite, dataDir);
 }
 
 // The records are saved together or not at all. Returns how many records there are then.
 // @spec LB-006, LB-100, LB-124
-export function appendRecords(sqlite: SqlJsStatic, dataDir: string, records: PointRecord[]): number {
+export function appendRecords(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+  records: PointRecord[],
+): number {
   const service = serviceFor(dataDir);
   if (service) {
-    return settled(() =>
-      service.update(dataDir, (db) => {
-        for (const record of records) insertRecord(db, record);
-        return countRecords(db);
-      }) as number,
+    return settled(
+      () =>
+        service.update(dataDir, (db) => {
+          for (const record of records) {
+            insertRecord(db, record);
+          }
+          return countRecords(db);
+        }) as number,
     );
   }
   const content = checkedContent(sqlite, dataDir);
   return settled(() =>
     withDatabase(sqlite, content, (db) => {
-      if (!content) db.exec(SCHEMA);
-      for (const record of records) insertRecord(db, record);
+      if (!content) {
+        db.exec(SCHEMA);
+      }
+      for (const record of records) {
+        insertRecord(db, record);
+      }
       const total = countRecords(db);
       writeDatabase(dataDir, db);
       return total;
@@ -351,25 +447,38 @@ export function hasRedemption(db: Database, redemptionId: string): boolean {
 // bytes differ from the last ones that passed or that the script wrote, as checking a long
 // history takes too much of the time Firebot gives a run.
 // @spec LB-007, LB-111
-function checkedContent(sqlite: SqlJsStatic, dataDir: string): Buffer | undefined {
+function checkedContent(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+): Buffer | undefined {
   const file = path.join(dataDir, DATABASE_NAME);
   const content = readIfPresent(file);
   const { checked } = shared();
-  if (content && checked?.file === file && checked.content.equals(content)) return content;
+  if (content && checked?.file === file && checked.content.equals(content)) {
+    return content;
+  }
 
   // Imports a JSON history and refuses a bad database before anything is changed.
   loadFileRecords(sqlite, dataDir);
   const loaded = readIfPresent(file);
   // A copy, because sql.js may change the bytes a database is opened with.
-  if (loaded) shared().checked = { file, content: Buffer.from(loaded) };
+  if (loaded) {
+    shared().checked = { file, content: Buffer.from(loaded) };
+  }
   return loaded;
 }
 
 // The database with the session tables present, whether or not the file has them yet.
-function withSessions<T>(sqlite: SqlJsStatic, dataDir: string, use: (db: Database) => T): T {
+function withSessions<T>(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+  use: (db: Database) => T,
+): T {
   const content = checkedContent(sqlite, dataDir);
   return withDatabase(sqlite, content, (db) => {
-    if (!content) db.exec(SCHEMA);
+    if (!content) {
+      db.exec(SCHEMA);
+    }
     db.exec(SESSION_SCHEMA);
     return use(db);
   });
@@ -377,22 +486,39 @@ function withSessions<T>(sqlite: SqlJsStatic, dataDir: string, use: (db: Databas
 
 // Writes nothing.
 // @spec LB-124
-export function readStore<T>(sqlite: SqlJsStatic, dataDir: string, read: (db: Database) => T): T {
+export function readStore<T>(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+  read: (db: Database) => T,
+): T {
   const service = serviceFor(dataDir);
-  if (service) return service.read(dataDir, read);
+  if (service) {
+    return service.read(dataDir, read);
+  }
   return withSessions(sqlite, dataDir, read);
 }
 
 // Writes the file only when `change` returns something; undefined means nothing changed.
 // @spec LB-032, LB-035, LB-036, LB-124
-export function updateStore<T>(sqlite: SqlJsStatic, dataDir: string, change: (db: Database) => T | undefined): T | undefined {
+export function updateStore<T>(
+  sqlite: SqlJsStatic,
+  dataDir: string,
+  change: (db: Database) => T | undefined,
+): T | undefined {
   const service = serviceFor(dataDir);
-  if (service) return settled(() => service.update(dataDir, change), (result) => result !== undefined);
+  if (service) {
+    return settled(
+      () => service.update(dataDir, change),
+      (result) => result !== undefined,
+    );
+  }
   return settled(
     () =>
       withSessions(sqlite, dataDir, (db) => {
         const result = change(db);
-        if (result !== undefined) writeDatabase(dataDir, db);
+        if (result !== undefined) {
+          writeDatabase(dataDir, db);
+        }
         return result;
       }),
     (result) => result !== undefined,

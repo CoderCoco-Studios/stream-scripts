@@ -4,7 +4,11 @@ import type { Question } from "../src/choose";
 import { Quiz } from "../src/engine";
 import { DEFAULT_SETTINGS, type Deps, type QuizData } from "../src/model";
 
-const own = (id: string, answer: string, extra: Partial<Question> = {}): Question => ({
+const own = (
+  id: string,
+  answer: string,
+  extra: Partial<Question> = {},
+): Question => ({
   id,
   question: `Question ${id}?`,
   answer,
@@ -32,7 +36,11 @@ interface Rig {
   service: Question[];
 }
 
-function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}, awardOk = true): Rig {
+function rig(
+  questions: Question[],
+  settings: Partial<QuizData["settings"]> = {},
+  awardOk = true,
+): Rig {
   const said: string[] = [];
   const awards: Rig["awards"] = [];
   const paused: boolean[] = [];
@@ -58,22 +66,54 @@ function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}
       return awardOk;
     },
     setRewardsPaused: (value) => paused.push(value),
-    serviceQuestion: async (_wanted, asked) => service.find((question) => !asked.has(question.id)),
+    serviceQuestion: async (_wanted, asked) =>
+      service.find((question) => !asked.has(question.id)),
     serviceCategories: () => ["Science"],
     isLive: async () => live.on,
     isBarred: async ({ username }) => barred.has(username),
     save: (data) => saved.push(structuredClone(data)),
   };
   const data: QuizData = {
-    settings: { ...DEFAULT_SETTINGS, serviceOn: false, ...settings, rewards: settings.rewards ?? [{ key: "k1", id: "r1", name: "Quiz", cost: 500, stars: 2 }] },
+    settings: {
+      ...DEFAULT_SETTINGS,
+      serviceOn: false,
+      ...settings,
+      rewards: settings.rewards ?? [
+        {
+          key: "k1",
+          id: "r1",
+          name: "Quiz",
+          cost: 500,
+          stars: 2,
+        },
+      ],
+    },
     questions,
     winners: [],
   };
   const quiz = new Quiz(data, deps);
-  return { quiz, said, awards, paused, saved, deps, barred, notes, loaded, live, ready, service };
+  return {
+    quiz,
+    said,
+    awards,
+    paused,
+    saved,
+    deps,
+    barred,
+    notes,
+    loaded,
+    live,
+    ready,
+    service,
+  };
 }
 
-const chat = (username: string, text: string) => ({ userId: `id-${username}`, username, display: username, text });
+const chat = (username: string, text: string) => ({
+  userId: `id-${username}`,
+  username,
+  display: username,
+  text,
+});
 const MINUTE = 60 * 1000;
 
 // Chat is lively until the round is due.
@@ -147,7 +187,9 @@ describe("a round", () => {
 
   // @spec QZ-010, QZ-011, QZ-012, QZ-014
   it("gives phrase hints, then letters, and reveals the answer at 5 minutes", async () => {
-    const r = rig([own("a", "Beatles", { hints: ["Four lads", "From Liverpool"] })]);
+    const r = rig([
+      own("a", "Beatles", { hints: ["Four lads", "From Liverpool"] }),
+    ]);
     await open(r);
     r.said.length = 0;
     await vi.advanceTimersByTimeAsync(MINUTE);
@@ -208,7 +250,12 @@ describe("a round", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(r.awards).toHaveLength(1);
     expect(r.awards[0]).toMatchObject({ user: "bob", points: 3000 });
-    expect(r.awards[0].data).toMatchObject({ type: "quiz", stars: 3, category: "Music", source: "own" });
+    expect(r.awards[0].data).toMatchObject({
+      type: "quiz",
+      stars: 3,
+      category: "Music",
+      source: "own",
+    });
     expect(r.said.at(-1)).toContain("bob");
     expect(r.said.at(-1)).toContain("3000");
     expect(r.paused.at(-1)).toBe(false);
@@ -290,7 +337,9 @@ describe("a round", () => {
     const before = r.said.filter((line) => line.includes("Question")).length;
     r.quiz.onChat(chat("alice", "more"));
     await vi.advanceTimersByTimeAsync(4 * MINUTE);
-    expect(r.said.filter((line) => line.includes("Question")).length).toBe(before);
+    expect(r.said.filter((line) => line.includes("Question")).length).toBe(
+      before,
+    );
     r.quiz.stop();
   });
 });
@@ -317,7 +366,9 @@ describe("choosing", () => {
     await vi.advanceTimersByTimeAsync(1000);
     r.said.length = 0;
     await toNextRound(r);
-    expect(r.said.filter((line) => line.includes("Question a?"))).toHaveLength(0);
+    expect(r.said.filter((line) => line.includes("Question a?"))).toHaveLength(
+      0,
+    );
     expect(r.said.join("\n")).toMatch(/every question|no more/i);
     r.quiz.stop();
   });
@@ -349,7 +400,12 @@ describe("choosing", () => {
   // @spec QZ-027
   it("uses the trivia service when there is no own question", async () => {
     const r = rig([], { serviceOn: true });
-    r.service.push({ ...own("svc:x", "Paris"), source: "service", category: "Geography", stars: 1 });
+    r.service.push({
+      ...own("svc:x", "Paris"),
+      source: "service",
+      category: "Geography",
+      stars: 1,
+    });
     await r.quiz.start();
     await toNextRound(r);
     expect(r.said[0]).toContain("Question svc:x?");
@@ -358,12 +414,20 @@ describe("choosing", () => {
 });
 
 const redeem = (r: Rig, text: string, username = "dana", rewardId = "r1") =>
-  r.quiz.onRedemption({ userId: `id-${username}`, username, display: username, text, rewardId });
+  r.quiz.onRedemption({
+    userId: `id-${username}`,
+    username,
+    display: username,
+    text,
+    rewardId,
+  });
 describe("redemptions", () => {
-
   // @spec QZ-033
   it("starts a round at the reward's stars from the typed category", async () => {
-    const r = rig([own("a", "Beatles", { stars: 1 }), own("b", "Stones", { stars: 2 })]);
+    const r = rig([
+      own("a", "Beatles", { stars: 1 }),
+      own("b", "Stones", { stars: 2 }),
+    ]);
     await r.quiz.start();
     await redeem(r, "music");
     await vi.advanceTimersByTimeAsync(1000);
@@ -452,7 +516,12 @@ describe("redemptions", () => {
       r.loaded.count += 1;
       known = ["Science"];
     };
-    r.service.push({ ...own("svc:s", "Atom"), source: "service", category: "Science", stars: 2 });
+    r.service.push({
+      ...own("svc:s", "Atom"),
+      source: "service",
+      category: "Science",
+      stars: 2,
+    });
     await r.quiz.start();
     await redeem(r, "science");
     await vi.advanceTimersByTimeAsync(1000);
@@ -496,7 +565,8 @@ describe("redemptions", () => {
   // @spec QZ-067
   it("keeps the category list inside one chat message", async () => {
     const r = rig([], { serviceOn: true });
-    r.deps.serviceCategories = () => Array.from({ length: 60 }, (_, i) => `Category number ${i}`);
+    r.deps.serviceCategories = () =>
+      Array.from({ length: 60 }, (_, i) => `Category number ${i}`);
     await r.quiz.start();
     await redeem(r, "cooking");
     expect(r.said).toHaveLength(1);
@@ -536,11 +606,15 @@ describe("redemptions", () => {
 
   // @spec QZ-032
   it("holds a redemption while a round is open and refuses a sixth", async () => {
-    const qs = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => own(id, `ans${id}`));
+    const qs = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) =>
+      own(id, `ans${id}`),
+    );
     const r = rig(qs);
     await r.quiz.start();
     await redeem(r, "music", "u0");
-    for (let i = 1; i <= 6; i += 1) await redeem(r, "music", `u${i}`);
+    for (let i = 1; i <= 6; i += 1) {
+      await redeem(r, "music", `u${i}`);
+    }
     expect(r.said.join("\n")).toMatch(/line is full|too many/i);
     expect(r.said.filter((line) => line.includes("Question")).length).toBe(1);
     const first = r.said.find((line) => line.includes("Question"))!;
@@ -553,21 +627,28 @@ describe("redemptions", () => {
 
   // @spec QZ-032
   it("moves on to the next waiting redemption when one cannot be served", async () => {
-    const r = rig([own("a", "Beatles", { category: "Music" }), own("b", "Stones", { category: "Film" })]);
+    const r = rig([
+      own("a", "Beatles", { category: "Music" }),
+      own("b", "Stones", { category: "Film" }),
+    ]);
     await r.quiz.start();
     await redeem(r, "music", "u0");
     await redeem(r, "music", "u1");
     await redeem(r, "film", "u2");
     r.quiz.onChat(chat("zed", "beatles"));
     await vi.advanceTimersByTimeAsync(2000);
-    expect(r.said.some((line) => line.includes("no question for that"))).toBe(true);
+    expect(r.said.some((line) => line.includes("no question for that"))).toBe(
+      true,
+    );
     expect(r.said.some((line) => line.includes("Question b?"))).toBe(true);
     r.quiz.stop();
   });
 
   // @spec QZ-035
   it("does not offer trivia stars for a category only the streamer has", async () => {
-    const r = rig([own("a", "Beatles", { category: "Stream", stars: 4 })], { serviceOn: true });
+    const r = rig([own("a", "Beatles", { category: "Stream", stars: 4 })], {
+      serviceOn: true,
+    });
     await r.quiz.start();
     await redeem(r, "stream");
     expect(r.said.join("\n")).toContain("Question a?");
@@ -576,7 +657,9 @@ describe("redemptions", () => {
 
   // @spec QZ-035
   it("falls back to the streamer's nearest star level when the trivia service has nothing", async () => {
-    const r = rig([own("a", "Beatles", { category: "Science", stars: 4 })], { serviceOn: true });
+    const r = rig([own("a", "Beatles", { category: "Science", stars: 4 })], {
+      serviceOn: true,
+    });
     await r.quiz.start();
     await redeem(r, "science");
     expect(r.said.join("\n")).toContain("Question a?");
@@ -586,8 +669,22 @@ describe("redemptions", () => {
   // @spec QZ-035
   it("falls back to the own star level nearest the requested stars, not the provisional ones", async () => {
     const r = rig(
-      [own("low", "Beatles", { category: "Science", stars: 1 }), own("high", "Stones", { category: "Science", stars: 5 })],
-      { serviceOn: true, rewards: [{ key: "k4", id: "r4", name: "Quiz 4", cost: 2000, stars: 4 }] },
+      [
+        own("low", "Beatles", { category: "Science", stars: 1 }),
+        own("high", "Stones", { category: "Science", stars: 5 }),
+      ],
+      {
+        serviceOn: true,
+        rewards: [
+          {
+            key: "k4",
+            id: "r4",
+            name: "Quiz 4",
+            cost: 2000,
+            stars: 4,
+          },
+        ],
+      },
     );
     await r.quiz.start();
     await redeem(r, "science", "dana", "r4");
@@ -614,7 +711,8 @@ describe("redemptions", () => {
   it("does nothing more once stopped, even if a lookup was still waiting", async () => {
     const r = rig([], { serviceOn: true });
     let release!: (question: Question) => void;
-    r.deps.serviceQuestion = () => new Promise((resolve) => (release = resolve));
+    r.deps.serviceQuestion = () =>
+      new Promise((resolve) => (release = resolve));
     await r.quiz.start();
     await toNextRound(r);
     r.quiz.stop();

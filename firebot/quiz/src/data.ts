@@ -4,7 +4,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Question } from "./choose";
 import { normalise } from "./text";
-import { DEFAULT_SETTINGS, type QuizData, type RewardSetting, type Settings, type Winner } from "./model";
+import {
+  DEFAULT_SETTINGS,
+  type QuizData,
+  type RewardSetting,
+  type Settings,
+  type Winner,
+} from "./model";
 
 const FILE = "quiz.json";
 
@@ -16,19 +22,31 @@ export interface Loaded {
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-const text = (value: unknown, fallback: string) => (typeof value === "string" ? value : fallback);
+const text = (value: unknown, fallback: string) =>
+  typeof value === "string" ? value : fallback;
 const count = (value: unknown, fallback: number, least = 0) =>
-  typeof value === "number" && Number.isFinite(value) && value >= least ? value : fallback;
-const strings = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+  typeof value === "number" && Number.isFinite(value) && value >= least
+    ? value
+    : fallback;
+const strings = (value: unknown) =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
 
 // @spec QZ-039
 function settingsFrom(value: unknown): Settings {
   const found = isObject(value) ? value : {};
   const worth: Record<string, number> = {};
   if (isObject(found.worth)) {
-    for (const [stars, points] of Object.entries(found.worth)) if (typeof points === "number" && points > 0) worth[stars] = points;
+    for (const [stars, points] of Object.entries(found.worth)) {
+      if (typeof points === "number" && points > 0) {
+        worth[stars] = points;
+      }
+    }
   }
-  const rewards: RewardSetting[] = (Array.isArray(found.rewards) ? found.rewards : [])
+  const rewards: RewardSetting[] = (
+    Array.isArray(found.rewards) ? found.rewards : []
+  )
     .filter(isObject)
     .filter(
       (reward) =>
@@ -39,16 +57,29 @@ function settingsFrom(value: unknown): Settings {
         reward.stars >= 1,
     )
     .map((reward) => ({
-      key: typeof reward.key === "string" && reward.key ? reward.key : randomUUID(),
+      key:
+        typeof reward.key === "string" && reward.key
+          ? reward.key
+          : randomUUID(),
       ...(typeof reward.id === "string" ? { id: reward.id } : {}),
       name: reward.name as string,
       cost: reward.cost as number,
       stars: reward.stars as number,
     }));
   return {
-    enabled: typeof found.enabled === "boolean" ? found.enabled : DEFAULT_SETTINGS.enabled,
-    serviceOn: typeof found.serviceOn === "boolean" ? found.serviceOn : DEFAULT_SETTINGS.serviceOn,
-    intervalMinutes: count(found.intervalMinutes, DEFAULT_SETTINGS.intervalMinutes, 1),
+    enabled:
+      typeof found.enabled === "boolean"
+        ? found.enabled
+        : DEFAULT_SETTINGS.enabled,
+    serviceOn:
+      typeof found.serviceOn === "boolean"
+        ? found.serviceOn
+        : DEFAULT_SETTINGS.serviceOn,
+    intervalMinutes: count(
+      found.intervalMinutes,
+      DEFAULT_SETTINGS.intervalMinutes,
+      1,
+    ),
     roundMinutes: count(found.roundMinutes, DEFAULT_SETTINGS.roundMinutes, 1),
     hintMinutes: count(found.hintMinutes, DEFAULT_SETTINGS.hintMinutes, 0.1),
     ownWeight: count(found.ownWeight, DEFAULT_SETTINGS.ownWeight),
@@ -60,10 +91,26 @@ function settingsFrom(value: unknown): Settings {
 
 // @spec QZ-047
 function questionFrom(value: unknown): Question | undefined {
-  if (!isObject(value)) return undefined;
+  if (!isObject(value)) {
+    return undefined;
+  }
   const { id, question, answer, category, stars } = value;
-  if (typeof id !== "string" || typeof question !== "string" || typeof answer !== "string" || !normalise(answer, false)) return undefined;
-  if (typeof category !== "string" || typeof stars !== "number" || !Number.isInteger(stars) || stars < 1) return undefined;
+  if (
+    typeof id !== "string" ||
+    typeof question !== "string" ||
+    typeof answer !== "string" ||
+    !normalise(answer, false)
+  ) {
+    return undefined;
+  }
+  if (
+    typeof category !== "string" ||
+    typeof stars !== "number" ||
+    !Number.isInteger(stars) ||
+    stars < 1
+  ) {
+    return undefined;
+  }
   return {
     id,
     question,
@@ -74,13 +121,24 @@ function questionFrom(value: unknown): Question | undefined {
     stars,
     quote: value.quote === true,
     source: "own",
-    ...(typeof value.lastAsked === "string" ? { lastAsked: value.lastAsked } : {}),
+    ...(typeof value.lastAsked === "string"
+      ? { lastAsked: value.lastAsked }
+      : {}),
   };
 }
 
 const winnerFrom = (value: unknown): Winner[] =>
-  isObject(value) && typeof value.user === "string" && typeof value.points === "number"
-    ? [{ user: value.user, points: value.points, stars: count(value.stars, 1), at: text(value.at, "") }]
+  isObject(value) &&
+  typeof value.user === "string" &&
+  typeof value.points === "number"
+    ? [
+        {
+          user: value.user,
+          points: value.points,
+          stars: count(value.stars, 1),
+          at: text(value.at, ""),
+        },
+      ]
     : [];
 
 // @spec QZ-004
@@ -90,18 +148,27 @@ export function loadData(dir: string): Loaded {
   try {
     raw = fs.readFileSync(path.join(dir, FILE), "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { data: structuredClone(defaults), faulty: false };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return { data: structuredClone(defaults), faulty: false };
+    }
     return { data: structuredClone(defaults), faulty: true };
   }
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!isObject(parsed)) throw new Error("not an object");
+    if (!isObject(parsed)) {
+      throw new Error("not an object");
+    }
     return {
       faulty: false,
       data: {
         settings: settingsFrom(parsed.settings),
-        questions: (Array.isArray(parsed.questions) ? parsed.questions : []).flatMap((item) => questionFrom(item) ?? []),
-        winners: (Array.isArray(parsed.winners) ? parsed.winners : []).flatMap(winnerFrom),
+        questions: (Array.isArray(parsed.questions)
+          ? parsed.questions
+          : []
+        ).flatMap((item) => questionFrom(item) ?? []),
+        winners: (Array.isArray(parsed.winners) ? parsed.winners : []).flatMap(
+          winnerFrom,
+        ),
       },
     };
   } catch {
@@ -112,7 +179,9 @@ export function loadData(dir: string): Loaded {
 // False when nothing was written, because the file it would replace could not be read.
 // @spec QZ-003, QZ-004
 export function saveData(dir: string, { data, faulty }: Loaded): boolean {
-  if (faulty) return false;
+  if (faulty) {
+    return false;
+  }
   try {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, FILE);

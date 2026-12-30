@@ -155,8 +155,11 @@ describe("a round", () => {
   });
 
   // @spec QZ-008, QZ-060
-  it("holds multiple-choice options back until the last hint, which has no letters", async () => {
-    const q = own("a", "Beatles", { source: "service", choices: ["Beatles", "Stones", "Kinks", "Who"] });
+  it("holds options back until the last hint, which has no letters", async () => {
+    const q = own("a", "Beatles", {
+      source: "service",
+      choices: ["Beatles", "Stones", "Kinks", "Who"],
+    });
     const r = rig([q]);
     await open(r);
     expect(r.said.join("\n")).not.toContain("Stones");
@@ -172,7 +175,10 @@ describe("a round", () => {
 
   // @spec QZ-060
   it("posts the options after the question when the round has no hint", async () => {
-    const q = own("a", "Beatles", { source: "service", choices: ["Beatles", "Stones"] });
+    const q = own("a", "Beatles", {
+      source: "service",
+      choices: ["Beatles", "Stones"],
+    });
     const r = rig([q], { hintMinutes: 5, roundMinutes: 5 });
     await open(r);
     expect(r.said).toHaveLength(2);

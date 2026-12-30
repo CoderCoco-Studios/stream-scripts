@@ -143,9 +143,10 @@ export class Quiz {
     const lifecycle = this.lifecycle;
     const barred = await this.deps.isBarred(who);
     if (lifecycle !== this.lifecycle) return note("quiz stopped, ignored");
-    if (barred) {
+    // The streamer may start a round to try the quiz, but still cannot win one.
+    if (barred && !this.deps.isStreamer?.(who)) {
       note("account barred, no round started");
-      this.deps.say(`@${who.display} the streamer, the bot and excluded accounts can't start a trivia round, so that redeem did nothing. Use practice mode to try the quiz yourself.`);
+      this.deps.say(`@${who.display} the bot and excluded accounts can't start a trivia round, so that redeem did nothing.`);
       return;
     }
     if (this.data.settings.serviceOn && !this.deps.serviceCategories().length) {

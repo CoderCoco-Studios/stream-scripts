@@ -178,6 +178,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
         return true;
       }
     },
+    isStreamer: ({ userId }) => !!streamerId && userId === streamerId,
     save: persist,
   };
 

@@ -73,6 +73,8 @@ export interface Deps {
   isLive(): Promise<boolean>;
   // The streamer, the bot account, a Known Bot or someone the streamer excluded.
   isBarred(who: { userId: string; username: string }): Promise<boolean>;
+  // The streamer's own account: barred from winning, but its redeems may start a round.
+  isStreamer?(who: { userId: string }): boolean;
   save(data: QuizData): void;
   // The timers the engine's tick and its rounds use; real ones when left out. Practice mode gives
   // timers that fire when its pretend clock reaches them.

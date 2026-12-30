@@ -393,6 +393,21 @@ describe("redemptions", () => {
     r.quiz.stop();
   });
 
+  // @spec QZ-068
+  it("lets the streamer start a round with a redeem, without winning it", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.barred.add("coco");
+    r.deps.isStreamer = ({ userId }) => userId === "id-coco";
+    await r.quiz.start();
+    await redeem(r, "music", "coco");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said.join("\n")).toContain("Question a?");
+    r.quiz.onChat(chat("coco", "Beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.awards).toEqual([]);
+    r.quiz.stop();
+  });
+
   // @spec QZ-066
   it("loads the service's categories before judging the category", async () => {
     const r = rig([], { serviceOn: true });

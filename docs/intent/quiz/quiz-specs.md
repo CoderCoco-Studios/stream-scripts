@@ -63,13 +63,13 @@ prefix: QZ
 - [x] **QZ-034**: If the category a viewer typed is not one the quiz knows, then the quiz shall post the known categories in chat and start no round.
 - [x] **QZ-035**: If no question has those stars in the requested category, then the quiz shall use the nearest star level that has one and say so in chat.
 - [x] **QZ-036**: If no question can be found at all, then the quiz shall say so in chat.
-- [x] **QZ-037**: The quiz shall start no round for a redemption by an account barred in QZ-018.
+- [x] **QZ-037**: The quiz shall start no round for a redemption by an account barred in QZ-018, except one by the streamer (QZ-068).
 - [x] **QZ-038**: The quiz shall not cancel or refund a redemption.
 - [x] **QZ-064**: When a quiz reward is redeemed, the quiz shall log what it did with the redemption (started a round, held it in the line, refused the category, line full, account barred, no question found, quiz turned off), without the viewer's name, id or typed text.
 - [x] **QZ-065**: When a redemption is held in the line (QZ-032), the quiz shall tell the viewer in chat that it is waiting and its place in the line.
 - [x] **QZ-066**: If the trivia service's categories were not loaded when a redemption names a category, then the quiz shall try to load them before it judges the category.
 - [x] **QZ-067**: The message that lists the known categories (QZ-034) shall fit in one Twitch chat message of 500 characters, shortening the list with "and more" when needed, and shall say so when the quiz knows no categories.
-- [x] **QZ-068**: When an account barred in QZ-018 redeems a quiz reward, the quiz shall say in chat that the redeem started no round, naming the streamer, the bot and excluded accounts as the ones that cannot.
+- [x] **QZ-068**: When the bot, a Known Bot or an excluded account redeems a quiz reward, the quiz shall say in chat that the redeem started no round. The streamer's own redeem shall start a round like a viewer's, so the streamer can test a reward, but the streamer shall still not win one (QZ-018).
 
 ## Quiz rewards
 

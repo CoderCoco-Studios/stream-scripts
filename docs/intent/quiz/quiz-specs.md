@@ -18,7 +18,7 @@ prefix: QZ
 - [x] **QZ-005**: While the stream is live and the quiz is on, the quiz shall start a round every 40 minutes, a time the streamer can change on the page.
 - [x] **QZ-006**: If nobody has chatted in the last 5 minutes when a timed round is due, then the quiz shall start no round and try again 5 minutes later.
 - [x] **QZ-007**: While a round is open, the quiz shall start no other round: a due timed round is skipped, and a redemption waits (QZ-032).
-- [x] **QZ-008**: When a round starts, the quiz shall post the question, its stars and its category in chat as the bot.
+- [x] **QZ-008**: When a round starts, the quiz shall post the question, its stars and its category in chat as the bot, without the question's multiple-choice options.
 - [x] **QZ-009**: If the stream is not live, then the quiz shall start no timed round and shall still start rounds from redemptions.
 
 ## Hints and time out
@@ -27,6 +27,7 @@ prefix: QZ
 - [x] **QZ-011**: Where the open question has hint phrases left, the quiz shall post the next one in the order given.
 - [x] **QZ-012**: Where the open question has no hint phrases left, the quiz shall post the answer with letters revealed, showing more each time, and always showing spaces and punctuation.
 - [x] **QZ-013**: The quiz shall never reveal the whole answer in a letter hint.
+- [x] **QZ-060**: Where the open question has multiple-choice options, the quiz shall hold them back and post them in the last hint of the round, in place of that hint's letters, so that letters revealed earlier cannot be matched against them.
 - [x] **QZ-014**: When a round has been open for 5 minutes, a time the streamer can change on the page, with no correct answer, the quiz shall post the answer in chat and close the round.
 
 ## Answers
@@ -79,7 +80,7 @@ prefix: QZ
 ## Questions and the trivia service
 
 - [x] **QZ-047**: The quiz shall support own questions, each with a question, an answer, extra accepted answers, hint phrases, a category, stars as any whole number from one, and whether it is a quote.
-- [x] **QZ-048**: The quiz shall fetch trivia from the Open Trivia Database, mapping easy, medium and hard to one, two and three stars, decode what it receives, and show the question's choices in chat with it.
+- [x] **QZ-048**: The quiz shall fetch trivia from the Open Trivia Database, mapping easy, medium and hard to one, two and three stars, and decode what it receives.
 - [x] **QZ-049**: If the trivia service cannot be reached, answers badly or is turned off on the page, then the quiz shall log it once and use own questions only.
 - [x] **QZ-050**: The quiz shall send the trivia service nothing from the streamer's machine or channel.
 

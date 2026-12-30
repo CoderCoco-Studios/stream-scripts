@@ -52,7 +52,10 @@ time.
    next one in order. When it has none, or it has run out, the bot instead shows the answer with
    more of its letters revealed each time, such as `_ a r _ s`, then `M a r _ s`. Spaces and
    punctuation are always shown. A question from the trivia service has no hint phrases, so it
-   always uses letters.
+   always uses letters. A trivia question also has multiple-choice options; the bot does not post
+   them with the question, because the first letters of the answer would let viewers pick the
+   matching option. They come in the last hint of the round, in place of its letters, as a final
+   help.
 3. **Answers.** Every chat message while a round is open is checked as an answer.
 4. **Win.** The first correct answer closes the round. The bot names the winner and their points,
    and the points are recorded.

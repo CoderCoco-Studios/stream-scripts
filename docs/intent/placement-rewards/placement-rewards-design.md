@@ -117,6 +117,8 @@ reward is created and enabled, a changed cost, title or number of places is appl
 reward is disabled. Nothing waits for the next stream event or a restart. The screen says so when
 Firebot does not offer channel point rewards to scripts.
 
+After each look at the reward, the service writes the reward's resulting title to `placement-reward.json` beside the settings. The leaderboard script recognises redemptions by that title, so when a saved title is refused because another reward has it, viewers are still placed under the title the reward really has, and the service logs the difference. Until the file exists the saved title applies.
+
 The service remembers the reward it made by its id, so a title saved several times in a row, or
 saved while the reward is switched off or the stream is offline, renames that one reward each time.
 Switching it on later never makes a second one. Saving switched off disables the reward the service

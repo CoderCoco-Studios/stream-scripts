@@ -39,7 +39,7 @@ import {
 } from "./knownbots";
 import { awardLurk, forgetLurkSeen } from "./lurk";
 import { folderName, LEADERBOARD_SCRIPT_NAME, SERVICE_SCRIPT_NAME } from "./names";
-import { readSettings } from "./rewards";
+import { recognisedTitle } from "./rewards";
 import { VERSION } from "./version";
 import { logFor, type Log } from "../../../shared/log";
 import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
@@ -226,13 +226,13 @@ function redemptionPlace({ trigger, parameters, scriptDataDir }: RunRequest): nu
   return isPlacementReward(trigger.metadata.eventData?.rewardName, scriptDataDir) ? place : undefined;
 }
 
-// Whether a redeemed reward is the one the service makes. The title is the service's setting, read
+// Whether a redeemed reward is the one the service makes. Its title, recorded by the service, is read
 // from its data folder beside this script's, so renaming the reward needs no change in Firebot.
-// @spec LB-140
+// @spec LB-140, LBR-029
 function isPlacementReward(rewardName: unknown, scriptDataDir: string): boolean {
   if (inPractice()) return true;
   if (typeof rewardName !== "string") return false;
-  const { title } = readSettings(path.join(path.dirname(scriptDataDir), folderName(SERVICE_SCRIPT_NAME)));
+  const title = recognisedTitle(path.join(path.dirname(scriptDataDir), folderName(SERVICE_SCRIPT_NAME)));
   return rewardName.trim().toLowerCase() === title.toLowerCase();
 }
 

@@ -397,6 +397,18 @@ describe("leaderboard", () => {
       expect(records()).toHaveLength(1);
     });
 
+    // @spec LB-140, LBR-029
+    it("LB-140: follows the title the service recorded for the reward it manages over the saved title", async () => {
+      const serviceDir = path.join(path.dirname(dataDir), "leaderboard-service");
+      fs.mkdirSync(serviceDir, { recursive: true });
+      fs.writeFileSync(path.join(serviceDir, "placement-rewards.json"), JSON.stringify({ enabled: true, title: "Hydrate" }));
+      fs.writeFileSync(path.join(serviceDir, "placement-reward.json"), JSON.stringify({ title: "First?" }));
+      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-1", rewardName: "Hydrate" } });
+      expect(records()).toEqual([]);
+      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-2", rewardName: "First?" } });
+      expect(records()).toHaveLength(1);
+    });
+
     // @spec LB-114
     it("LB-114: still awards nothing for a redemption event with no place", async () => {
       await redeemEvent({ place: "" });

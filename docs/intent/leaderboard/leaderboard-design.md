@@ -665,7 +665,7 @@ as written, and tested against the script's parameter definitions. It keeps its 
 | `!monthly` command | This month's leaderboard in chat only |
 | `!endstream` command | End stream; streamer only |
 | `!giveaway` command | Last month's giveaway, support points not counted; streamer only |
-| Reward event | One: a channel point redemption event filtered to the `First?` reward's name, running the script with Place 1 |
+| Reward event | One: an unfiltered channel point redemption event, running the script with Place 1; the script recognises the `First?` reward by its title |
 
 Every effect runs `leaderboard.js` and carries all of the script's parameters. Every effect that
 updates OBS uses the all-time period, so the text source never switches between periods;
@@ -698,11 +698,11 @@ start.
 
 ### Channel point rewards
 
-A setup cannot hold channel point rewards, but Firebot's channel point redemption event has a
-Reward Name filter. The setup holds one such event, filtered to the name the streamer gave the
-`First?` reward, so the streamer creates the reward on Twitch and pastes nothing into it. A reward
+A setup cannot hold channel point rewards. The setup holds one unfiltered redemption event with
+Place 1, and the script places a viewer only when the redeemed reward's name is the `First?`
+reward's title, so the streamer creates the reward on Twitch and pastes nothing into it. A reward
 whose effects were pasted by hand would award twice, once from its own effect and once from the
-event. The question is the reward's name; Twitch's own limits of 10 redemptions per stream and one
+event. The setup asks nothing about the name; Twitch's own limits of 10 redemptions per stream and one
 per viewer are still set on the reward there. The
 [placement rewards](../placement-rewards/placement-rewards-design.md) design describes the
 optional creation of the reward by the leaderboard service, which sets those limits itself.

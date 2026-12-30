@@ -3,7 +3,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
 
@@ -16,7 +24,8 @@ const NOT_CHECKED =
   "The giveaway draw did not happen: Firebot could not check which viewers are known bots. Try again in a moment.";
 
 // Local times, so that the tests hold in any time zone.
-const local = (year: number, month: number, day: number, hour = 12) => new Date(year, month - 1, day, hour).toISOString();
+const local = (year: number, month: number, day: number, hour = 12) =>
+  new Date(year, month - 1, day, hour).toISOString();
 const NOW = local(2026, 12, 10);
 const DEC = local(2026, 12, 5);
 
@@ -33,7 +42,9 @@ let withManager = true;
 const databaseFile = () => path.join(dataDir, "points.sqlite");
 
 function select(sql: string): any[] {
-  if (!fs.existsSync(databaseFile())) return [];
+  if (!fs.existsSync(databaseFile())) {
+    return [];
+  }
   const db = new SQL.Database(fs.readFileSync(databaseFile()));
   try {
     return db.exec(sql)[0]?.values ?? [];
@@ -45,15 +56,26 @@ function select(sql: string): any[] {
 }
 
 const awards = () =>
-  select("SELECT user, points, type FROM points ORDER BY rowid").map(([user, points, type]) => ({ user, points, type }));
+  select("SELECT user, points, type FROM points ORDER BY rowid").map(
+    ([user, points, type]) => ({ user, points, type }),
+  );
 const typed = (type: string) => awards().filter((award) => award.type === type);
-const seen = () => select("SELECT user_id FROM lurk_seen ORDER BY user_id").map(([id]) => id);
+const seen = () =>
+  select("SELECT user_id FROM lurk_seen ORDER BY user_id").map(([id]) => id);
 
 type Parameters = Partial<RunRequest["parameters"]>;
 
-function request(trigger: RunRequest["trigger"], parameters: Parameters = {}): RunRequest {
+function request(
+  trigger: RunRequest["trigger"],
+  parameters: Parameters = {},
+): RunRequest {
   return {
-    parameters: { place: 0, sourceName: "Leaderboard", fishingBot: "examplefishingbot", ...parameters },
+    parameters: {
+      place: 0,
+      sourceName: "Leaderboard",
+      fishingBot: "examplefishingbot",
+      ...parameters,
+    },
     scriptDataDir: dataDir,
     trigger,
     firebot: {
@@ -64,12 +86,18 @@ function request(trigger: RunRequest["trigger"], parameters: Parameters = {}): R
     },
     modules: {
       twitchApi: {
-        streams: { getStreamersCurrentStream: async () => ({ startDate: new Date(Date.now() - HOUR) }) },
+        streams: {
+          getStreamersCurrentStream: async () => ({
+            startDate: new Date(Date.now() - HOUR),
+          }),
+        },
         users: { getUsersByNames },
         chat: { getAllChatters: getChatters },
       },
       viewerDatabase: { getAllUsernamesWithIds: async () => [] },
-      ...(withManager ? { restrictionManager: { runRestrictionPredicates } } : {}),
+      ...(withManager
+        ? { restrictionManager: { runRestrictionPredicates } }
+        : {}),
     },
   };
 }
@@ -89,14 +117,21 @@ const event = (
         userId,
         event: { id },
         eventSource: { id: "twitch" },
-        eventData: { username, userId, userDisplayName: username, ...data },
+        eventData: {
+          username,
+          userId,
+          userDisplayName: username,
+          ...data,
+        },
       },
     },
     parameters,
   );
 
-const chat = (username: string) => leaderboard.run(event("chat-message", username, { messageText: "hi" }));
-const sub = (username: string) => leaderboard.run(event("sub", username, { subPlan: "1000", isResub: false }));
+const chat = (username: string) =>
+  leaderboard.run(event("chat-message", username, { messageText: "hi" }));
+const sub = (username: string) =>
+  leaderboard.run(event("sub", username, { subPlan: "1000", isResub: false }));
 const catches = (username: string) =>
   leaderboard.run(
     event("chat-message", "examplefishingbot", {
@@ -114,12 +149,24 @@ const place = (username: string) =>
       { place: 1 },
     ),
   );
-const redeem = (username: string) => leaderboard.run(event("channel-reward-redemption", username, { redemptionId: `r-${username}` }));
-const viewer = (userName: string) => ({ userId: `id-${userName}`, userName, userDisplayName: userName });
+const redeem = (username: string) =>
+  leaderboard.run(
+    event("channel-reward-redemption", username, {
+      redemptionId: `r-${username}`,
+    }),
+  );
+const viewer = (userName: string) => ({
+  userId: `id-${userName}`,
+  userName,
+  userDisplayName: userName,
+});
 
 function lurk() {
   return leaderboard.run(
-    request({ type: "timer", metadata: { username: "thestreamer", userId: "900" } }, { lurk: true }),
+    request(
+      { type: "timer", metadata: { username: "thestreamer", userId: "900" } },
+      { lurk: true },
+    ),
   );
 }
 
@@ -148,11 +195,18 @@ function seed(users: string[]) {
   db.close();
 }
 
-const draw = (parameters: Parameters = {}, type: RunRequest["trigger"]["type"] = "hotkey") =>
+const draw = (
+  parameters: Parameters = {},
+  type: RunRequest["trigger"]["type"] = "hotkey",
+) =>
   leaderboard.run(
-    request({ type, metadata: { username: "thestreamer" } }, { giveaway: "current", fishingBot: "", ...parameters }),
+    request(
+      { type, metadata: { username: "thestreamer" } },
+      { giveaway: "current", fishingBot: "", ...parameters },
+    ),
   );
-const messages = (result: ScriptResult) => result.effects.filter((e) => e.type === CHAT).map((e) => e.message as string);
+const messages = (result: ScriptResult) =>
+  result.effects.filter((e) => e.type === CHAT).map((e) => e.message as string);
 const winners = () => {
   const [row] = select("SELECT winners FROM giveaways ORDER BY rowid");
   return row ? JSON.parse(row[0]) : undefined;
@@ -169,10 +223,16 @@ beforeEach(() => {
   delete (globalThis as Record<symbol, unknown>)[SHARED];
   withManager = true;
   bots = new Set(["id-botty"]);
-  runRestrictionPredicates = vi.fn(async (trigger: any) => ({ success: bots.has(trigger.metadata.userId) }));
+  runRestrictionPredicates = vi.fn(async (trigger: any) => ({
+    success: bots.has(trigger.metadata.userId),
+  }));
   getChatters = vi.fn(async () => [viewer("amy"), viewer("botty")]);
   getUsersByNames = vi.fn(async (logins: string[]) =>
-    logins.map((login) => ({ id: `id-${login}`, name: login, displayName: login })),
+    logins.map((login) => ({
+      id: `id-${login}`,
+      name: login,
+      displayName: login,
+    })),
   );
 });
 
@@ -187,10 +247,19 @@ describe("known bots", () => {
     await chat("botty");
     expect(runRestrictionPredicates).toHaveBeenCalledTimes(1);
     const [trigger, data] = runRestrictionPredicates.mock.calls[0];
-    expect(trigger.metadata).toMatchObject({ userId: "id-botty", username: "botty" });
+    expect(trigger.metadata).toMatchObject({
+      userId: "id-botty",
+      username: "botty",
+    });
     expect(data).toEqual({
       mode: "all",
-      restrictions: [{ type: "firebot:permissions", mode: "roles", roleIds: ["viewerlistbot"] }],
+      restrictions: [
+        {
+          type: "firebot:permissions",
+          mode: "roles",
+          roleIds: ["viewerlistbot"],
+        },
+      ],
     });
   });
 
@@ -224,7 +293,9 @@ describe("known bots", () => {
 
   // @spec LB-132
   it("LB-132: does not keep an answer that took over 3 seconds", async () => {
-    runRestrictionPredicates.mockImplementationOnce(() => new Promise(() => {}));
+    runRestrictionPredicates.mockImplementationOnce(
+      () => new Promise(() => {}),
+    );
     const first = chat("botty");
     await vi.advanceTimersByTimeAsync(3 * SECOND);
     await first;
@@ -244,13 +315,16 @@ describe("known bots", () => {
   it.each([
     ["throws", () => Promise.reject(new Error("no"))],
     ["takes over 3 seconds", () => new Promise(() => {})],
-  ])("LB-133: counts a message as a viewer's when the check %s", async (_, answer) => {
-    runRestrictionPredicates.mockImplementation(answer);
-    const running = chat("botty");
-    await vi.advanceTimersByTimeAsync(3 * SECOND);
-    await running;
-    expect(select("SELECT user FROM stream_chatters")).toEqual([["botty"]]);
-  });
+  ])(
+    "LB-133: counts a message as a viewer's when the check %s",
+    async (_, answer) => {
+      runRestrictionPredicates.mockImplementation(answer);
+      const running = chat("botty");
+      await vi.advanceTimersByTimeAsync(3 * SECOND);
+      await running;
+      expect(select("SELECT user FROM stream_chatters")).toEqual([["botty"]]);
+    },
+  );
 
   // @spec LB-133
   it("LB-133: records no placement and no activity for a known bot's redemption", async () => {
@@ -291,7 +365,9 @@ describe("known bots", () => {
 
   // @spec LB-134
   it("LB-134: asks about up to 50 unchecked chatters together", async () => {
-    const crowd = Array.from({ length: 70 }, (_, index) => viewer(`v${String(index).padStart(2, "0")}`));
+    const crowd = Array.from({ length: 70 }, (_, index) =>
+      viewer(`v${String(index).padStart(2, "0")}`),
+    );
     getChatters.mockResolvedValue(crowd);
     await lurk();
     expect(runRestrictionPredicates).toHaveBeenCalledTimes(50);
@@ -305,7 +381,9 @@ describe("known bots", () => {
   // @spec LB-134
   it("LB-134: gives a viewer whose check is unanswered nothing and no last-seen time, then tries again", async () => {
     getChatters.mockResolvedValue([viewer("amy")]);
-    runRestrictionPredicates.mockImplementationOnce(() => new Promise(() => {}));
+    runRestrictionPredicates.mockImplementationOnce(
+      () => new Promise(() => {}),
+    );
     const running = lurk();
     await vi.advanceTimersByTimeAsync(4 * SECOND);
     await running;
@@ -336,7 +414,11 @@ describe("known bots", () => {
   it("LB-135: leaves a known bot out of the draw", async () => {
     seed(["botty", "amy", "ben", "cat", "dan"]);
     await draw();
-    expect(winners().top.map((winner: any) => winner.user)).toEqual(["amy", "ben", "cat"]);
+    expect(winners().top.map((winner: any) => winner.user)).toEqual([
+      "amy",
+      "ben",
+      "cat",
+    ]);
     expect(winners().random?.user).not.toBe("botty");
   });
 
@@ -367,7 +449,9 @@ describe("known bots", () => {
   it("LB-135: says so on a practice run too", async () => {
     seed(["amy"]);
     runRestrictionPredicates.mockRejectedValue(new Error("no"));
-    expect(messages(await draw({}, "manual"))).toEqual([`🧪 Practice only, nothing saved. ${NOT_CHECKED}`]);
+    expect(messages(await draw({}, "manual"))).toEqual([
+      `🧪 Practice only, nothing saved. ${NOT_CHECKED}`,
+    ]);
   });
 
   // @spec LB-135
@@ -384,7 +468,9 @@ describe("known bots", () => {
   it("LB-135: draws nothing when a viewer who became a candidate during the check has no answer", async () => {
     seed(["amy"]);
     runRestrictionPredicates.mockImplementation(async (trigger: any) => {
-      if (trigger.metadata.userId === "id-zed") throw new Error("no");
+      if (trigger.metadata.userId === "id-zed") {
+        throw new Error("no");
+      }
       await new Promise((resolve) => setTimeout(resolve, SECOND));
       return { success: false };
     });
@@ -400,7 +486,14 @@ describe("known bots", () => {
     const reward = (username: string) =>
       leaderboard.run(
         request(
-          { type: "channel_reward", metadata: { username, userId: `id-${username}`, redemptionId: `r-${username}` } },
+          {
+            type: "channel_reward",
+            metadata: {
+              username,
+              userId: `id-${username}`,
+              redemptionId: `r-${username}`,
+            },
+          },
           { place: 1 },
         ),
       );
@@ -425,7 +518,10 @@ describe("known bots", () => {
     withManager = false;
     seed(["botty", "amy"]);
     await draw();
-    expect(winners().top.map((winner: any) => winner.user)).toEqual(["botty", "amy"]);
+    expect(winners().top.map((winner: any) => winner.user)).toEqual([
+      "botty",
+      "amy",
+    ]);
   });
 });
 
@@ -435,26 +531,37 @@ describe("stream boundaries", () => {
     leaderboard.run(event(id, "thestreamer", {}, "900"));
 
   // @spec LB-130
-  it.each(["stream-online", "stream-offline"] as const)("LB-130: removes every last-seen time on %s", async (id) => {
-    await lurk();
-    expect(seen()).toEqual(["id-amy", "id-botty"].filter((userId) => !bots.has(userId)));
-    await streamEvent(id);
-    expect(seen()).toEqual([]);
-    vi.advanceTimersByTime(MINUTE);
-    await lurk();
-    expect(typed("lurk")).toEqual([]);
-  });
+  it.each(["stream-online", "stream-offline"] as const)(
+    "LB-130: removes every last-seen time on %s",
+    async (id) => {
+      await lurk();
+      expect(seen()).toEqual(
+        ["id-amy", "id-botty"].filter((userId) => !bots.has(userId)),
+      );
+      await streamEvent(id);
+      expect(seen()).toEqual([]);
+      vi.advanceTimersByTime(MINUTE);
+      await lurk();
+      expect(typed("lurk")).toEqual([]);
+    },
+  );
 
   // @spec LB-130
   it("LB-130: leaves last-seen times alone for a simulated stream event", async () => {
     await lurk();
-    await leaderboard.run({ ...event("stream-online", "thestreamer", {}, "900"), trigger: { type: "manual", metadata: { username: "thestreamer" } } });
+    await leaderboard.run({
+      ...event("stream-online", "thestreamer", {}, "900"),
+      trigger: { type: "manual", metadata: { username: "thestreamer" } },
+    });
     expect(seen()).toEqual(["id-amy"]);
   });
 });
 
 describe("messages waiting for a known bot answer", () => {
-  const firstChat = (user: string) => select(`SELECT points, at FROM points WHERE user = '${user}' AND type = 'first-chat'`)[0];
+  const firstChat = (user: string) =>
+    select(
+      `SELECT points, at FROM points WHERE user = '${user}' AND type = 'first-chat'`,
+    )[0];
 
   // @spec LB-137
   it("LB-137: counts a message in arrival order and from its arrival time", async () => {
@@ -481,7 +588,9 @@ describe("messages waiting for a known bot answer", () => {
     const running = redeem("amy");
     await vi.advanceTimersByTimeAsync(2 * SECOND);
     await running;
-    expect(select("SELECT month FROM viewer_activity WHERE user_id = 'id-amy'")).toEqual([["2026-12"]]);
+    expect(
+      select("SELECT month FROM viewer_activity WHERE user_id = 'id-amy'"),
+    ).toEqual([["2026-12"]]);
   });
 });
 

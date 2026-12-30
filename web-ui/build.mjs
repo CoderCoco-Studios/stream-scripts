@@ -28,7 +28,21 @@ for (const page of PAGES) {
     define: { "process.env.NODE_ENV": '"production"' },
     logLevel: "warning",
   });
-  const cli = join(dirname(require.resolve("@tailwindcss/cli/package.json")), "dist", "index.mjs");
-  execFileSync(process.execPath, [cli, "-i", join(root, "src", "theme.css"), "-o", css, "--minify"], { cwd: root, stdio: "inherit" });
-  writeFileSync(join(dist, `${page}.json`), JSON.stringify({ js: readFileSync(js, "utf8"), css: readFileSync(css, "utf8") }));
+  const cli = join(
+    dirname(require.resolve("@tailwindcss/cli/package.json")),
+    "dist",
+    "index.mjs",
+  );
+  execFileSync(
+    process.execPath,
+    [cli, "-i", join(root, "src", "theme.css"), "-o", css, "--minify"],
+    { cwd: root, stdio: "inherit" },
+  );
+  writeFileSync(
+    join(dist, `${page}.json`),
+    JSON.stringify({
+      js: readFileSync(js, "utf8"),
+      css: readFileSync(css, "utf8"),
+    }),
+  );
 }

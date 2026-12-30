@@ -31,6 +31,12 @@ npm test
 npm run check:generic
 ```
 
+```bash
+npm run check:layout
+```
+
+Run `npm run format` to fix layout problems.
+
 The `GEN-*` specs override convenience.
 
 ## LID

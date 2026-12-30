@@ -4,7 +4,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
 
@@ -17,8 +25,14 @@ const OBS = "firebot:obs-set-source-text";
 const CHAT = "firebot:chat";
 
 // Local times, so that the tests hold in any time zone.
-const local = (year: number, month: number, day: number, hour = 12, minute = 0, second = 0) =>
-  new Date(year, month - 1, day, hour, minute, second).toISOString();
+const local = (
+  year: number,
+  month: number,
+  day: number,
+  hour = 12,
+  minute = 0,
+  second = 0,
+) => new Date(year, month - 1, day, hour, minute, second).toISOString();
 const NOW = local(2026, 12, 10);
 const DEC = local(2026, 12, 5);
 const NOV = local(2026, 11, 15);
@@ -41,10 +55,13 @@ function select(sql: string): any[] {
 }
 
 const hasGiveaways = () =>
-  fs.existsSync(databaseFile()) && select("SELECT 1 FROM sqlite_master WHERE name = 'giveaways'").length > 0;
+  fs.existsSync(databaseFile()) &&
+  select("SELECT 1 FROM sqlite_master WHERE name = 'giveaways'").length > 0;
 const saved = () =>
   hasGiveaways()
-    ? select("SELECT month, support_counted, winners FROM giveaways ORDER BY rowid").map(([month, support, winners]) => ({
+    ? select(
+        "SELECT month, support_counted, winners FROM giveaways ORDER BY rowid",
+      ).map(([month, support, winners]) => ({
         month,
         support,
         winners: JSON.parse(winners),
@@ -67,7 +84,13 @@ function seed(list: Seed[]) {
     PRAGMA user_version = 1;
     CREATE TABLE viewer_activity (month TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (month, user_id));
   `);
-  for (const { user, points, type = "first-chat", at = DEC, userId = `id-${user}` } of list) {
+  for (const {
+    user,
+    points,
+    type = "first-chat",
+    at = DEC,
+    userId = `id-${user}`,
+  } of list) {
     seeded += 1;
     const data = type === "placement" ? { type, place: 1 } : { type };
     db.run("INSERT INTO points VALUES (?, ?, ?, ?, ?, ?, ?)", [
@@ -82,7 +105,10 @@ function seed(list: Seed[]) {
     // Everyone seeded is active, so these tests are about points and exclusions.
     const when = new Date(at);
     const month = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}`;
-    db.run("INSERT OR IGNORE INTO viewer_activity VALUES (?, ?)", [month, userId]);
+    db.run("INSERT OR IGNORE INTO viewer_activity VALUES (?, ?)", [
+      month,
+      userId,
+    ]);
   }
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(databaseFile(), db.export());
@@ -90,10 +116,12 @@ function seed(list: Seed[]) {
 }
 
 // Seven players this month, highest first.
-const PLAYERS = ["amy", "ben", "cat", "dan", "eve", "fay", "gus"].map((user, index) => ({
-  user,
-  points: 700 - index * 100,
-}));
+const PLAYERS = ["amy", "ben", "cat", "dan", "eve", "fay", "gus"].map(
+  (user, index) => ({
+    user,
+    points: 700 - index * 100,
+  }),
+);
 
 type Parameters = Partial<RunRequest["parameters"]>;
 
@@ -116,15 +144,30 @@ function run(
   });
 }
 
-const draw = (parameters: Parameters = {}) => run({ giveaway: "current", ...parameters });
-const command = (args: string[], parameters: Parameters = {}, userId = "900", username = "thestreamer") =>
-  run({ giveaway: "current", ...parameters }, "command", { username, userId, userCommand: { args } });
+const draw = (parameters: Parameters = {}) =>
+  run({ giveaway: "current", ...parameters });
+const command = (
+  args: string[],
+  parameters: Parameters = {},
+  userId = "900",
+  username = "thestreamer",
+) =>
+  run({ giveaway: "current", ...parameters }, "command", {
+    username,
+    userId,
+    userCommand: { args },
+  });
 
-const messages = (result: ScriptResult) => result.effects.filter((effect) => effect.type === CHAT).map((e) => e.message);
+const messages = (result: ScriptResult) =>
+  result.effects.filter((effect) => effect.type === CHAT).map((e) => e.message);
 const message = (result: ScriptResult) => messages(result)[0] as string;
-const obsText = (result: ScriptResult) => result.effects.find((effect) => effect.type === OBS)?.text;
+const obsText = (result: ScriptResult) =>
+  result.effects.find((effect) => effect.type === OBS)?.text;
 
-const topNames = () => saved().at(-1)!.winners.top.map((winner: any) => winner.user);
+const topNames = () =>
+  saved()
+    .at(-1)!
+    .winners.top.map((winner: any) => winner.user);
 const randomName = () => saved().at(-1)!.winners.random?.user;
 
 beforeAll(async () => {
@@ -149,14 +192,21 @@ describe("monthly leaderboard", () => {
     { user: "old", points: 5000, at: NOV },
     { user: "amy", points: 100, at: DEC },
     { user: "amy", points: 900, at: NOV },
-    { user: "ben", points: 300, type: "bits", at: DEC },
+    {
+      user: "ben",
+      points: 300,
+      type: "bits",
+      at: DEC,
+    },
   ];
 
   // @spec LB-055, LB-057
   it("LB-055: ranks only this month's records, support points included", async () => {
     seed(history);
     const result = await run({ period: "month" }, "command");
-    expect(obsText(result)).toBe("🏆 December Leaderboard\n1. ben - 300 pts\n2. amy - 100 pts");
+    expect(obsText(result)).toBe(
+      "🏆 December Leaderboard\n1. ben - 300 pts\n2. amy - 100 pts",
+    );
     expect(message(result)).toBe("🏆 December: 1. ben (300) | 2. amy (100)");
     expect(select("SELECT count(*) FROM points")).toEqual([[4]]);
   });
@@ -170,30 +220,44 @@ describe("monthly leaderboard", () => {
       { user: "after", points: 4, at: local(2027, 1, 1, 0, 0, 0) },
       { user: "lastyear", points: 5, at: local(2025, 12, 10) },
     ]);
-    expect(message(await run({ period: "month" }, "command"))).toBe("🏆 December: 1. last (3) | 2. first (2)");
+    expect(message(await run({ period: "month" }, "command"))).toBe(
+      "🏆 December: 1. last (3) | 2. first (2)",
+    );
   });
 
   // @spec LB-055
   it("LB-055: shows at most 5", async () => {
     seed(PLAYERS);
-    expect(obsText(await run({ period: "month" }, "command"))).toContain("5. eve - 300 pts");
-    expect(obsText(await run({ period: "month" }, "command"))).not.toContain("fay");
+    expect(obsText(await run({ period: "month" }, "command"))).toContain(
+      "5. eve - 300 pts",
+    );
+    expect(obsText(await run({ period: "month" }, "command"))).not.toContain(
+      "fay",
+    );
   });
 
   // @spec LB-055
   it("LB-055: applies to the update after an award", async () => {
     seed(history);
-    const result = await run({ place: 1, period: "month" }, "channel_reward", { username: "cat", userId: "id-cat" });
-    expect(obsText(result)).toBe("🏆 December Leaderboard\n1. cat - 500 pts\n2. ben - 300 pts\n3. amy - 100 pts");
+    const result = await run({ place: 1, period: "month" }, "channel_reward", {
+      username: "cat",
+      userId: "id-cat",
+    });
+    expect(obsText(result)).toBe(
+      "🏆 December Leaderboard\n1. cat - 500 pts\n2. ben - 300 pts\n3. amy - 100 pts",
+    );
   });
 
   // @spec LB-056
-  it.each([undefined, "", "all-time", "yearly"])("LB-056: shows all time for period %j", async (period) => {
-    seed(history);
-    const result = await run({ period }, "command");
-    expect(obsText(result)).toMatch(/^🏆 Leaderboard\n1\. old - 5000 pts/);
-    expect(message(result)).toMatch(/^🏆 1\. old \(5000\)/);
-  });
+  it.each([undefined, "", "all-time", "yearly"])(
+    "LB-056: shows all time for period %j",
+    async (period) => {
+      seed(history);
+      const result = await run({ period }, "command");
+      expect(obsText(result)).toMatch(/^🏆 Leaderboard\n1\. old - 5000 pts/);
+      expect(message(result)).toMatch(/^🏆 1\. old \(5000\)/);
+    },
+  );
 
   // @spec LB-058
   it("LB-058: says so when the month has no points", async () => {
@@ -229,23 +293,31 @@ describe("giveaway", () => {
   });
 
   // @spec LB-066
-  it.each([0, 1, 2, 3])("LB-066: can draw any viewer outside the top three (%i)", async (index) => {
-    seed(PLAYERS);
-    vi.mocked(randomInt).mockImplementationOnce((() => index) as any);
-    await draw();
-    expect(randomName()).toBe(["dan", "eve", "fay", "gus"][index]);
-  });
+  it.each([0, 1, 2, 3])(
+    "LB-066: can draw any viewer outside the top three (%i)",
+    async (index) => {
+      seed(PLAYERS);
+      vi.mocked(randomInt).mockImplementationOnce((() => index) as any);
+      await draw();
+      expect(randomName()).toBe(["dan", "eve", "fay", "gus"][index]);
+    },
+  );
 
   // @spec LB-065, LB-066, LB-067
   it.each([
     [1, "1st amy (700 pts)"],
     [3, "1st amy (700 pts) | 2nd ben (600 pts) | 3rd cat (500 pts)"],
-  ])("LB-067: leaves out places nobody can fill with %i players", async (count, places) => {
-    seed(PLAYERS.slice(0, count));
-    expect(message(await draw())).toBe(`🎉 December 2026 giveaway winners! ${places}`);
-    expect(randomInt).not.toHaveBeenCalled();
-    expect(randomName()).toBeUndefined();
-  });
+  ])(
+    "LB-067: leaves out places nobody can fill with %i players",
+    async (count, places) => {
+      seed(PLAYERS.slice(0, count));
+      expect(message(await draw())).toBe(
+        `🎉 December 2026 giveaway winners! ${places}`,
+      );
+      expect(randomInt).not.toHaveBeenCalled();
+      expect(randomName()).toBeUndefined();
+    },
+  );
 
   // @spec LB-065
   it("LB-065: breaks a tie as the leaderboard does", async () => {
@@ -264,7 +336,9 @@ describe("giveaway", () => {
       { user: "amy", points: 100, at: DEC },
       { user: "ben", points: 100, at: NOV },
     ]);
-    expect(message(await draw({ giveaway: "previous" }))).toBe("🎉 November 2026 giveaway winners! 1st ben (100 pts)");
+    expect(message(await draw({ giveaway: "previous" }))).toBe(
+      "🎉 November 2026 giveaway winners! 1st ben (100 pts)",
+    );
     expect(saved()[0].month).toBe("2026-11");
   });
 
@@ -272,14 +346,18 @@ describe("giveaway", () => {
   it("LB-060: takes December of last year as January's previous month", async () => {
     vi.setSystemTime(new Date(local(2027, 1, 1, 0, 5)));
     seed([{ user: "amy", points: 100, at: local(2026, 12, 31, 23, 55) }]);
-    expect(message(await draw({ giveaway: "previous" }))).toContain("December 2026");
+    expect(message(await draw({ giveaway: "previous" }))).toContain(
+      "December 2026",
+    );
   });
 
   // @spec LB-060
   it("LB-060: finds the previous month on the 31st", async () => {
     vi.setSystemTime(new Date(local(2026, 12, 31)));
     seed([{ user: "ben", points: 100, at: NOV }]);
-    expect(message(await draw({ giveaway: "previous" }))).toContain("November 2026");
+    expect(message(await draw({ giveaway: "previous" }))).toContain(
+      "November 2026",
+    );
   });
 
   const mixed = [
@@ -295,13 +373,16 @@ describe("giveaway", () => {
   ];
 
   // @spec LB-061
-  it.each([undefined, false, "false"])("LB-061: counts only play with support set to %j", async (giveawaySupport) => {
-    seed(mixed);
-    expect(message(await draw({ giveawaySupport }))).toBe(
-      "🎉 December 2026 giveaway winners! 1st player (100 pts) | 2nd chatter (90 pts) | 3rd talker (80 pts)",
-    );
-    expect(randomInt).not.toHaveBeenCalled();
-  });
+  it.each([undefined, false, "false"])(
+    "LB-061: counts only play with support set to %j",
+    async (giveawaySupport) => {
+      seed(mixed);
+      expect(message(await draw({ giveawaySupport }))).toBe(
+        "🎉 December 2026 giveaway winners! 1st player (100 pts) | 2nd chatter (90 pts) | 3rd talker (80 pts)",
+      );
+      expect(randomInt).not.toHaveBeenCalled();
+    },
+  );
 
   // @spec LB-061
   it("LB-061: counts lurk points, watch streaks and fishing as play, and sub streaks as support", async () => {
@@ -323,19 +404,24 @@ describe("giveaway", () => {
       { user: "quizzer", points: 3000, type: "quiz" },
       { user: "streaker", points: 1000, type: "sub-streak" },
     ]);
-    expect(message(await draw())).toBe("🎉 December 2026 giveaway winners! 1st quizzer (3000 pts) | 2nd lurker (50 pts)");
+    expect(message(await draw())).toBe(
+      "🎉 December 2026 giveaway winners! 1st quizzer (3000 pts) | 2nd lurker (50 pts)",
+    );
   });
 
   // @spec LB-062
-  it.each([true, "true"])("LB-062: counts every record with support set to %j", async (giveawaySupport) => {
-    seed(mixed);
-    expect(message(await draw({ giveawaySupport }))).toContain(
-      "1st custom (9000 pts) | 2nd player (5100 pts) | 3rd raider (2000 pts) | Random draw: ",
-    );
-    expect(topNames()).toEqual(["custom", "player", "raider"]);
-    expect(saved()[0].support).toBe(1);
-    expect(randomInt).toHaveBeenCalledWith(5);
-  });
+  it.each([true, "true"])(
+    "LB-062: counts every record with support set to %j",
+    async (giveawaySupport) => {
+      seed(mixed);
+      expect(message(await draw({ giveawaySupport }))).toContain(
+        "1st custom (9000 pts) | 2nd player (5100 pts) | 3rd raider (2000 pts) | Random draw: ",
+      );
+      expect(topNames()).toEqual(["custom", "player", "raider"]);
+      expect(saved()[0].support).toBe(1);
+      expect(randomInt).toHaveBeenCalledWith(5);
+    },
+  );
 
   // @spec LB-063
   it("LB-063: never picks the streamer, the bot, an excluded name or a viewer without points", async () => {
@@ -343,7 +429,12 @@ describe("giveaway", () => {
       { user: "TheStreamer", points: 9000, userId: "900" },
       { user: "TheBot", points: 8000, userId: "901" },
       { user: "Nightbot", points: 7000 },
-      { user: "Renamed", points: 3000, userId: "id-mod", at: local(2026, 12, 6) },
+      {
+        user: "Renamed",
+        points: 3000,
+        userId: "id-mod",
+        at: local(2026, 12, 6),
+      },
       { user: "OldName", points: 3000, userId: "id-mod" },
       { user: "zero", points: 0 },
       { user: "negative", points: -5 },
@@ -388,8 +479,13 @@ describe("giveaway", () => {
   // @spec LB-064
   it("LB-064: says so on a practice run too", async () => {
     seed(PLAYERS);
-    const result = await run({ giveaway: "current", excludedUsers: "nightbot" }, "manual");
-    expect(messages(result)).toEqual([`🧪 Practice only, nothing saved. ${NOT_DRAWN}`]);
+    const result = await run(
+      { giveaway: "current", excludedUsers: "nightbot" },
+      "manual",
+    );
+    expect(messages(result)).toEqual([
+      `🧪 Practice only, nothing saved. ${NOT_DRAWN}`,
+    ]);
   });
 
   // @spec LB-064
@@ -415,7 +511,9 @@ describe("giveaway", () => {
   it("LB-064: still announces a saved result when the lookup fails", async () => {
     seed(PLAYERS);
     await draw();
-    expect(message(await draw({ excludedUsers: "nightbot" }))).toContain("giveaway winners (drawn ");
+    expect(message(await draw({ excludedUsers: "nightbot" }))).toContain(
+      "giveaway winners (drawn ",
+    );
   });
 
   // @spec LB-077
@@ -423,8 +521,12 @@ describe("giveaway", () => {
     seed(PLAYERS);
     getUsersByNames.mockImplementation(() => new Promise(() => {}));
     let result: ScriptResult | undefined;
-    const running = draw({ excludedUsers: "nightbot" }).then((value) => (result = value));
-    await vi.waitFor(() => expect(getUsersByNames).toHaveBeenCalled(), { interval: 1 });
+    const running = draw({ excludedUsers: "nightbot" }).then(
+      (value) => (result = value),
+    );
+    await vi.waitFor(() => expect(getUsersByNames).toHaveBeenCalled(), {
+      interval: 1,
+    });
     await vi.advanceTimersByTimeAsync(3000);
     expect(result && messages(result)).toEqual([NOT_DRAWN]);
     await running;
@@ -450,7 +552,9 @@ describe("giveaway", () => {
     vi.setSystemTime(new Date(local(2026, 12, 20)));
 
     const again = await draw({ giveawaySupport: true, excludedUsers: "amy" });
-    expect(message(again)).toBe(first.replace("winners!", "winners (drawn 10 December 2026)!"));
+    expect(message(again)).toBe(
+      first.replace("winners!", "winners (drawn 10 December 2026)!"),
+    );
     expect(randomInt).not.toHaveBeenCalled();
     expect(fs.readFileSync(databaseFile()).equals(bytes)).toBe(true);
   });
@@ -459,40 +563,60 @@ describe("giveaway", () => {
   it("LB-069: keeps each month's result apart", async () => {
     seed([...PLAYERS, { user: "old", points: 1, at: NOV }]);
     await draw();
-    expect(message(await draw({ giveaway: "previous" }))).toBe("🎉 November 2026 giveaway winners! 1st old (1 pts)");
-    expect(saved().map((result) => result.month)).toEqual(["2026-12", "2026-11"]);
+    expect(message(await draw({ giveaway: "previous" }))).toBe(
+      "🎉 November 2026 giveaway winners! 1st old (1 pts)",
+    );
+    expect(saved().map((result) => result.month)).toEqual([
+      "2026-12",
+      "2026-11",
+    ]);
   });
 
   // @spec LB-070
-  it.each(["redraw", "ReDraw"])("LB-070: draws again on %s and keeps the earlier result", async (word) => {
-    seed(PLAYERS);
-    vi.mocked(randomInt).mockImplementationOnce((() => 0) as any);
-    await command([]);
-    vi.mocked(randomInt).mockImplementationOnce((() => 3) as any);
-    expect(message(await command([word]))).toMatch(/winners! .*Random draw: gus$/);
-    expect(saved().map((result) => result.winners.random.user)).toEqual(["dan", "gus"]);
-    expect(message(await command([]))).toMatch(/\(drawn .*Random draw: gus$/);
-  });
+  it.each(["redraw", "ReDraw"])(
+    "LB-070: draws again on %s and keeps the earlier result",
+    async (word) => {
+      seed(PLAYERS);
+      vi.mocked(randomInt).mockImplementationOnce((() => 0) as any);
+      await command([]);
+      vi.mocked(randomInt).mockImplementationOnce((() => 3) as any);
+      expect(message(await command([word]))).toMatch(
+        /winners! .*Random draw: gus$/,
+      );
+      expect(saved().map((result) => result.winners.random.user)).toEqual([
+        "dan",
+        "gus",
+      ]);
+      expect(message(await command([]))).toMatch(/\(drawn .*Random draw: gus$/);
+    },
+  );
 
   // @spec LB-070
-  it.each([[[]], [["again"]], [["please", "redraw"]]])("LB-070: does not redraw for arguments %j", async (args) => {
-    seed(PLAYERS);
-    await command([]);
-    expect(message(await command(args))).toContain("(drawn ");
-    expect(saved()).toHaveLength(1);
-  });
+  it.each([[[]], [["again"]], [["please", "redraw"]]])(
+    "LB-070: does not redraw for arguments %j",
+    async (args) => {
+      seed(PLAYERS);
+      await command([]);
+      expect(message(await command(args))).toContain("(drawn ");
+      expect(saved()).toHaveLength(1);
+    },
+  );
 
   // @spec LB-071
   it("LB-071: saves nothing when nobody is eligible", async () => {
     seed([{ user: "amy", points: 500, type: "sub" }]);
     const bytes = fs.readFileSync(databaseFile());
-    expect(message(await draw())).toBe("No one is eligible for the December 2026 giveaway: winners need points and a chat message or channel point redemption that month");
+    expect(message(await draw())).toBe(
+      "No one is eligible for the December 2026 giveaway: winners need points and a chat message or channel point redemption that month",
+    );
     expect(fs.readFileSync(databaseFile()).equals(bytes)).toBe(true);
   });
 
   // @spec LB-071
   it("LB-071: creates no database when there is no history", async () => {
-    expect(message(await draw())).toBe("No one is eligible for the December 2026 giveaway: winners need points and a chat message or channel point redemption that month");
+    expect(message(await draw())).toBe(
+      "No one is eligible for the December 2026 giveaway: winners need points and a chat message or channel point redemption that month",
+    );
     expect(fs.existsSync(databaseFile())).toBe(false);
   });
 
@@ -510,7 +634,9 @@ describe("giveaway", () => {
   it("LB-073: practises on a manual trigger without drawing or saving", async () => {
     seed(PLAYERS);
     const bytes = fs.readFileSync(databaseFile());
-    const result = await run({ giveaway: "current" }, "manual", { userCommand: { args: ["redraw"] } });
+    const result = await run({ giveaway: "current" }, "manual", {
+      userCommand: { args: ["redraw"] },
+    });
     expect(messages(result)).toEqual([
       "🧪 Practice only, nothing saved. December 2026 giveaway: 1st amy (700 pts) | 2nd ben (600 pts) | 3rd cat (500 pts) | Random draw: 1 of 4 other viewers",
     ]);
@@ -539,29 +665,42 @@ describe("giveaway", () => {
 
   // @spec LB-074
   it.each([
-    ["a viewer's command", "command", { username: "amy", userId: "id-amy", userCommand: { args: ["redraw"] } }],
+    [
+      "a viewer's command",
+      "command",
+      { username: "amy", userId: "id-amy", userCommand: { args: ["redraw"] } },
+    ],
     ["the bot's command", "command", { username: "thebot", userId: "901" }],
-    ["a channel reward", "channel_reward", { username: "amy", userId: "id-amy" }],
+    [
+      "a channel reward",
+      "channel_reward",
+      { username: "amy", userId: "id-amy" },
+    ],
     ["an event from elsewhere", "event", { eventSource: { id: "firebot" } }],
   ] as const)("LB-074: changes nothing from %s", async (_, type, metadata) => {
     seed(PLAYERS);
     const bytes = fs.readFileSync(databaseFile());
-    expect(await run({ giveaway: "current", place: 1 }, type, metadata as any)).toEqual({ success: true, effects: [] });
+    expect(
+      await run({ giveaway: "current", place: 1 }, type, metadata as any),
+    ).toEqual({ success: true, effects: [] });
     expect(fs.readFileSync(databaseFile()).equals(bytes)).toBe(true);
   });
 
   // @spec LB-019
-  it.each(["event", "manual"] as const)("LB-019: ignores Giveaway on a Twitch %s", async (type) => {
-    const result = await run({ giveaway: "current" }, type, {
-      username: "amy",
-      userId: "id-amy",
-      event: { id: "cheer" },
-      eventSource: { id: "twitch" },
-      eventData: { bits: 100 },
-    });
-    expect(messages(result)).toEqual([]);
-    expect(saved()).toEqual([]);
-  });
+  it.each(["event", "manual"] as const)(
+    "LB-019: ignores Giveaway on a Twitch %s",
+    async (type) => {
+      const result = await run({ giveaway: "current" }, type, {
+        username: "amy",
+        userId: "id-amy",
+        event: { id: "cheer" },
+        eventSource: { id: "twitch" },
+        eventData: { bits: 100 },
+      });
+      expect(messages(result)).toEqual([]);
+      expect(saved()).toEqual([]);
+    },
+  );
 
   // @spec LB-075
   it.each(["hotkey", "manual", "channel_reward"] as const)(
@@ -585,10 +724,15 @@ describe("giveaway", () => {
   });
 
   // @spec LB-076
-  it.each([undefined, "", "off"])("LB-076: treats Giveaway %j as off", async (giveaway) => {
-    seed(PLAYERS);
-    expect(message(await run({ giveaway }, "command"))).toMatch(/^🏆 1\. amy/);
-  });
+  it.each([undefined, "", "off"])(
+    "LB-076: treats Giveaway %j as off",
+    async (giveaway) => {
+      seed(PLAYERS);
+      expect(message(await run({ giveaway }, "command"))).toMatch(
+        /^🏆 1\. amy/,
+      );
+    },
+  );
 
   // @spec LB-059
   it("LB-059: ignores Place and period", async () => {
@@ -601,27 +745,54 @@ describe("giveaway", () => {
 
 // A history imported or edited by hand may write a time in any ISO 8601 form.
 describe("times written in other forms", () => {
-  const monthly = async () => obsText(await run({ period: "month" }, "command"));
-  const written = (date: Date, zone: string) => date.toISOString().replace(".000Z", zone);
+  const monthly = async () =>
+    obsText(await run({ period: "month" }, "command"));
+  const written = (date: Date, zone: string) =>
+    date.toISOString().replace(".000Z", zone);
 
   // @spec LB-055
-  it.each(["Z", "+00:00", "+0000"])("LB-055: includes the month's first moment written with %s", async (zone) => {
-    seed([{ user: "amy", points: 100, at: written(new Date(2026, 11, 1), zone) }]);
-    expect(await monthly()).toBe("🏆 December Leaderboard\n1. amy - 100 pts");
-  });
+  it.each(["Z", "+00:00", "+0000"])(
+    "LB-055: includes the month's first moment written with %s",
+    async (zone) => {
+      seed([
+        { user: "amy", points: 100, at: written(new Date(2026, 11, 1), zone) },
+      ]);
+      expect(await monthly()).toBe("🏆 December Leaderboard\n1. amy - 100 pts");
+    },
+  );
 
   // @spec LB-055
-  it.each(["Z", "+00:00", "+0000"])("LB-055: leaves out the next month's first moment written with %s", async (zone) => {
-    seed([{ user: "amy", points: 100, at: written(new Date(2027, 0, 1), zone) }]);
-    expect(await monthly()).toBe("No points yet in December");
-  });
+  it.each(["Z", "+00:00", "+0000"])(
+    "LB-055: leaves out the next month's first moment written with %s",
+    async (zone) => {
+      seed([
+        { user: "amy", points: 100, at: written(new Date(2027, 0, 1), zone) },
+      ]);
+      expect(await monthly()).toBe("No points yet in December");
+    },
+  );
 
   // @spec LB-010
-  it.each(["all-time", "month"])("LB-010: shows the latest name on the %s leaderboard", async (period) => {
-    seed([
-      { user: "Newer", points: 100, userId: "id-amy", at: "2026-12-05T12:00:00.500Z" },
-      { user: "Older", points: 100, userId: "id-amy", at: "2026-12-05T12:00:00Z" },
-    ]);
-    expect(obsText(await run({ period }, "command"))).toContain("1. Newer - 200 pts");
-  });
+  it.each(["all-time", "month"])(
+    "LB-010: shows the latest name on the %s leaderboard",
+    async (period) => {
+      seed([
+        {
+          user: "Newer",
+          points: 100,
+          userId: "id-amy",
+          at: "2026-12-05T12:00:00.500Z",
+        },
+        {
+          user: "Older",
+          points: 100,
+          userId: "id-amy",
+          at: "2026-12-05T12:00:00Z",
+        },
+      ]);
+      expect(obsText(await run({ period }, "command"))).toContain(
+        "1. Newer - 200 pts",
+      );
+    },
+  );
 });

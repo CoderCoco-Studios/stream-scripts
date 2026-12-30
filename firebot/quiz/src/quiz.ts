@@ -8,7 +8,12 @@ import { loadData, saveData, type Loaded } from "./data";
 import type { Deps } from "./model";
 import { practiceFactory } from "./practice";
 import { registerPage, type PageModules } from "./page";
-import { pauseRewards, removeReward, syncRewards, type RewardsApi } from "./rewards";
+import {
+  pauseRewards,
+  removeReward,
+  syncRewards,
+  type RewardsApi,
+} from "./rewards";
 import { Trivia } from "./trivia";
 
 // The leaderboard service's object on globalThis, through which points are recorded.
@@ -33,25 +38,40 @@ interface TriggeredEvent {
 }
 
 export interface QuizModules extends PageModules {
-  logger?: { info?(message: string): void; error?(message: string): void; warn?(message: string): void };
+  logger?: {
+    info?(message: string): void;
+    error?(message: string): void;
+    warn?(message: string): void;
+  };
   eventManager?: {
     on(name: string, listener: (event: TriggeredEvent) => void): unknown;
     off?(name: string, listener: (event: TriggeredEvent) => void): unknown;
   };
   twitchApi?: {
-    chat?: { sendChatMessage?: (message: string, replyToId?: string | null, asBot?: boolean) => Promise<unknown> };
+    chat?: {
+      sendChatMessage?: (
+        message: string,
+        replyToId?: string | null,
+        asBot?: boolean,
+      ) => Promise<unknown>;
+    };
     streams?: { getStreamersCurrentStream?: () => Promise<unknown> };
     channelRewards?: RewardsApi;
   };
   restrictionManager?: {
-    runRestrictionPredicates?: (trigger: unknown, restrictions: unknown) => Promise<{ success?: boolean } | undefined>;
+    runRestrictionPredicates?: (
+      trigger: unknown,
+      restrictions: unknown,
+    ) => Promise<{ success?: boolean } | undefined>;
   };
 }
 
 export interface QuizRunRequest {
   scriptDataDir: string;
   modules?: QuizModules;
-  firebot?: { accounts?: { streamer?: { userId?: string }; bot?: { userId?: string } } };
+  firebot?: {
+    accounts?: { streamer?: { userId?: string }; bot?: { userId?: string } };
+  };
 }
 
 // @spec QZ-001
@@ -74,12 +94,15 @@ export function getDefaultParameters(): Record<string, never> {
 // A restriction that passes for a viewer who has the Known Bot role.
 const KNOWN_BOT_RESTRICTION = {
   mode: "all",
-  restrictions: [{ type: "firebot:permissions", mode: "roles", roleIds: ["viewerlistbot"] }],
+  restrictions: [
+    { type: "firebot:permissions", mode: "roles", roleIds: ["viewerlistbot"] },
+  ],
 };
 
 let stopRunning: (() => void) | undefined;
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const text = (value: unknown): string =>
+  typeof value === "string" ? value : "";
 
 // @spec QZ-001, QZ-002, QZ-003
 export async function run(runRequest: QuizRunRequest): Promise<void> {
@@ -93,8 +116,14 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   const log = (message: string) => file.error(message);
   const note = (message: string) => file.info(message);
   const loaded: Loaded = loadData(dir);
-  note(`version ${VERSION} started; enabled=${loaded.data.settings.enabled} interval=${loaded.data.settings.intervalMinutes}min round=${loaded.data.settings.roundMinutes}min questions=${loaded.data.questions.length}`);
-  if (loaded.faulty) log("quiz.json could not be read, so it is left as it is and the defaults are used. Fix or remove it, then restart Firebot.");
+  note(
+    `version ${VERSION} started; enabled=${loaded.data.settings.enabled} interval=${loaded.data.settings.intervalMinutes}min round=${loaded.data.settings.roundMinutes}min questions=${loaded.data.questions.length}`,
+  );
+  if (loaded.faulty) {
+    log(
+      "quiz.json could not be read, so it is left as it is and the defaults are used. Fix or remove it, then restart Firebot.",
+    );
+  }
   // Only the current run may save: a stopped one still waiting on a request must not overwrite a newer one's data.
   let active = true;
   const persist = () => {
@@ -104,8 +133,19 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     }
   };
   const syncNow = async () => {
-    if (!active) return;
-    if (await syncRewards(rewardsApi, loaded.data.settings.rewards, log, !!quiz.open)) persist();
+    if (!active) {
+      return;
+    }
+    if (
+      await syncRewards(
+        rewardsApi,
+        loaded.data.settings.rewards,
+        log,
+        !!quiz.open,
+      )
+    ) {
+      persist();
+    }
   };
   const streamerId = runRequest.firebot?.accounts?.streamer?.userId;
   const botId = runRequest.firebot?.accounts?.bot?.userId;
@@ -114,9 +154,16 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   let reportedService = false;
 
   // @spec QZ-002, QZ-024, QZ-025
-  const service = (): { dataDir: string; update: NonNullable<Service["update"]> } | undefined => {
-    const found = (globalThis as unknown as Record<symbol, Service | undefined>)[SERVICE_KEY];
-    if (found?.contract === SERVICE_CONTRACT && typeof found.dataDir === "string" && typeof found.update === "function") {
+  const service = ():
+    { dataDir: string; update: NonNullable<Service["update"]> } | undefined => {
+    const found = (
+      globalThis as unknown as Record<symbol, Service | undefined>
+    )[SERVICE_KEY];
+    if (
+      found?.contract === SERVICE_CONTRACT &&
+      typeof found.dataDir === "string" &&
+      typeof found.update === "function"
+    ) {
       return { dataDir: found.dataDir, update: found.update };
     }
     return undefined;
@@ -129,31 +176,43 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     note,
     ready: () => !!service(),
     say: (message) => {
-      void Promise.resolve(modules?.twitchApi?.chat?.sendChatMessage?.(message, null, true)).catch(() => log("a message could not be posted in chat."));
+      void Promise.resolve(
+        modules?.twitchApi?.chat?.sendChatMessage?.(message, null, true),
+      ).catch(() => log("a message could not be posted in chat."));
     },
     award: ({ userId, user }, points, data) => {
       const handle = service();
-      if (!handle) return false;
+      if (!handle) {
+        return false;
+      }
       try {
         const result = handle.update(handle.dataDir, (db) => {
-          db.run("INSERT INTO points (id, user_id, user, at, points, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)", [
-            randomUUID(),
-            userId,
-            user,
-            new Date().toISOString(),
-            points,
-            "quiz",
-            JSON.stringify(data),
-          ]);
+          db.run(
+            "INSERT INTO points (id, user_id, user, at, points, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+              randomUUID(),
+              userId,
+              user,
+              new Date().toISOString(),
+              points,
+              "quiz",
+              JSON.stringify(data),
+            ],
+          );
           return true;
         });
-        if (result === true) note(`points recorded: kind=quiz points=${points} stars=${String(data.stars)} category=${String(data.category)} seconds=${String(data.seconds)}`);
+        if (result === true) {
+          note(
+            `points recorded: kind=quiz points=${points} stars=${String(data.stars)} category=${String(data.category)} seconds=${String(data.seconds)}`,
+          );
+        }
         return result === true;
       } catch {
         return false;
       }
     },
-    setRewardsPaused: (paused) => pauseRewards(rewardsApi, loaded.data.settings.rewards, paused, log),
+    setRewardsPaused: (paused) =>
+      pauseRewards(rewardsApi, loaded.data.settings.rewards, paused, log),
     serviceQuestion: (wanted, asked) => trivia.question(wanted, asked),
     serviceCategories: () => trivia.categories(),
     loadCategories: () => trivia.loadCategories(),
@@ -166,13 +225,18 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     },
     // @spec QZ-018
     isBarred: async ({ userId, username }) => {
-      if (userId === streamerId || userId === botId) return true;
-      if (loaded.data.settings.excluded.includes(username.toLowerCase())) return true;
+      if (userId === streamerId || userId === botId) {
+        return true;
+      }
+      if (loaded.data.settings.excluded.includes(username.toLowerCase())) {
+        return true;
+      }
       try {
-        const result = await modules?.restrictionManager?.runRestrictionPredicates?.(
-          { type: null, metadata: { userId, username } },
-          KNOWN_BOT_RESTRICTION,
-        );
+        const result =
+          await modules?.restrictionManager?.runRestrictionPredicates?.(
+            { type: null, metadata: { userId, username } },
+            KNOWN_BOT_RESTRICTION,
+          );
         // A check that cannot finish is not a pass: the account stays barred rather than winning by default.
         return result?.success !== false;
       } catch {
@@ -187,17 +251,42 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   const quiz = new Quiz(loaded.data, deps);
 
   const handler = ({ event, source, meta }: TriggeredEvent) => {
-    if (source?.id !== "twitch" || !meta) return;
-    const who = { userId: text(meta.userId), username: text(meta.username), display: text(meta.userDisplayName) || text(meta.username) };
-    if (!who.userId) return;
+    if (source?.id !== "twitch" || !meta) {
+      return;
+    }
+    const who = {
+      userId: text(meta.userId),
+      username: text(meta.username),
+      display: text(meta.userDisplayName) || text(meta.username),
+    };
+    if (!who.userId) {
+      return;
+    }
     if (event?.id === "chat-message") {
-      const chatMessage = (meta.chatMessage ?? {}) as { isBroadcaster?: boolean; isBot?: boolean };
-      if (chatMessage.isBroadcaster || chatMessage.isBot || who.userId === streamerId || who.userId === botId) return;
+      const chatMessage = (meta.chatMessage ?? {}) as {
+        isBroadcaster?: boolean;
+        isBot?: boolean;
+      };
+      if (
+        chatMessage.isBroadcaster ||
+        chatMessage.isBot ||
+        who.userId === streamerId ||
+        who.userId === botId
+      ) {
+        return;
+      }
       quiz.onChat({ ...who, text: text(meta.messageText) });
     } else if (event?.id === "channel-reward-redemption") {
-      void quiz.onRedemption({ ...who, text: text(meta.messageText), rewardId: text(meta.rewardId) });
-    } else if (event?.id === "stream-online") quiz.onStream(true);
-    else if (event?.id === "stream-offline") quiz.onStream(false);
+      void quiz.onRedemption({
+        ...who,
+        text: text(meta.messageText),
+        rewardId: text(meta.rewardId),
+      });
+    } else if (event?.id === "stream-online") {
+      quiz.onStream(true);
+    } else if (event?.id === "stream-offline") {
+      quiz.onStream(false);
+    }
   };
   modules?.eventManager?.on("event-triggered", handler);
 
@@ -212,9 +301,13 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
 
   // A round needs the service to record its points; without it the quiz says so once and waits.
   const checkService = setInterval(() => {
-    if (service() || reportedService) return;
+    if (service() || reportedService) {
+      return;
+    }
     reportedService = true;
-    log("the leaderboard service is not running, so quiz points cannot be recorded. Start it, then restart Firebot.");
+    log(
+      "the leaderboard service is not running, so quiz points cannot be recorded. Start it, then restart Firebot.",
+    );
   }, 60 * 1000);
 
   // @spec PRC-027
@@ -224,7 +317,9 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   stopRunning = () => {
     clearInterval(checkService);
     const holder = globalThis as unknown as Record<symbol, unknown>;
-    if (holder[PRACTICE_KEY] === practice) delete holder[PRACTICE_KEY];
+    if (holder[PRACTICE_KEY] === practice) {
+      delete holder[PRACTICE_KEY];
+    }
     modules?.eventManager?.off?.("event-triggered", handler);
     quiz.stop();
     active = false;
@@ -232,8 +327,12 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
 
   // Firebot gives a startup script 10 seconds to start: what takes longer carries on behind it.
   void (async () => {
-    if (loaded.data.settings.serviceOn) await trivia.loadCategories();
-    if (active) await syncNow();
+    if (loaded.data.settings.serviceOn) {
+      await trivia.loadCategories();
+    }
+    if (active) {
+      await syncNow();
+    }
   })();
   await quiz.start();
 }

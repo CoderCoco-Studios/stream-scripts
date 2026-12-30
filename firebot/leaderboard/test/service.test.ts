@@ -4,35 +4,61 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import * as service from "../src/service";
 
 // A file another program holds open: renaming over it fails, as it does on Windows.
 const lock = vi.hoisted(() => ({ on: false, statFailures: 0, statSkips: 0 }));
-vi.mock("../src/assets", () => ({ PAGE_ASSETS: { app: { js: "ui-script", css: "ui-style" }, overlay: { js: "overlay-script", css: "overlay-style" } } }));
+vi.mock("../src/assets", () => ({
+  PAGE_ASSETS: {
+    app: { js: "ui-script", css: "ui-style" },
+    overlay: { js: "overlay-script", css: "overlay-style" },
+  },
+}));
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   const renameSync = vi.fn((from: fs.PathLike, to: fs.PathLike) => {
     if (lock.on && path.basename(String(to)) === "points.sqlite") {
-      throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+      throw Object.assign(new Error("EBUSY: resource busy or locked"), {
+        code: "EBUSY",
+      });
     }
     return actual.renameSync(from, to);
   });
   // The next few looks at the history fail, as on a disk that is briefly unavailable.
   const statSync = vi.fn((file: fs.PathLike, ...rest: unknown[]) => {
-    if (lock.statFailures > 0 && path.basename(String(file)) === "points.sqlite") {
+    if (
+      lock.statFailures > 0 &&
+      path.basename(String(file)) === "points.sqlite"
+    ) {
       if (lock.statSkips > 0) {
         lock.statSkips -= 1;
-        return (actual.statSync as (...args: unknown[]) => fs.Stats)(file, ...rest);
+        return (actual.statSync as (...args: unknown[]) => fs.Stats)(
+          file,
+          ...rest,
+        );
       }
       lock.statFailures -= 1;
       throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
     }
     return (actual.statSync as (...args: unknown[]) => fs.Stats)(file, ...rest);
   });
-  return { ...actual, renameSync, statSync, default: { ...actual, renameSync, statSync } };
+  return {
+    ...actual,
+    renameSync,
+    statSync,
+    default: { ...actual, renameSync, statSync },
+  };
 });
 
 const HANDLE = Symbol.for("stream-scripts.leaderboard.service");
@@ -45,7 +71,10 @@ interface Handle {
   contract: number;
   dataDir: string;
   read<T>(dataDir: string, fn: (db: Database) => T): T;
-  update<T>(dataDir: string, fn: (db: Database) => T | undefined): T | undefined;
+  update<T>(
+    dataDir: string,
+    fn: (db: Database) => T | undefined,
+  ): T | undefined;
 }
 
 interface Seeded {
@@ -60,7 +89,12 @@ let SQL: SqlJsStatic;
 let root: string; // Firebot's script-data folder
 let serviceDir: string;
 let dataDir: string;
-let logger: { info: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; debug: ReturnType<typeof vi.fn> };
+let logger: {
+  info: ReturnType<typeof vi.fn>;
+  warn: ReturnType<typeof vi.fn>;
+  error: ReturnType<typeof vi.fn>;
+  debug: ReturnType<typeof vi.fn>;
+};
 let routes: Map<string, (request: unknown, response: unknown) => unknown>;
 // The routes under the application's own prefix, in the order they were registered.
 let appRoutes: Map<string, (request: unknown, response: unknown) => unknown>;
@@ -68,24 +102,39 @@ let posts: Map<string, (request: unknown, response: unknown) => unknown>;
 let registerCustomRoute: ReturnType<typeof vi.fn>;
 
 const databaseFile = () => path.join(dataDir, "points.sqlite");
-const handle = () => (globalThis as unknown as Record<symbol, Handle | undefined>)[HANDLE] as Handle;
+const handle = () =>
+  (globalThis as unknown as Record<symbol, Handle | undefined>)[
+    HANDLE
+  ] as Handle;
 const logged = () =>
-  [logger.info, logger.warn, logger.error, logger.debug].flatMap((fn) => fn.mock.calls.map((call) => call.map(String).join(" ")));
-const errorsLogged = () => logger.error.mock.calls.map((call) => call.map(String).join(" "));
+  [logger.info, logger.warn, logger.error, logger.debug].flatMap((fn) =>
+    fn.mock.calls.map((call) => call.map(String).join(" ")),
+  );
+const errorsLogged = () =>
+  logger.error.mock.calls.map((call) => call.map(String).join(" "));
 
 // The folder name Firebot gives a script's data, from its manifest name.
-const normalise = (name: string) => name.replace(/[#%&{}\\<>*?/$!'":@`|=\s-]+/g, "-").toLowerCase();
+const normalise = (name: string) =>
+  name.replace(/[#%&{}\\<>*?/$!'":@`|=\s-]+/g, "-").toLowerCase();
 
 let nextId = 0;
-const record = (user: string, points: number, data: Seeded["data"], at = NOW, userId = `id-${user.toLowerCase()}`): Seeded => ({
+const record = (
+  user: string,
+  points: number,
+  data: Seeded["data"],
+  at = NOW,
+  userId = `id-${user.toLowerCase()}`,
+): Seeded => ({
   userId,
   user,
   at,
   points,
   data,
 });
-const placement = (user: string, place: number, points = 1, at = NOW) => record(user, points, { type: "placement", place }, at);
-const lurk = (user: string, points: number, at = NOW) => record(user, points, { type: "lurk" }, at);
+const placement = (user: string, place: number, points = 1, at = NOW) =>
+  record(user, points, { type: "placement", place }, at);
+const lurk = (user: string, points: number, at = NOW) =>
+  record(user, points, { type: "lurk" }, at);
 
 function database(records: Seeded[]): Uint8Array {
   const db = new SQL.Database();
@@ -129,27 +178,34 @@ function seedMalformed() {
 function savedPoints(): number[] {
   const db = new SQL.Database(fs.readFileSync(databaseFile()));
   try {
-    return (db.exec("SELECT points FROM points ORDER BY rowid")[0]?.values ?? []).map(([points]) => points as number);
+    return (
+      db.exec("SELECT points FROM points ORDER BY rowid")[0]?.values ?? []
+    ).map(([points]) => points as number);
   } finally {
     db.close();
   }
 }
 
-const countIn = (db: Database) => db.exec("SELECT count(*) FROM points")[0].values[0][0] as number;
+const countIn = (db: Database) =>
+  db.exec("SELECT count(*) FROM points")[0].values[0][0] as number;
 const pointsIn = (db: Database) =>
-  (db.exec("SELECT points FROM points ORDER BY rowid")[0]?.values ?? []).map(([points]) => points as number);
+  (db.exec("SELECT points FROM points ORDER BY rowid")[0]?.values ?? []).map(
+    ([points]) => points as number,
+  );
 const insert = (points: number) => (db: Database) => {
   nextId += 1;
-  db.run("INSERT INTO points VALUES (?, 'id-amy', 'Amy', ?, ?, 'lurk', '{\"type\":\"lurk\"}')", [
-    `added-${nextId}`,
-    NOW.toISOString(),
-    points,
-  ]);
+  db.run(
+    "INSERT INTO points VALUES (?, 'id-amy', 'Amy', ?, ?, 'lurk', '{\"type\":\"lurk\"}')",
+    [`added-${nextId}`, NOW.toISOString(), points],
+  );
   return { added: points };
 };
 
 async function launch(): Promise<Handle> {
-  await service.run({ scriptDataDir: serviceDir, modules: { logger, httpServer: { registerCustomRoute } } } as never);
+  await service.run({
+    scriptDataDir: serviceDir,
+    modules: { logger, httpServer: { registerCustomRoute } },
+  } as never);
   return handle();
 }
 
@@ -161,10 +217,19 @@ interface FakeResponse {
 
 // Enough of an Express response for a page that sets its status, headers and body.
 function fakeResponse(): FakeResponse & Record<string, unknown> {
-  const res = { statusCode: 200, headers: {} as Record<string, string>, body: "" } as FakeResponse & Record<string, any>;
-  const setHeader = (name: string | Record<string, unknown>, value?: unknown) => {
+  const res = {
+    statusCode: 200,
+    headers: {} as Record<string, string>,
+    body: "",
+  } as FakeResponse & Record<string, any>;
+  const setHeader = (
+    name: string | Record<string, unknown>,
+    value?: unknown,
+  ) => {
     if (typeof name === "object") {
-      for (const [key, item] of Object.entries(name)) res.headers[key.toLowerCase()] = String(item);
+      for (const [key, item] of Object.entries(name)) {
+        res.headers[key.toLowerCase()] = String(item);
+      }
     } else {
       res.headers[name.toLowerCase()] = String(value);
     }
@@ -175,17 +240,37 @@ function fakeResponse(): FakeResponse & Record<string, unknown> {
   res.header = setHeader;
   res.setHeader = setHeader;
   res.type = (type: string) =>
-    setHeader("content-type", type.includes("/") ? type : type === "html" ? "text/html" : type === "text" ? "text/plain" : type);
+    setHeader(
+      "content-type",
+      type.includes("/")
+        ? type
+        : type === "html"
+          ? "text/html"
+          : type === "text"
+            ? "text/plain"
+            : type,
+    );
   res.send = (body: unknown) => ((res.body = String(body ?? "")), res);
-  res.end = (body?: unknown) => ((res.body = body === undefined ? res.body : String(body)), res);
-  res.writeHead = (code: number, headers?: Record<string, unknown>) => (res.statusCode = code, headers && setHeader(headers), res);
+  res.end = (body?: unknown) => (
+    (res.body = body === undefined ? res.body : String(body)),
+    res
+  );
+  res.writeHead = (code: number, headers?: Record<string, unknown>) => (
+    (res.statusCode = code),
+    headers && setHeader(headers),
+    res
+  );
   return res;
 }
 
 // An address or host given as undefined is left out of the request, not defaulted.
 async function get(
   route: string,
-  options: { address?: string; host?: string; query?: Record<string, string> } = {},
+  options: {
+    address?: string;
+    host?: string;
+    query?: Record<string, string>;
+  } = {},
 ): Promise<FakeResponse> {
   const address = "address" in options ? options.address : "127.0.0.1";
   const host = "host" in options ? options.host : "localhost:7472";
@@ -193,13 +278,28 @@ async function get(
   // "app:<path>" asks the application's own prefix; a path no route names falls to its wildcard route.
   const inApp = route.startsWith("app:");
   const name = inApp ? route.slice(4) : route;
-  const handler = inApp ? (appRoutes.get(name) ?? appRoutes.get("{*page}")) : routes.get(name);
-  if (!handler) throw new Error(`No route "${route}" was registered.`);
+  const handler = inApp
+    ? (appRoutes.get(name) ?? appRoutes.get("{*page}"))
+    : routes.get(name);
+  if (!handler) {
+    throw new Error(`No route "${route}" was registered.`);
+  }
   const res = fakeResponse();
-  const root = inApp ? "/integrations/stream-scripts/" : "/integrations/leaderboard/";
+  const root = inApp
+    ? "/integrations/stream-scripts/"
+    : "/integrations/leaderboard/";
   const url = `${root}${name}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
   await handler(
-    { method: "GET", url, originalUrl: url, path: `${root}${name}`, headers: { host }, query, socket: { remoteAddress: address }, connection: { remoteAddress: address } },
+    {
+      method: "GET",
+      url,
+      originalUrl: url,
+      path: `${root}${name}`,
+      headers: { host },
+      query,
+      socket: { remoteAddress: address },
+      connection: { remoteAddress: address },
+    },
     res,
   );
   return res;
@@ -207,7 +307,14 @@ async function get(
 
 // Every page route that answers 200 to the streaming machine: the application's (under its own prefix),
 // the overlay's and the data. The standings' former page address, which redirects, is tested apart.
-const APP_PATHS = ["app:", "app:app.js", "app:app.css", "app:quiz", "app:settings", "app:a/later/section"];
+const APP_PATHS = [
+  "app:",
+  "app:app.js",
+  "app:app.css",
+  "app:quiz",
+  "app:settings",
+  "app:a/later/section",
+];
 const ROUTES = [...APP_PATHS, "overlay", "overlay.js", "overlay.css", "data"];
 
 interface Viewer {
@@ -218,15 +325,17 @@ interface Viewer {
 }
 
 // The standings the page would draw, as the data route answers them.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function data(): Promise<any> {
   const res = await get("data");
   expect(res.statusCode).toBe(200);
   return JSON.parse(res.body);
 }
 
-const rowIn = (standings: { allTime: { rows: Viewer[] }; month: { rows: Viewer[] } }, period: "allTime" | "month", name: string) =>
-  standings[period].rows.find((row) => row.name === name);
+const rowIn = (
+  standings: { allTime: { rows: Viewer[] }; month: { rows: Viewer[] } },
+  period: "allTime" | "month",
+  name: string,
+) => standings[period].rows.find((row) => row.name === name);
 
 beforeAll(async () => {
   SQL = await initSqlJs();
@@ -237,16 +346,34 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "leaderboard-service-"));
   serviceDir = path.join(root, "leaderboard-service");
   dataDir = path.join(root, "leaderboard");
-  logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  logger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  };
   routes = new Map();
   appRoutes = new Map();
   posts = new Map();
-  registerCustomRoute = vi.fn((prefix: string, route: string, method: string, callback: (request: unknown, response: unknown) => unknown) => {
-    if (prefix === "leaderboard" && method.toUpperCase() === "GET") routes.set(route, callback);
-    if (prefix === "stream-scripts" && method.toUpperCase() === "GET") appRoutes.set(route, callback);
-    if (prefix === "leaderboard" && method.toUpperCase() === "POST") posts.set(route, callback);
-    return true;
-  });
+  registerCustomRoute = vi.fn(
+    (
+      prefix: string,
+      route: string,
+      method: string,
+      callback: (request: unknown, response: unknown) => unknown,
+    ) => {
+      if (prefix === "leaderboard" && method.toUpperCase() === "GET") {
+        routes.set(route, callback);
+      }
+      if (prefix === "stream-scripts" && method.toUpperCase() === "GET") {
+        appRoutes.set(route, callback);
+      }
+      if (prefix === "leaderboard" && method.toUpperCase() === "POST") {
+        posts.set(route, callback);
+      }
+      return true;
+    },
+  );
   lock.on = false;
   lock.statFailures = 0;
   lock.statSkips = 0;
@@ -266,14 +393,20 @@ afterEach(() => {
 describe("script and handle", () => {
   // @spec LBS-001
   it("LBS-001: is a startup script named Leaderboard Service with no parameters", () => {
-    expect(service.getScriptManifest()).toMatchObject({ name: "Leaderboard Service", startupOnly: true });
+    expect(service.getScriptManifest()).toMatchObject({
+      name: "Leaderboard Service",
+      startupOnly: true,
+    });
     expect(service.getDefaultParameters()).toEqual({});
   });
 
   // @spec LBS-002
   it("LBS-002: puts the handle on globalThis when Firebot launches it", async () => {
     const launched = await launch();
-    expect(launched).toMatchObject({ contract: 1, dataDir: expect.any(String) });
+    expect(launched).toMatchObject({
+      contract: 1,
+      dataDir: expect.any(String),
+    });
     expect(typeof launched.read).toBe("function");
     expect(typeof launched.update).toBe("function");
   });
@@ -281,7 +414,9 @@ describe("script and handle", () => {
   // @spec LBS-003
   it("LBS-003: owns the leaderboard script's data folder, beside its own", async () => {
     const launched = await launch();
-    expect(launched.dataDir).toBe(path.join(root, normalise(leaderboard.getScriptManifest().name)));
+    expect(launched.dataDir).toBe(
+      path.join(root, normalise(leaderboard.getScriptManifest().name)),
+    );
   });
 
   // @spec LBS-004
@@ -384,13 +519,16 @@ describe("calls", () => {
   });
 
   // @spec LBS-009
-  it.each(["read", "update"] as const)("LBS-009: %s with another folder throws and changes nothing", async (call) => {
-    const { [call]: fn } = await launch();
-    const other = path.join(root, "someone-else");
-    expect(() => fn(other, insert(1))).toThrow();
-    expect(fs.existsSync(other)).toBe(false);
-    expect(fs.existsSync(dataDir)).toBe(false);
-  });
+  it.each(["read", "update"] as const)(
+    "LBS-009: %s with another folder throws and changes nothing",
+    async (call) => {
+      const { [call]: fn } = await launch();
+      const other = path.join(root, "someone-else");
+      expect(() => fn(other, insert(1))).toThrow();
+      expect(fs.existsSync(other)).toBe(false);
+      expect(fs.existsSync(dataDir)).toBe(false);
+    },
+  );
 });
 
 describe("loading", () => {
@@ -436,13 +574,25 @@ describe("loading", () => {
   // @spec LBS-012
   it("LBS-012: imports points.json when there is no points.sqlite", async () => {
     fs.mkdirSync(dataDir, { recursive: true });
-    const old = { id: "json-1", userId: "id-amy", user: "Amy", at: NOW.toISOString(), points: 40, data: { type: "placement", place: 2 } };
-    fs.writeFileSync(path.join(dataDir, "points.json"), JSON.stringify({ version: 1, records: [old] }));
+    const old = {
+      id: "json-1",
+      userId: "id-amy",
+      user: "Amy",
+      at: NOW.toISOString(),
+      points: 40,
+      data: { type: "placement", place: 2 },
+    };
+    fs.writeFileSync(
+      path.join(dataDir, "points.json"),
+      JSON.stringify({ version: 1, records: [old] }),
+    );
     const { read } = await launch();
     expect(read(dataDir, pointsIn)).toEqual([40]);
     expect(savedPoints()).toEqual([40]);
     expect(fs.existsSync(path.join(dataDir, "points.json"))).toBe(false);
-    expect(fs.existsSync(path.join(dataDir, "points.json.imported"))).toBe(true);
+    expect(fs.existsSync(path.join(dataDir, "points.json.imported"))).toBe(
+      true,
+    );
   });
 
   // @spec LBS-012
@@ -452,7 +602,9 @@ describe("loading", () => {
     const { read } = await launch();
     expect(() => read(dataDir, countIn)).toThrow();
     expect(fs.existsSync(databaseFile())).toBe(false);
-    expect(fs.readFileSync(path.join(dataDir, "points.json"), "utf8")).toBe("{ not json");
+    expect(fs.readFileSync(path.join(dataDir, "points.json"), "utf8")).toBe(
+      "{ not json",
+    );
   });
 
   // @spec LBS-013
@@ -619,51 +771,77 @@ describe("page routes and access", () => {
   it("LBS-020: registers the overlay, its script and stylesheet and the data as GET routes under leaderboard", async () => {
     await launch();
     for (const route of ["", "overlay", "overlay.js", "overlay.css", "data"]) {
-      expect(registerCustomRoute).toHaveBeenCalledWith("leaderboard", route, "GET", expect.any(Function));
+      expect(registerCustomRoute).toHaveBeenCalledWith(
+        "leaderboard",
+        route,
+        "GET",
+        expect.any(Function),
+      );
     }
   });
 
   // @spec LBS-021
   it("LBS-021: logs an error naming a route Firebot refuses", async () => {
-    registerCustomRoute.mockImplementation((_prefix: string, route: string) => route !== "data");
+    registerCustomRoute.mockImplementation(
+      (_prefix: string, route: string) => route !== "data",
+    );
     await launch();
     expect(errorsLogged().join("\n")).toMatch(/data/);
   });
 
   // @spec LBS-022, WUI-009
-  it.each(["127.0.0.1", "::1", "::ffff:127.0.0.1"])("LBS-022: answers a request from %s", async (address) => {
-    seed([lurk("Amy", 10)]);
-    await launch();
-    for (const route of ROUTES) expect((await get(route, { address })).statusCode).toBe(200);
-  });
-
-  // @spec LBS-022, WUI-009
-  it.each(["192.168.1.20", "10.0.0.5", "::ffff:192.168.1.20", "fe80::1", undefined])(
-    "LBS-022: refuses a request from %s with a plain 403",
+  it.each(["127.0.0.1", "::1", "::ffff:127.0.0.1"])(
+    "LBS-022: answers a request from %s",
     async (address) => {
       seed([lurk("Amy", 10)]);
       await launch();
       for (const route of ROUTES) {
-        const res = await get(route, { address: address as string });
-        expect(res.statusCode).toBe(403);
-        expect(res.headers["content-type"]).toMatch(/^text\/plain/);
-        expect(res.body).not.toMatch(/Amy|10|ui-script|ui-style/);
+        expect((await get(route, { address })).statusCode).toBe(200);
       }
     },
   );
 
-  // @spec LBS-023, WUI-009
-  it.each(["localhost", "localhost:7472", "127.0.0.1", "127.0.0.1:7472", "[::1]", "[::1]:7472"])(
-    "LBS-023: answers a request with Host %s",
-    async (host) => {
-      seed([lurk("Amy", 10)]);
-      await launch();
-      expect((await get("data", { host })).statusCode).toBe(200);
-    },
-  );
+  // @spec LBS-022, WUI-009
+  it.each([
+    "192.168.1.20",
+    "10.0.0.5",
+    "::ffff:192.168.1.20",
+    "fe80::1",
+    undefined,
+  ])("LBS-022: refuses a request from %s with a plain 403", async (address) => {
+    seed([lurk("Amy", 10)]);
+    await launch();
+    for (const route of ROUTES) {
+      const res = await get(route, { address: address as string });
+      expect(res.statusCode).toBe(403);
+      expect(res.headers["content-type"]).toMatch(/^text\/plain/);
+      expect(res.body).not.toMatch(/Amy|10|ui-script|ui-style/);
+    }
+  });
 
   // @spec LBS-023, WUI-009
-  it.each(["evil.example", "evil.example:7472", "localhost.evil.example", "192.168.1.20:7472", "", undefined])(
+  it.each([
+    "localhost",
+    "localhost:7472",
+    "127.0.0.1",
+    "127.0.0.1:7472",
+    "[::1]",
+    "[::1]:7472",
+  ])("LBS-023: answers a request with Host %s", async (host) => {
+    seed([lurk("Amy", 10)]);
+    await launch();
+    expect((await get("data", { host })).statusCode).toBe(200);
+  });
+
+  // @spec LBS-023, WUI-009
+  it.each([
+    "evil.example",
+    "evil.example:7472",
+    "localhost.evil.example",
+    "192.168.1.20:7472",
+    "",
+    undefined,
+  ])(
     "LBS-023: refuses a request with Host %s with a plain 403",
     async (host) => {
       seed([lurk("Amy", 10)]);
@@ -684,7 +862,9 @@ describe("page routes and access", () => {
     const { mtimeMs } = fs.statSync(databaseFile());
     const launched = await launch();
     const update = vi.spyOn(launched, "update");
-    for (const route of ROUTES) await get(route);
+    for (const route of ROUTES) {
+      await get(route);
+    }
     vi.advanceTimersByTime(60_000);
     expect(update).not.toHaveBeenCalled();
     expect(fs.readFileSync(databaseFile()).equals(before)).toBe(true);
@@ -694,12 +874,24 @@ describe("page routes and access", () => {
   // @spec LBS-024, LBS-012
   it("LBS-024: a data request that is the first load imports points.json", async () => {
     fs.mkdirSync(dataDir, { recursive: true });
-    const old = { id: "json-1", userId: "id-amy", user: "Amy", at: NOW.toISOString(), points: 40, data: { type: "lurk" } };
-    fs.writeFileSync(path.join(dataDir, "points.json"), JSON.stringify({ version: 1, records: [old] }));
+    const old = {
+      id: "json-1",
+      userId: "id-amy",
+      user: "Amy",
+      at: NOW.toISOString(),
+      points: 40,
+      data: { type: "lurk" },
+    };
+    fs.writeFileSync(
+      path.join(dataDir, "points.json"),
+      JSON.stringify({ version: 1, records: [old] }),
+    );
     await launch();
     expect(rowIn(await data(), "allTime", "Amy")?.score).toBe(40);
     expect(savedPoints()).toEqual([40]);
-    expect(fs.existsSync(path.join(dataDir, "points.json.imported"))).toBe(true);
+    expect(fs.existsSync(path.join(dataDir, "points.json.imported"))).toBe(
+      true,
+    );
   });
 
   // @spec LBS-025
@@ -739,7 +931,10 @@ describe("ranking", () => {
       record("Amelia", 0, { type: "lurk" }, new Date(2026, 6, 14), "id-amy"),
     ]);
     await launch();
-    const names = (await data()).allTime.rows.map((r: Viewer) => [r.name, r.score]);
+    const names = (await data()).allTime.rows.map((r: Viewer) => [
+      r.name,
+      r.score,
+    ]);
     expect(names).toEqual([
       ["Amelia", 500],
       ["Bob", 500],
@@ -798,7 +993,9 @@ describe("columns", () => {
 
   // @spec LBS-033
   it("LBS-033: lists every viewer in the period, best first", async () => {
-    const many = Array.from({ length: 12 }, (_, i) => lurk(`Viewer${String(i).padStart(2, "0")}`, 100 - i));
+    const many = Array.from({ length: 12 }, (_, i) =>
+      lurk(`Viewer${String(i).padStart(2, "0")}`, 100 - i),
+    );
     seed(many);
     await launch();
     const rows = (await data()).allTime.rows as Viewer[];
@@ -824,21 +1021,39 @@ describe("columns", () => {
     ]);
     await launch();
     const all = (await data()).allTime;
-    expect(all.titles).toEqual(["Placements", "Chat", "Lurk", "Fishing", "Quiz", "Streaks", "Support"]);
-    expect(rowIn(await data(), "allTime", "Amy")?.columns).toEqual([300, 150, 10, 20, 3000, 70, 365]);
+    expect(all.titles).toEqual([
+      "Placements",
+      "Chat",
+      "Lurk",
+      "Fishing",
+      "Quiz",
+      "Streaks",
+      "Support",
+    ]);
+    expect(rowIn(await data(), "allTime", "Amy")?.columns).toEqual([
+      300, 150, 10, 20, 3000, 70, 365,
+    ]);
     expect(rowIn(await data(), "allTime", "Amy")?.score).toBe(3915);
   });
 
   // @spec LBS-035, LBS-036
   it("LBS-035: adds an Other column only when someone in the period has another type", async () => {
-    seed([lurk("Amy", 10), record("Amy", 40, { type: "trivia" }), record("Bob", 30, { type: "trivia" }, JUNE), lurk("Bob", 5)]);
+    seed([
+      lurk("Amy", 10),
+      record("Amy", 40, { type: "trivia" }),
+      record("Bob", 30, { type: "trivia" }, JUNE),
+      lurk("Bob", 5),
+    ]);
     await launch();
     const both = await data();
     expect(both.allTime.titles).toContain("Other");
     expect(rowIn(both, "allTime", "Amy")?.columns.at(-1)).toBe(40);
     expect(rowIn(both, "allTime", "Bob")?.columns.at(-1)).toBe(30);
     expect(both.month.titles).toContain("Other"); // Amy's trivia is this month
-    seed([lurk("Amy", 10), record("Bob", 30, { type: "trivia" }, JUNE)], new Date(2026, 4, 1));
+    seed(
+      [lurk("Amy", 10), record("Bob", 30, { type: "trivia" }, JUNE)],
+      new Date(2026, 4, 1),
+    );
     expect((await data()).month.titles).not.toContain("Other");
   });
 
@@ -868,8 +1083,12 @@ describe("serving the interface", () => {
     const res = await get("app:");
     expect(res.headers["content-type"]).toMatch(/^text\/html/);
     expect(res.body).toMatch(/^\s*<!doctype html>/i);
-    expect(res.body).toMatch(/<link[^>]+href="\/integrations\/stream-scripts\/app\.css\?v=[^"]+"/);
-    expect(res.body).toMatch(/<script src="\/integrations\/stream-scripts\/app\.js\?v=[^"]+"><\/script>/);
+    expect(res.body).toMatch(
+      /<link[^>]+href="\/integrations\/stream-scripts\/app\.css\?v=[^"]+"/,
+    );
+    expect(res.body).toMatch(
+      /<script src="\/integrations\/stream-scripts\/app\.js\?v=[^"]+"><\/script>/,
+    );
     expect(res.body).not.toMatch(/<script>|\son[a-z]+=|<style/i);
     expect(res.body).not.toMatch(/Amy/);
   });
@@ -903,26 +1122,34 @@ describe("serving the interface", () => {
     const res = await get("data");
     expect(res.headers["content-type"]).toMatch(/^application\/json/);
     expect(res.headers["cache-control"]).toMatch(/no-store/);
-    expect(JSON.parse(res.body).allTime.rows[0]).toMatchObject({ name: "Amy", score: 10 });
+    expect(JSON.parse(res.body).allTime.rows[0]).toMatchObject({
+      name: "Amy",
+      score: 10,
+    });
   });
 
   // @spec WUI-010
-  it.each(ROUTES)("WUI-010: %s allows only this server's own script, style, data and fonts", async (route) => {
-    await launch();
-    const res = await get(route);
-    const policy = Object.fromEntries(
-      (res.headers["content-security-policy"] ?? "")
-        .split(";")
-        .map((part) => part.trim().split(/\s+/))
-        .filter(([directive]) => directive)
-        .map(([directive, ...sources]) => [directive, sources]),
-    );
-    expect(policy["default-src"]).toEqual(["'none'"]);
-    expect(policy["script-src"]).toEqual(["'self'"]);
-    expect(policy["style-src"]).toEqual(["'self'"]);
-    expect(policy["connect-src"]).toEqual(["'self'"]);
-    expect(Object.values(policy).flat().join(" ")).not.toMatch(/unsafe|https?:|\*/);
-  });
+  it.each(ROUTES)(
+    "WUI-010: %s allows only this server's own script, style, data and fonts",
+    async (route) => {
+      await launch();
+      const res = await get(route);
+      const policy = Object.fromEntries(
+        (res.headers["content-security-policy"] ?? "")
+          .split(";")
+          .map((part) => part.trim().split(/\s+/))
+          .filter(([directive]) => directive)
+          .map(([directive, ...sources]) => [directive, sources]),
+      );
+      expect(policy["default-src"]).toEqual(["'none'"]);
+      expect(policy["script-src"]).toEqual(["'self'"]);
+      expect(policy["style-src"]).toEqual(["'self'"]);
+      expect(policy["connect-src"]).toEqual(["'self'"]);
+      expect(Object.values(policy).flat().join(" ")).not.toMatch(
+        /unsafe|https?:|\*/,
+      );
+    },
+  );
 });
 
 describe("one application", () => {
@@ -933,15 +1160,29 @@ describe("one application", () => {
   // @spec WUI-025
   it("WUI-025: registers the application's shell, files and sections under stream-scripts", async () => {
     await launch();
-    for (const route of ["", "app.js", "app.css", "quiz", "settings", "{*page}"]) {
-      expect(registerCustomRoute).toHaveBeenCalledWith("stream-scripts", route, "GET", expect.any(Function));
+    for (const route of [
+      "",
+      "app.js",
+      "app.css",
+      "quiz",
+      "settings",
+      "{*page}",
+    ]) {
+      expect(registerCustomRoute).toHaveBeenCalledWith(
+        "stream-scripts",
+        route,
+        "GET",
+        expect.any(Function),
+      );
     }
   });
 
   // @spec WUI-025
   it("WUI-025: registers the wildcard after the files, so it never takes one", async () => {
     await launch();
-    const order = registerCustomRoute.mock.calls.filter(([prefix]) => prefix === "stream-scripts").map(([, route]) => route);
+    const order = registerCustomRoute.mock.calls
+      .filter(([prefix]) => prefix === "stream-scripts")
+      .map(([, route]) => route);
     expect(order.at(-1)).toBe("{*page}");
     expect(order.indexOf("app.js")).toBeLessThan(order.indexOf("{*page}"));
   });
@@ -956,12 +1197,15 @@ describe("one application", () => {
   });
 
   // @spec WUI-025, WUI-009
-  it.each([{ address: "192.168.1.20" }, { host: "evil.example" }])("WUI-025: refuses the former page address to %o with a plain 403", async (options) => {
-    await launch();
-    const res = await get("", options);
-    expect(res.statusCode).toBe(403);
-    expect(res.headers.location).toBeUndefined();
-  });
+  it.each([{ address: "192.168.1.20" }, { host: "evil.example" }])(
+    "WUI-025: refuses the former page address to %o with a plain 403",
+    async (options) => {
+      await launch();
+      const res = await get("", options);
+      expect(res.statusCode).toBe(403);
+      expect(res.headers.location).toBeUndefined();
+    },
+  );
 
   // @spec WUI-029
   it("WUI-029: answers the same shell for every section and any path below the application", async () => {
@@ -978,14 +1222,17 @@ describe("one application", () => {
   // @spec WUI-029
   it("WUI-029: still opens the known sections when Firebot refuses the wildcard", async () => {
     const real = registerCustomRoute.getMockImplementation()!;
-    registerCustomRoute.mockImplementation((prefix: string, route: string, method: string, callback: never) =>
-      route === "{*page}" ? false : real(prefix, route, method, callback),
+    registerCustomRoute.mockImplementation(
+      (prefix: string, route: string, method: string, callback: never) =>
+        route === "{*page}" ? false : real(prefix, route, method, callback),
     );
     await launch();
     expect((await get("app:quiz")).statusCode).toBe(200);
     expect((await get("app:settings")).statusCode).toBe(200);
     expect(errorsLogged()).toEqual([]);
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/wildcard|later sections/i));
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/wildcard|later sections/i),
+    );
   });
 
   // @spec WUI-024
@@ -999,11 +1246,22 @@ describe("one application", () => {
   // @spec WUI-030
   it("WUI-030: registers one Stream Scripts sidebar page that shows the application", async () => {
     const registerUIExtension = vi.fn();
-    await service.run({ scriptDataDir: serviceDir, modules: { logger, httpServer: { registerCustomRoute }, uiExtensionManager: { registerUIExtension } } } as never);
+    await service.run({
+      scriptDataDir: serviceDir,
+      modules: {
+        logger,
+        httpServer: { registerCustomRoute },
+        uiExtensionManager: { registerUIExtension },
+      },
+    } as never);
     expect(registerUIExtension).toHaveBeenCalledTimes(1);
     const [extension] = registerUIExtension.mock.calls[0];
     expect(extension.pages).toHaveLength(1);
-    expect(extension.pages[0]).toMatchObject({ name: "Stream Scripts", type: "iframe", url: "http://localhost:7472/integrations/stream-scripts/" });
+    expect(extension.pages[0]).toMatchObject({
+      name: "Stream Scripts",
+      type: "iframe",
+      url: "http://localhost:7472/integrations/stream-scripts/",
+    });
     expect(extension.pages[0].icon).toMatch(/^fa-/);
   });
 
@@ -1049,7 +1307,12 @@ describe("placement rewards", () => {
         logger,
         httpServer: { registerCustomRoute },
         eventManager: { on },
-        twitchApi: { channelRewards: { getCustomChannelRewards: vi.fn(), updateCustomChannelReward: vi.fn() } },
+        twitchApi: {
+          channelRewards: {
+            getCustomChannelRewards: vi.fn(),
+            updateCustomChannelReward: vi.fn(),
+          },
+        },
       },
     } as never);
     expect(on).toHaveBeenCalledWith("event-triggered", expect.any(Function));
@@ -1067,12 +1330,23 @@ describe("placement reward settings routes", () => {
     options: { address?: string; host?: string; origin?: string | null } = {},
   ): Promise<FakeResponse> {
     const handler = posts.get("placement");
-    if (!handler) throw new Error("No POST placement route was registered.");
+    if (!handler) {
+      throw new Error("No POST placement route was registered.");
+    }
     const res = fakeResponse();
-    const headers: Record<string, string> = { host: options.host ?? "localhost:7472" };
-    if (options.origin !== null) headers.origin = options.origin ?? SAME;
+    const headers: Record<string, string> = {
+      host: options.host ?? "localhost:7472",
+    };
+    if (options.origin !== null) {
+      headers.origin = options.origin ?? SAME;
+    }
     await handler(
-      { method: "POST", headers, body: form, socket: { remoteAddress: options.address ?? "127.0.0.1" } },
+      {
+        method: "POST",
+        headers,
+        body: form,
+        socket: { remoteAddress: options.address ?? "127.0.0.1" },
+      },
       res,
     );
     return res;
@@ -1081,18 +1355,32 @@ describe("placement reward settings routes", () => {
   const rewardApi = () => {
     const update = vi.fn(async () => true);
     const reward = {
-      id: "r1", title: "First?", cost: 100, isEnabled: true, isPaused: false, shouldRedemptionsSkipRequestQueue: true,
-      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 }, maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
+      id: "r1",
+      title: "First?",
+      cost: 100,
+      isEnabled: true,
+      isPaused: false,
+      shouldRedemptionsSkipRequestQueue: true,
+      maxPerStreamSetting: { isEnabled: true, maxPerStream: 10 },
+      maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
     };
     const list = vi.fn(async () => [reward]);
     return { update, list, reward };
   };
 
   async function launchWith(extra: Record<string, unknown> = {}) {
-    await service.run({ scriptDataDir: serviceDir, modules: { logger, httpServer: { registerCustomRoute }, ...extra } } as never);
+    await service.run({
+      scriptDataDir: serviceDir,
+      modules: { logger, httpServer: { registerCustomRoute }, ...extra },
+    } as never);
   }
 
-  const valid = { enabled: "on", title: "First?", cost: "250", places: "7" };
+  const valid = {
+    enabled: "on",
+    title: "First?",
+    cost: "250",
+    places: "7",
+  };
 
   // @spec LBR-019
   it("LBR-019: registers a GET and a POST route named placement", async () => {
@@ -1106,20 +1394,46 @@ describe("placement reward settings routes", () => {
     await launchWith();
     const res = await get("placement" as never);
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ enabled: false, title: "First?", cost: 100, places: 10, available: false });
+    expect(JSON.parse(res.body)).toEqual({
+      enabled: false,
+      title: "First?",
+      cost: 100,
+      places: 10,
+      available: false,
+    });
   });
 
   // @spec LBR-020
   it("LBR-020: says rewards are available when Firebot offers the rewards API, and carries over a file that exists", async () => {
     fs.mkdirSync(serviceDir, { recursive: true });
-    fs.writeFileSync(settingsFile(), JSON.stringify({ enabled: true, title: "Early", cost: 300, places: 4 }));
+    fs.writeFileSync(
+      settingsFile(),
+      JSON.stringify({
+        enabled: true,
+        title: "Early",
+        cost: 300,
+        places: 4,
+      }),
+    );
     const { update, list } = rewardApi();
     await launchWith({
       eventManager: { on: vi.fn() },
-      twitchApi: { streams: { getStreamersCurrentStream: async () => null }, channelRewards: { getCustomChannelRewards: list, updateCustomChannelReward: update } },
+      twitchApi: {
+        streams: { getStreamersCurrentStream: async () => null },
+        channelRewards: {
+          getCustomChannelRewards: list,
+          updateCustomChannelReward: update,
+        },
+      },
     });
     const res = await get("placement" as never);
-    expect(JSON.parse(res.body)).toEqual({ enabled: true, title: "Early", cost: 300, places: 4, available: true });
+    expect(JSON.parse(res.body)).toEqual({
+      enabled: true,
+      title: "Early",
+      cost: 300,
+      places: 4,
+      available: true,
+    });
   });
 
   // @spec LBR-021
@@ -1128,17 +1442,22 @@ describe("placement reward settings routes", () => {
     ["a host that is not this machine", { host: "example.com" }],
     ["no origin", { origin: null }],
     ["another site as its origin", { origin: "http://evil.example" }],
-  ])("LBR-021: refuses a POST from %s and writes nothing", async (_name, options) => {
-    await launchWith();
-    const res = await post(valid, options);
-    expect(res.statusCode).toBe(403);
-    expect(fs.existsSync(settingsFile())).toBe(false);
-  });
+  ])(
+    "LBR-021: refuses a POST from %s and writes nothing",
+    async (_name, options) => {
+      await launchWith();
+      const res = await post(valid, options);
+      expect(res.statusCode).toBe(403);
+      expect(fs.existsSync(settingsFile())).toBe(false);
+    },
+  );
 
   // @spec LBR-021
   it("LBR-021: refuses a GET from a remote address", async () => {
     await launchWith();
-    expect((await get("placement" as never, { address: "203.0.113.5" })).statusCode).toBe(403);
+    expect(
+      (await get("placement" as never, { address: "203.0.113.5" })).statusCode,
+    ).toBe(403);
   });
 
   // @spec LBR-022
@@ -1150,30 +1469,49 @@ describe("placement reward settings routes", () => {
     ["a fractional cost", { cost: "1.5" }],
     ["places of zero", { places: "0" }],
     ["places over 1000", { places: "1001" }],
-  ])("LBR-022: refuses %s with a message and writes nothing", async (_name, change) => {
-    await launchWith();
-    const res = await post({ ...valid, ...change });
-    expect(res.statusCode).toBe(400);
-    expect(JSON.parse(res.body).error).toEqual(expect.any(String));
-    expect(fs.existsSync(settingsFile())).toBe(false);
-  });
+  ])(
+    "LBR-022: refuses %s with a message and writes nothing",
+    async (_name, change) => {
+      await launchWith();
+      const res = await post({ ...valid, ...change });
+      expect(res.statusCode).toBe(400);
+      expect(JSON.parse(res.body).error).toEqual(expect.any(String));
+      expect(fs.existsSync(settingsFile())).toBe(false);
+    },
+  );
 
   // @spec LBR-023
   it("LBR-023: writes the four settings, replacing the file, and answers them", async () => {
     fs.mkdirSync(serviceDir, { recursive: true });
-    fs.writeFileSync(settingsFile(), JSON.stringify({ enabled: false, titles: ["old"], extra: 1 }));
+    fs.writeFileSync(
+      settingsFile(),
+      JSON.stringify({ enabled: false, titles: ["old"], extra: 1 }),
+    );
     await launchWith();
     const res = await post(valid);
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ enabled: true, title: "First?", cost: 250, places: 7, available: false });
-    expect(JSON.parse(fs.readFileSync(settingsFile(), "utf8"))).toEqual({ enabled: true, title: "First?", cost: 250, places: 7 });
+    expect(JSON.parse(res.body)).toEqual({
+      enabled: true,
+      title: "First?",
+      cost: 250,
+      places: 7,
+      available: false,
+    });
+    expect(JSON.parse(fs.readFileSync(settingsFile(), "utf8"))).toEqual({
+      enabled: true,
+      title: "First?",
+      cost: 250,
+      places: 7,
+    });
   });
 
   // @spec LBR-023
   it("LBR-023: saves the switch off when it is left out of the form", async () => {
     await launchWith();
     await post({ title: "First?", cost: "100", places: "10" });
-    expect(JSON.parse(fs.readFileSync(settingsFile(), "utf8")).enabled).toBe(false);
+    expect(JSON.parse(fs.readFileSync(settingsFile(), "utf8")).enabled).toBe(
+      false,
+    );
   });
 
   // @spec LBR-024
@@ -1192,10 +1530,20 @@ describe("placement reward settings routes", () => {
     reward.isEnabled = false;
     await launchWith({
       eventManager: { on: vi.fn() },
-      twitchApi: { streams: { getStreamersCurrentStream: async () => ({}) }, channelRewards: { getCustomChannelRewards: list, updateCustomChannelReward: update } },
+      twitchApi: {
+        streams: { getStreamersCurrentStream: async () => ({}) },
+        channelRewards: {
+          getCustomChannelRewards: list,
+          updateCustomChannelReward: update,
+        },
+      },
     });
     await post({ ...valid, cost: "100", places: "10" });
-    await vi.waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ isEnabled: true })));
+    await vi.waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ isEnabled: true }),
+      ),
+    );
   });
 
   // @spec LBR-026
@@ -1203,9 +1551,19 @@ describe("placement reward settings routes", () => {
     const { update, list } = rewardApi();
     await launchWith({
       eventManager: { on: vi.fn() },
-      twitchApi: { streams: { getStreamersCurrentStream: async () => ({}) }, channelRewards: { getCustomChannelRewards: list, updateCustomChannelReward: update } },
+      twitchApi: {
+        streams: { getStreamersCurrentStream: async () => ({}) },
+        channelRewards: {
+          getCustomChannelRewards: list,
+          updateCustomChannelReward: update,
+        },
+      },
     });
     await post({ title: "First?", cost: "100", places: "10" });
-    await vi.waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ isEnabled: false })));
+    await vi.waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ isEnabled: false }),
+      ),
+    );
   });
 });

@@ -38,7 +38,11 @@ function sorted(viewers: Viewer[]): Viewer[] {
 }
 
 function bestFirst(viewers: Viewer[]): RankedViewer[] {
-  return sorted(viewers).map(({ userId, name, score }) => ({ userId, name, score }));
+  return sorted(viewers).map(({ userId, name, score }) => ({
+    userId,
+    name,
+    score,
+  }));
 }
 
 // Every viewer in the records, best first.
@@ -48,12 +52,20 @@ export function rankAll(records: PointRecord[]): RankedViewer[] {
   for (const { userId, user, at, points, data } of records) {
     let viewer = viewers.get(userId);
     if (!viewer) {
-      viewer = { userId, name: user, score: 0, places: [0, 0, 0], latest: -Infinity };
+      viewer = {
+        userId,
+        name: user,
+        score: 0,
+        places: [0, 0, 0],
+        latest: -Infinity,
+      };
       viewers.set(userId, viewer);
     }
     viewer.score += points;
     if (data.type === "placement") {
-      if ((data.place as number) <= 3) viewer.places[(data.place as number) - 1] += 1;
+      if ((data.place as number) <= 3) {
+        viewer.places[(data.place as number) - 1] += 1;
+      }
     }
     const time = Date.parse(at);
     if (time >= viewer.latest) {
@@ -73,7 +85,10 @@ const placements = (place: number) =>
 // are compared as instants, since text in different ISO 8601 forms does not sort by time. With
 // one max() in the query, SQLite takes `user` from the row that has it: the viewer's latest name.
 // @spec LB-008, LB-009, LB-010, LB-055
-export function standings(db: Database, between?: [number, number]): Standing[] {
+export function standings(
+  db: Database,
+  between?: [number, number],
+): Standing[] {
   return rankedViewers(db, between)
     .slice(0, SHOWN)
     .map(({ name, score }) => ({ name, score }));
@@ -81,7 +96,10 @@ export function standings(db: Database, between?: [number, number]): Standing[] 
 
 // Every viewer with records in the span (or ever), best first, with their placements.
 // @spec LB-008, LB-009, LB-010, LBS-043
-export function rankedViewers(db: Database, between?: [number, number]): PlacedViewer[] {
+export function rankedViewers(
+  db: Database,
+  between?: [number, number],
+): PlacedViewer[] {
   // Registered each time, as saving the database forgets it.
   db.create_function("instant", (at: string) => Date.parse(at));
   db.exec(KNOWN_BOTS_SCHEMA);
@@ -91,12 +109,19 @@ export function rankedViewers(db: Database, between?: [number, number]): PlacedV
        FROM points WHERE user_id NOT IN (SELECT user_id FROM known_bots) ${between ? "AND instant(at) >= ? AND instant(at) < ?" : ""} GROUP BY user_id`,
       between,
     )[0]?.values ?? [];
-  const viewers = rows.map(([userId, user, latest, score, first, second, third]) => ({
-    userId: userId as string,
-    name: user as string,
-    score: score as number,
-    places: [first, second, third] as Viewer["places"],
-    latest: latest as number,
+  const viewers = rows.map(
+    ([userId, user, latest, score, first, second, third]) => ({
+      userId: userId as string,
+      name: user as string,
+      score: score as number,
+      places: [first, second, third] as Viewer["places"],
+      latest: latest as number,
+    }),
+  );
+  return sorted(viewers).map(({ userId, name, score, places }) => ({
+    userId,
+    name,
+    score,
+    places,
   }));
-  return sorted(viewers).map(({ userId, name, score, places }) => ({ userId, name, score, places }));
 }

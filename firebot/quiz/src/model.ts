@@ -63,10 +63,17 @@ export interface Deps {
   // Whether the leaderboard service is there to record points.
   ready(): boolean;
   // Records the points; false when the service could not.
-  award(winner: { userId: string; user: string }, points: number, data: Record<string, unknown>): boolean;
+  award(
+    winner: { userId: string; user: string },
+    points: number,
+    data: Record<string, unknown>,
+  ): boolean;
   setRewardsPaused(paused: boolean): void;
   // A question from the trivia service, never one in `asked`.
-  serviceQuestion(wanted: { stars?: number; category?: string }, asked: Set<string>): Promise<Question | undefined>;
+  serviceQuestion(
+    wanted: { stars?: number; category?: string },
+    asked: Set<string>,
+  ): Promise<Question | undefined>;
   serviceCategories(): string[];
   // Fetches the service's categories when they are not loaded yet.
   loadCategories?(): Promise<void>;

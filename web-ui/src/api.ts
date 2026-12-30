@@ -55,7 +55,12 @@ export interface QuizSettings {
 }
 
 export interface QuizPageData {
-  open: { question: string; answer: string; category: string; stars: number } | null;
+  open: {
+    question: string;
+    answer: string;
+    category: string;
+    stars: number;
+  } | null;
   winners: { user: string; points: number; stars: number }[];
   questions: QuizQuestion[];
   settings: QuizSettings;
@@ -90,11 +95,21 @@ export interface PracticeState {
   time: number;
   viewers: PracticeViewer[];
   chat: PracticeChatLine[];
-  reward: { enabled: boolean; title: string; cost: number; places: number; taken: { name: string; place: number; points: number }[] };
-  quiz?: { rewards: { id: string; name: string; stars: number }[]; open?: { question: string; stars: number; category: string } };
+  reward: {
+    enabled: boolean;
+    title: string;
+    cost: number;
+    places: number;
+    taken: { name: string; place: number; points: number }[];
+  };
+  quiz?: {
+    rewards: { id: string; name: string; stars: number }[];
+    open?: { question: string; stars: number; category: string };
+  };
 }
 
-export type PracticeResult = { ok: true; points: number; place?: number } | { ok: false; error: string };
+export type PracticeResult =
+  { ok: true; points: number; place?: number } | { ok: false; error: string };
 
 export interface PracticeAnswer {
   active: boolean;

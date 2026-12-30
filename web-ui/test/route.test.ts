@@ -16,15 +16,26 @@ describe("which section an address names", () => {
     expect(sectionOf(path)).toBe(section);
   });
 
-  it.each([`${BASE}/nowhere`, `${BASE}/quiz/extra`, `${BASE}/Quiz`, "/", "/integrations/quiz", "/integrations/leaderboard/"])(
-    "WUI-022: opens Standings for %s",
-    (path) => {
-      expect(sectionOf(path)).toBe("standings");
-    },
-  );
+  it.each([
+    `${BASE}/nowhere`,
+    `${BASE}/quiz/extra`,
+    `${BASE}/Quiz`,
+    "/",
+    "/integrations/quiz",
+    "/integrations/leaderboard/",
+  ])("WUI-022: opens Standings for %s", (path) => {
+    expect(sectionOf(path)).toBe("standings");
+  });
 
   it("WUI-022: gives each section the path that opens it again", () => {
-    for (const section of ["standings", "quiz", "practice", "settings"] as const) expect(sectionOf(pathOf(section))).toBe(section);
+    for (const section of [
+      "standings",
+      "quiz",
+      "practice",
+      "settings",
+    ] as const) {
+      expect(sectionOf(pathOf(section))).toBe(section);
+    }
     expect(pathOf("standings")).toBe(`${BASE}/`);
     expect(pathOf("quiz")).toBe(`${BASE}/quiz`);
     expect(pathOf("settings")).toBe(`${BASE}/settings`);

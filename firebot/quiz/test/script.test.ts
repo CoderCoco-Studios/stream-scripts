@@ -3,9 +3,17 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getDefaultParameters, getScriptManifest, run, stop, type QuizModules } from "../src/quiz";
+import {
+  getDefaultParameters,
+  getScriptManifest,
+  run,
+  stop,
+  type QuizModules,
+} from "../src/quiz";
 
-vi.mock("../src/assets", () => ({ PAGE_ASSETS: { js: "ui-script", css: "ui-style" } }));
+vi.mock("../src/assets", () => ({
+  PAGE_ASSETS: { js: "ui-script", css: "ui-style" },
+}));
 
 const SERVICE = Symbol.for("stream-scripts.leaderboard.service");
 const MINUTE = 60 * 1000;
@@ -19,25 +27,54 @@ let pageRoutes: string[];
 function modules(): QuizModules {
   return {
     logger: { error: vi.fn() },
-    eventManager: { on: (_name, listener) => void (handler = listener as never), off: vi.fn() },
+    eventManager: {
+      on: (_name, listener) => void (handler = listener as never),
+      off: vi.fn(),
+    },
     twitchApi: {
-      chat: { sendChatMessage: async (message: string) => void said.push(message) },
+      chat: {
+        sendChatMessage: async (message: string) => void said.push(message),
+      },
       streams: { getStreamersCurrentStream: async () => ({}) },
       channelRewards: {
-        createCustomChannelReward: async (reward) => ({ ...reward, id: "made" }),
-        updateCustomChannelReward: async (reward) => (updates.push({ ...reward }), true),
+        createCustomChannelReward: async (reward) => ({
+          ...reward,
+          id: "made",
+        }),
+        updateCustomChannelReward: async (reward) => (
+          updates.push({ ...reward }),
+          true
+        ),
         deleteCustomChannelReward: async () => true,
       },
     },
-    restrictionManager: { runRestrictionPredicates: async (_t, _r) => ({ success: false }) },
-    httpServer: { registerCustomRoute: (prefix, route, method) => (pageRoutes.push(`${method} ${prefix}/${route}`), true) },
+    restrictionManager: {
+      runRestrictionPredicates: async (_t, _r) => ({ success: false }),
+    },
+    httpServer: {
+      registerCustomRoute: (prefix, route, method) => (
+        pageRoutes.push(`${method} ${prefix}/${route}`),
+        true
+      ),
+    },
   };
 }
 
-const chat = (username: string, text: string, extra: Record<string, unknown> = {}) => ({
+const chat = (
+  username: string,
+  text: string,
+  extra: Record<string, unknown> = {},
+) => ({
   source: { id: "twitch" },
   event: { id: "chat-message" },
-  meta: { userId: `id-${username}`, username, userDisplayName: username, messageText: text, chatMessage: {}, ...extra },
+  meta: {
+    userId: `id-${username}`,
+    username,
+    userDisplayName: username,
+    messageText: text,
+    chatMessage: {},
+    ...extra,
+  },
 });
 
 beforeEach(() => {
@@ -51,13 +88,34 @@ beforeEach(() => {
   (globalThis as Record<symbol, unknown>)[SERVICE] = {
     contract: 1,
     dataDir: "/service",
-    update: (_dir: string, fn: (db: { run: (...args: unknown[]) => void }) => unknown) => fn({ run: (...args) => void inserted.push(args) }),
+    update: (
+      _dir: string,
+      fn: (db: { run: (...args: unknown[]) => void }) => unknown,
+    ) => fn({ run: (...args) => void inserted.push(args) }),
   };
   fs.writeFileSync(
     path.join(dir, "quiz.json"),
     JSON.stringify({
-      settings: { serviceOn: false, rewards: [{ id: "r1", name: "Quiz", cost: 500, stars: 2 }] },
-      questions: [{ id: "q1", question: "Who sang Hey Jude?", answer: "The Beatles", category: "Music", stars: 3 }],
+      settings: {
+        serviceOn: false,
+        rewards: [
+          {
+            id: "r1",
+            name: "Quiz",
+            cost: 500,
+            stars: 2,
+          },
+        ],
+      },
+      questions: [
+        {
+          id: "q1",
+          question: "Who sang Hey Jude?",
+          answer: "The Beatles",
+          category: "Music",
+          stars: 3,
+        },
+      ],
     }),
   );
 });
@@ -71,7 +129,10 @@ afterEach(() => {
 describe("the script", () => {
   // @spec QZ-001
   it("is a startup script named Quiz with no parameters", () => {
-    expect(getScriptManifest()).toMatchObject({ name: "Quiz", startupOnly: true });
+    expect(getScriptManifest()).toMatchObject({
+      name: "Quiz",
+      startupOnly: true,
+    });
     expect(getDefaultParameters()).toEqual({});
   });
 
@@ -101,7 +162,10 @@ describe("the script", () => {
     expect(params.slice(1, 3)).toEqual(["id-bob", "bob"]);
     expect(params[5]).toBe("quiz");
     expect(params[4]).toBeGreaterThan(2900);
-    expect(JSON.parse(String(params[6]))).toMatchObject({ type: "quiz", stars: 3 });
+    expect(JSON.parse(String(params[6]))).toMatchObject({
+      type: "quiz",
+      stars: 3,
+    });
   });
 
   // @spec LOG-005, LOG-008, QZ-059, LOG-010
@@ -110,7 +174,10 @@ describe("the script", () => {
     const own = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-log-"));
     const scriptDir = path.join(own, "script-data", "quiz");
     fs.mkdirSync(scriptDir, { recursive: true });
-    fs.copyFileSync(path.join(dir, "quiz.json"), path.join(scriptDir, "quiz.json"));
+    fs.copyFileSync(
+      path.join(dir, "quiz.json"),
+      path.join(scriptDir, "quiz.json"),
+    );
     await run({ scriptDataDir: scriptDir, modules: modules() });
     await vi.advanceTimersByTimeAsync(39 * MINUTE);
     handler(chat("alice", "hello"));
@@ -118,11 +185,18 @@ describe("the script", () => {
     handler(chat("bobthewinner", "the beatles"));
     await vi.advanceTimersByTimeAsync(1000);
     const folder = path.join(own, "script-data", "stream-scripts-logs");
-    const lines = fs.readdirSync(folder).flatMap((name) => fs.readFileSync(path.join(folder, name), "utf8").split("\n")).filter((l) => l.includes("[quiz]"));
+    const lines = fs
+      .readdirSync(folder)
+      .flatMap((name) =>
+        fs.readFileSync(path.join(folder, name), "utf8").split("\n"),
+      )
+      .filter((l) => l.includes("[quiz]"));
     const text = lines.join("\n");
     expect(text).toMatch(/\[INFO\] \[quiz\] version \S+ started/);
     expect(text).toMatch(/round started: stars=3 category=Music source=own/);
-    expect(text).toMatch(/points recorded: kind=quiz points=\d+ stars=3 category=Music seconds=\d+/);
+    expect(text).toMatch(
+      /points recorded: kind=quiz points=\d+ stars=3 category=Music seconds=\d+/,
+    );
     expect(text).toMatch(/round ended: answered in \d+s/);
     expect(text).not.toMatch(/bobthewinner|alice|id-bob/);
     fs.rmSync(own, { recursive: true, force: true });
@@ -130,7 +204,11 @@ describe("the script", () => {
 
   // @spec QZ-018
   it("does not check the streamer's or the bot's messages as answers", async () => {
-    await run({ scriptDataDir: dir, modules: modules(), firebot: { accounts: { streamer: { userId: "id-streamer" } } } });
+    await run({
+      scriptDataDir: dir,
+      modules: modules(),
+      firebot: { accounts: { streamer: { userId: "id-streamer" } } },
+    });
     await vi.advanceTimersByTimeAsync(39 * MINUTE);
     handler(chat("alice", "hello"));
     await vi.advanceTimersByTimeAsync(MINUTE + 10_000);
@@ -143,7 +221,9 @@ describe("the script", () => {
   // @spec QZ-018
   it("does not let a Known Bot win", async () => {
     const mods = modules();
-    mods.restrictionManager!.runRestrictionPredicates = async () => ({ success: true });
+    mods.restrictionManager!.runRestrictionPredicates = async () => ({
+      success: true,
+    });
     await run({ scriptDataDir: dir, modules: mods });
     await vi.advanceTimersByTimeAsync(39 * MINUTE);
     handler(chat("alice", "hello"));
@@ -155,7 +235,10 @@ describe("the script", () => {
 
   // @spec QZ-018
   it("treats a Known Bot check that fails or gives no result as barred", async () => {
-    for (const check of [async () => Promise.reject(new Error("down")), async () => undefined]) {
+    for (const check of [
+      async () => Promise.reject(new Error("down")),
+      async () => undefined,
+    ]) {
       inserted.length = 0;
       const mods = modules();
       mods.restrictionManager!.runRestrictionPredicates = check as never;
@@ -174,11 +257,26 @@ describe("the script", () => {
   it("does not let a stopped run save over the data after its reward request finishes", async () => {
     fs.writeFileSync(
       path.join(dir, "quiz.json"),
-      JSON.stringify({ settings: { serviceOn: false, rewards: [{ key: "k1", name: "Quiz", cost: 500, stars: 2 }] }, questions: [] }),
+      JSON.stringify({
+        settings: {
+          serviceOn: false,
+          rewards: [
+            {
+              key: "k1",
+              name: "Quiz",
+              cost: 500,
+              stars: 2,
+            },
+          ],
+        },
+        questions: [],
+      }),
     );
     const before = fs.readFileSync(path.join(dir, "quiz.json"), "utf8");
     const mods = modules();
-    mods.twitchApi!.channelRewards!.createCustomChannelReward = async (reward) => {
+    mods.twitchApi!.channelRewards!.createCustomChannelReward = async (
+      reward,
+    ) => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return { ...reward, id: "made" };
     };
@@ -194,7 +292,13 @@ describe("the script", () => {
     handler({
       source: { id: "twitch" },
       event: { id: "channel-reward-redemption" },
-      meta: { userId: "id-dana", username: "dana", userDisplayName: "Dana", messageText: "music", rewardId: "r1" },
+      meta: {
+        userId: "id-dana",
+        username: "dana",
+        userDisplayName: "Dana",
+        messageText: "music",
+        rewardId: "r1",
+      },
     });
     await vi.advanceTimersByTimeAsync(1000);
     expect(said.join("\n")).toContain("Who sang Hey Jude?");
@@ -207,6 +311,8 @@ describe("the script", () => {
     const mods = modules();
     await run({ scriptDataDir: dir, modules: mods });
     expect(mods.logger!.error).toHaveBeenCalled();
-    expect(fs.readFileSync(path.join(dir, "quiz.json"), "utf8")).toBe("{ broken");
+    expect(fs.readFileSync(path.join(dir, "quiz.json"), "utf8")).toBe(
+      "{ broken",
+    );
   });
 });

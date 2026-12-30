@@ -14,11 +14,29 @@ const SHARED = Symbol.for("stream-scripts.leaderboard");
 let dataDir: string;
 let stage: PracticeStage;
 
-const digest = (file: string) => (fs.existsSync(file) ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : "none");
-const settings = (value: Record<string, unknown> = {}) => fs.writeFileSync(path.join(dataDir, "placement-rewards.json"), JSON.stringify({ enabled: true, ...value }));
-const make = (extra: Partial<ConstructorParameters<typeof PracticeStage>[0]> = {}) =>
-  PracticeStage.create({ dataDir, settings: () => readSettings(dataDir), now: () => START, ...extra });
-const names = (count: number) => stage.state().viewers.slice(0, count).map(({ name }) => name);
+const digest = (file: string) =>
+  fs.existsSync(file)
+    ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")
+    : "none";
+const settings = (value: Record<string, unknown> = {}) =>
+  fs.writeFileSync(
+    path.join(dataDir, "placement-rewards.json"),
+    JSON.stringify({ enabled: true, ...value }),
+  );
+const make = (
+  extra: Partial<ConstructorParameters<typeof PracticeStage>[0]> = {},
+) =>
+  PracticeStage.create({
+    dataDir,
+    settings: () => readSettings(dataDir),
+    now: () => START,
+    ...extra,
+  });
+const names = (count: number) =>
+  stage
+    .state()
+    .viewers.slice(0, count)
+    .map(({ name }) => name);
 
 beforeEach(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "practice-"));
@@ -34,7 +52,9 @@ describe("the stage", () => {
     expect(state.live).toBe(false);
     expect(state.time).toBe(START);
     expect(state.viewers).toHaveLength(12);
-    expect(state.viewers.every(({ name }) => name.startsWith("practice_"))).toBe(true);
+    expect(
+      state.viewers.every(({ name }) => name.startsWith("practice_")),
+    ).toBe(true);
   });
 
   // @spec PRC-004
@@ -53,8 +73,12 @@ describe("the stage", () => {
     fs.writeFileSync(path.join(dataDir, "points.sqlite"), "real");
     await stage.wipe();
     expect(fs.existsSync(path.join(dataDir, "practice"))).toBe(false);
-    expect(fs.readFileSync(path.join(dataDir, "points.sqlite"), "utf8")).toBe("real");
-    expect(fs.existsSync(path.join(dataDir, "placement-rewards.json"))).toBe(true);
+    expect(fs.readFileSync(path.join(dataDir, "points.sqlite"), "utf8")).toBe(
+      "real",
+    );
+    expect(fs.existsSync(path.join(dataDir, "placement-rewards.json"))).toBe(
+      true,
+    );
   });
 });
 
@@ -64,19 +88,25 @@ describe("keeping practice apart", () => {
     fs.writeFileSync(path.join(dataDir, "points.sqlite"), "real history");
     const before = digest(path.join(dataDir, "points.sqlite"));
     await stage.startStream();
-    for (const name of names(3)) await stage.chat(name, "hi");
+    for (const name of names(3)) {
+      await stage.chat(name, "hi");
+    }
     await stage.redeem(names(1)[0]);
     await stage.lurk(names(3));
     await stage.advance(5);
     await stage.endStream();
     expect(digest(path.join(dataDir, "points.sqlite"))).toBe(before);
-    expect(fs.existsSync(path.join(dataDir, "practice", "points.sqlite"))).toBe(true);
+    expect(fs.existsSync(path.join(dataDir, "practice", "points.sqlite"))).toBe(
+      true,
+    );
   });
 
   // @spec PRC-044, PRC-045
   it("PRC-044, PRC-045: the real script memory is not read or changed", async () => {
     const holder = globalThis as unknown as Record<symbol, unknown>;
-    const real = { live: { askedAt: 1, answer: Promise.resolve({ startedAt: 1 }) } };
+    const real = {
+      live: { askedAt: 1, answer: Promise.resolve({ startedAt: 1 }) },
+    };
     holder[SHARED] = real;
     try {
       await stage.startStream();
@@ -95,7 +125,10 @@ describe("keeping practice apart", () => {
     await stage.chat(names(1)[0], "hi");
     await stage.redeem(names(1)[0]);
     await stage.endStream();
-    expect(fs.readdirSync(dataDir).sort()).toEqual(["placement-rewards.json", "practice"]);
+    expect(fs.readdirSync(dataDir).sort()).toEqual([
+      "placement-rewards.json",
+      "practice",
+    ]);
   });
 
   // @spec PRC-014
@@ -114,13 +147,22 @@ describe("the pretend Firebot and actions", () => {
     const [amy] = names(1);
     const result = await stage.chat(amy, "hello there");
     expect(result.ok).toBe(true);
-    expect(stage.state().chat[0]).toMatchObject({ from: amy, text: "hello there" });
-    expect(stage.standings().allTime.rows.some(({ name }) => name === amy && name.length > 0)).toBe(true);
+    expect(stage.state().chat[0]).toMatchObject({
+      from: amy,
+      text: "hello there",
+    });
+    expect(
+      stage
+        .standings()
+        .allTime.rows.some(({ name }) => name === amy && name.length > 0),
+    ).toBe(true);
   });
 
   // @spec PRC-019, PRC-016, PRC-041
   it("PRC-019, PRC-041: ten viewers redeeming First? earn 500, 300, 100 then 50, and an eleventh is refused", async () => {
-    stage = await make({ settings: () => ({ ...readSettings(dataDir), places: 10 }) });
+    stage = await make({
+      settings: () => ({ ...readSettings(dataDir), places: 10 }),
+    });
     await stage.startStream();
     const points: number[] = [];
     for (const name of names(10)) {
@@ -131,7 +173,10 @@ describe("the pretend Firebot and actions", () => {
     expect(points).toEqual([500, 300, 100, 50, 50, 50, 50, 50, 50, 50]);
     const eleventh = await stage.redeem(stage.state().viewers[10].name);
     expect(eleventh).toMatchObject({ ok: false });
-    const log = stage.state().chat.filter(({ from }) => from === "bot").map(({ text }) => text);
+    const log = stage
+      .state()
+      .chat.filter(({ from }) => from === "bot")
+      .map(({ text }) => text);
     expect(log[0]).toContain("number 1");
     expect(stage.state().reward.taken).toHaveLength(10);
   });
@@ -151,9 +196,13 @@ describe("the pretend Firebot and actions", () => {
   it("PRC-017: an action's chat is returned even when the chat log is full", async () => {
     await stage.startStream();
     const [amy] = names(1);
-    for (let count = 0; count < 520; count += 1) await stage.chat(amy, `line ${count}`);
+    for (let count = 0; count < 520; count += 1) {
+      await stage.chat(amy, `line ${count}`);
+    }
     const result = await stage.chat(amy, "the last one");
-    expect(result.ok && result.chat.some(({ text }) => text === "the last one")).toBe(true);
+    expect(
+      result.ok && result.chat.some(({ text }) => text === "the last one"),
+    ).toBe(true);
   });
 
   // @spec PRC-009
@@ -161,7 +210,9 @@ describe("the pretend Firebot and actions", () => {
     const start = stage.startStream();
     await stage.wipe();
     await start;
-    expect(fs.existsSync(path.join(dataDir, "practice", "points.sqlite"))).toBe(false);
+    expect(fs.existsSync(path.join(dataDir, "practice", "points.sqlite"))).toBe(
+      false,
+    );
   });
 
   // @spec PRC-020
@@ -206,10 +257,14 @@ describe("the pretend Firebot and actions", () => {
     const [amy] = names(1);
     await stage.chat(amy, "hi");
     stage.addViewer("Zed");
-    expect(stage.state().viewers.some(({ name }) => name === "practice_zed")).toBe(true);
+    expect(
+      stage.state().viewers.some(({ name }) => name === "practice_zed"),
+    ).toBe(true);
     stage.removeViewer(amy);
     expect(stage.state().viewers.some(({ name }) => name === amy)).toBe(false);
-    expect(stage.standings().allTime.rows.some(({ name }) => name === amy)).toBe(true);
+    expect(
+      stage.standings().allTime.rows.some(({ name }) => name === amy),
+    ).toBe(true);
   });
 
   // @spec PRC-012
@@ -227,7 +282,9 @@ describe("the pretend Firebot and actions", () => {
   // @spec PRC-029
   it("PRC-029: quiz actions say the quiz is not running when there is none", async () => {
     await stage.startStream();
-    expect(await stage.redeemQuiz(names(1)[0], "history", "reward-1")).toMatchObject({ ok: false });
+    expect(
+      await stage.redeemQuiz(names(1)[0], "history", "reward-1"),
+    ).toMatchObject({ ok: false });
   });
 });
 
@@ -239,14 +296,46 @@ describe("actions one at a time", () => {
     const moving = stage.advance(10);
     const chatting = stage.chat(amy, "hi");
     await Promise.all([moving, chatting]);
-    expect(stage.state().chat.find(({ from }) => from === amy)?.at).toBe(START + 10 * 60 * 1000);
+    expect(stage.state().chat.find(({ from }) => from === amy)?.at).toBe(
+      START + 10 * 60 * 1000,
+    );
   });
 });
 
 describe("the quiz in a pretend stream", () => {
   const quizData = () => ({
-    settings: { enabled: true, serviceOn: false, intervalMinutes: 40, roundMinutes: 5, hintMinutes: 1, ownWeight: 3, worth: {}, excluded: [], rewards: [{ key: "k", id: "r1", name: "Quiz", cost: 500, stars: 2 }] },
-    questions: [{ id: "q1", question: "Who wrote the Requiem?", answer: "Mozart", extra: [], hints: [], category: "Music", stars: 2, quote: false, source: "own" as const }],
+    settings: {
+      enabled: true,
+      serviceOn: false,
+      intervalMinutes: 40,
+      roundMinutes: 5,
+      hintMinutes: 1,
+      ownWeight: 3,
+      worth: {},
+      excluded: [],
+      rewards: [
+        {
+          key: "k",
+          id: "r1",
+          name: "Quiz",
+          cost: 500,
+          stars: 2,
+        },
+      ],
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Who wrote the Requiem?",
+        answer: "Mozart",
+        extra: [],
+        hints: [],
+        category: "Music",
+        stars: 2,
+        quote: false,
+        source: "own" as const,
+      },
+    ],
     winners: [],
   });
 
@@ -255,19 +344,33 @@ describe("the quiz in a pretend stream", () => {
     fs.writeFileSync(path.join(dataDir, "points.sqlite"), "real history");
     const before = digest(path.join(dataDir, "points.sqlite"));
     const { practiceFactory } = await import("../../quiz/src/practice");
-    stage = await make({ quiz: practiceFactory({ data: () => quizData(), trivia: undefined }) as never });
+    stage = await make({
+      quiz: practiceFactory({
+        data: () => quizData(),
+        trivia: undefined,
+      }) as never,
+    });
     await stage.startStream();
     const [amy, bea] = names(2);
-    for (const minutes of [10, 10, 10, 5]) await stage.advance(minutes);
+    for (const minutes of [10, 10, 10, 5]) {
+      await stage.advance(minutes);
+    }
     await stage.chat(amy, "hi");
     await stage.advance(5);
     expect(stage.state().quiz?.open?.question).toBe("Who wrote the Requiem?");
-    const asked = stage.state().chat.find(({ from, text }) => from === "bot" && text.includes("Who wrote the Requiem?"));
+    const asked = stage
+      .state()
+      .chat.find(
+        ({ from, text }) =>
+          from === "bot" && text.includes("Who wrote the Requiem?"),
+      );
     // The round opens on the tick that falls due at 40:00, with the clock at that time and not a tick later.
     expect(asked?.at).toBe(START + 40 * 60 * 1000);
     const won = await stage.chat(bea, "mozart");
     expect(won.ok).toBe(true);
-    const quizPoints = stage.records().filter(({ data }) => data.type === "quiz");
+    const quizPoints = stage
+      .records()
+      .filter(({ data }) => data.type === "quiz");
     expect(quizPoints).toHaveLength(1);
     expect(quizPoints[0].user).toBe(bea);
     expect(quizPoints[0].at.startsWith("2030-03-01T18:4")).toBe(true);

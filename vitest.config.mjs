@@ -6,7 +6,9 @@ const wasmAsBytes = {
   name: "wasm-as-bytes",
   enforce: "pre",
   load(id) {
-    if (!id.endsWith(".wasm")) return;
+    if (!id.endsWith(".wasm")) {
+      return;
+    }
     const base64 = readFileSync(id).toString("base64");
     return `export default new Uint8Array(Buffer.from("${base64}", "base64"));`;
   },

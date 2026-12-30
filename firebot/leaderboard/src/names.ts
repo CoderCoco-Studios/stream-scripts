@@ -9,5 +9,7 @@ export const SERVICE_SCRIPT_NAME = "Leaderboard Service";
 
 // Firebot names a script's data folder after its manifest name, this way.
 export function folderName(manifestName: string): string {
-  return manifestName.replace(/[#%&{}\\<>*?/$!'":@`|=\s-]+/g, "-").toLowerCase();
+  return manifestName
+    .replace(/[#%&{}\\<>*?/$!'":@`|=\s-]+/g, "-")
+    .toLowerCase();
 }

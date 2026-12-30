@@ -3,4 +3,7 @@
 import overlay from "../../../web-ui/dist/overlay.json";
 import app from "../../../web-ui/dist/app.json";
 
-export const PAGE_ASSETS: Record<"app" | "overlay", { js: string; css: string }> = { app, overlay };
+export const PAGE_ASSETS: Record<
+  "app" | "overlay",
+  { js: string; css: string }
+> = { app, overlay };

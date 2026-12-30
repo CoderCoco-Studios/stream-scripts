@@ -3,12 +3,21 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
 import { logLines } from "./logfile";
 
-const local = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).toISOString();
+const local = (year: number, month: number, day: number) =>
+  new Date(year, month - 1, day, 12).toISOString();
 const NOW = local(2026, 12, 10);
 const NOV = local(2026, 11, 15);
 const NOBODY =
@@ -34,7 +43,9 @@ let info: ReturnType<typeof vi.fn>;
 const databaseFile = () => path.join(dataDir, "points.sqlite");
 
 function select(sql: string): any[] {
-  if (!fs.existsSync(databaseFile())) return [];
+  if (!fs.existsSync(databaseFile())) {
+    return [];
+  }
   const db = new SQL.Database(fs.readFileSync(databaseFile()));
   try {
     return db.exec(sql)[0]?.values ?? [];
@@ -43,7 +54,8 @@ function select(sql: string): any[] {
   }
 }
 
-const activity = () => select("SELECT month, user_id FROM viewer_activity ORDER BY rowid");
+const activity = () =>
+  select("SELECT month, user_id FROM viewer_activity ORDER BY rowid");
 const records = () => select("SELECT user, type FROM points ORDER BY rowid");
 
 // A history in which `viewer` has lurk points this month, and whatever else is asked for.
@@ -56,25 +68,29 @@ function seed(extra: { type: string; at?: string }[] = [], chatterAt?: string) {
   `);
   [{ type: "lurk", at: NOW }, ...extra].forEach(({ type, at = NOW }, index) => {
     const data = type === "placement" ? { type, place: 1 } : { type };
-    db.run("INSERT INTO points VALUES (?, 'id-viewer', 'viewer', ?, 50, ?, ?)", [
-      `seed-${index}`,
-      at,
-      type,
-      JSON.stringify(data),
-    ]);
+    db.run(
+      "INSERT INTO points VALUES (?, 'id-viewer', 'viewer', ?, 50, ?, ?)",
+      [`seed-${index}`, at, type, JSON.stringify(data)],
+    );
   });
   if (chatterAt) {
     db.exec(`CREATE TABLE stream_chatters (session_id TEXT NOT NULL, user_id TEXT NOT NULL, user TEXT NOT NULL,
       position INTEGER NOT NULL, messages INTEGER NOT NULL, last_counted_at TEXT NOT NULL,
       PRIMARY KEY (session_id, user_id))`);
-    db.run("INSERT INTO stream_chatters VALUES ('s', 'id-viewer', 'viewer', 4, 1, ?)", [chatterAt]);
+    db.run(
+      "INSERT INTO stream_chatters VALUES ('s', 'id-viewer', 'viewer', 4, 1, ?)",
+      [chatterAt],
+    );
   }
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(databaseFile(), db.export());
   db.close();
 }
 
-function run(trigger: RunRequest["trigger"], parameters: Partial<RunRequest["parameters"]> = {}): Promise<ScriptResult> {
+function run(
+  trigger: RunRequest["trigger"],
+  parameters: Partial<RunRequest["parameters"]> = {},
+): Promise<ScriptResult> {
   return leaderboard.run({
     parameters: { place: 0, sourceName: "Leaderboard", ...parameters },
     scriptDataDir: dataDir,
@@ -94,7 +110,9 @@ function run(trigger: RunRequest["trigger"], parameters: Partial<RunRequest["par
             return live ? { startDate: new Date(Date.now() - 60_000) } : null;
           },
         },
-        users: { getUsersByNames: async () => [{ id: "id-examplefishingbot" }] },
+        users: {
+          getUsersByNames: async () => [{ id: "id-examplefishingbot" }],
+        },
       },
     },
   });
@@ -107,7 +125,16 @@ interface Sent {
   parameters?: Partial<RunRequest["parameters"]>;
 }
 
-function send(event: string, username = "viewer", { userId = `id-${username}`, type = "event", text = "hi", parameters }: Sent = {}) {
+function send(
+  event: string,
+  username = "viewer",
+  {
+    userId = `id-${username}`,
+    type = "event",
+    text = "hi",
+    parameters,
+  }: Sent = {},
+) {
   return run(
     {
       type,
@@ -116,17 +143,27 @@ function send(event: string, username = "viewer", { userId = `id-${username}`, t
         userId,
         event: { id: event },
         eventSource: { id: "twitch" },
-        eventData: { username, userId, userDisplayName: username, messageText: text },
+        eventData: {
+          username,
+          userId,
+          userDisplayName: username,
+          messageText: text,
+        },
       },
     },
     parameters,
   );
 }
 
-const chat = (username?: string, options?: Sent) => send("chat-message", username, options);
+const chat = (username?: string, options?: Sent) =>
+  send("chat-message", username, options);
 const draw = async () =>
-  (await run({ type: "hotkey", metadata: { username: "thestreamer" } }, { giveaway: "current" })).effects[0]
-    .message as string;
+  (
+    await run(
+      { type: "hotkey", metadata: { username: "thestreamer" } },
+      { giveaway: "current" },
+    )
+  ).effects[0].message as string;
 const WON = "🎉 December 2026 giveaway winners! 1st viewer (50 pts)";
 
 beforeAll(async () => {
@@ -156,10 +193,13 @@ describe("who is active", () => {
   });
 
   // @spec LB-112
-  it.each(["placement", "first-chat"])("LB-112: takes a %s record in the month as activity", async (type) => {
-    seed([{ type }]);
-    expect(await draw()).toContain("1st viewer");
-  });
+  it.each(["placement", "first-chat"])(
+    "LB-112: takes a %s record in the month as activity",
+    async (type) => {
+      seed([{ type }]);
+      expect(await draw()).toContain("1st viewer");
+    },
+  );
 
   // @spec LB-112
   it("LB-112: takes a stream session message in the month as activity", async () => {
@@ -176,10 +216,18 @@ describe("who is active", () => {
   // @spec LB-112
   it("LB-112: keeps a lurking bot out of the random draw", async () => {
     seed();
-    for (const name of ["amy", "ben", "cat"]) await chat(name);
+    for (const name of ["amy", "ben", "cat"]) {
+      await chat(name);
+    }
     const db = new SQL.Database(fs.readFileSync(databaseFile()));
     for (const name of ["amy", "ben", "cat"]) {
-      db.run("INSERT INTO points VALUES (?, ?, ?, ?, 500, 'lurk', ?)", [name, `id-${name}`, name, NOW, '{"type":"lurk"}']);
+      db.run("INSERT INTO points VALUES (?, ?, ?, ?, 500, 'lurk', ?)", [
+        name,
+        `id-${name}`,
+        name,
+        NOW,
+        '{"type":"lurk"}',
+      ]);
     }
     fs.writeFileSync(databaseFile(), db.export());
     db.close();
@@ -193,13 +241,16 @@ describe("chat messages", () => {
     ["offline", false, "hi"],
     ["a command", false, "!cast"],
     ["live", true, "hi"],
-  ])("LB-113: records activity from a message sent %s", async (_, isLive, text) => {
-    live = isLive;
-    seed();
-    await chat("viewer", { text });
-    expect(activity()).toEqual([["2026-12", "id-viewer"]]);
-    expect(await draw()).toContain("1st viewer");
-  });
+  ])(
+    "LB-113: records activity from a message sent %s",
+    async (_, isLive, text) => {
+      live = isLive;
+      seed();
+      await chat("viewer", { text });
+      expect(activity()).toEqual([["2026-12", "id-viewer"]]);
+      expect(await draw()).toContain("1st viewer");
+    },
+  );
 
   // @spec LB-113
   it("LB-113: records each month apart", async () => {
@@ -254,14 +305,17 @@ describe("a draw while chat is being counted", () => {
 
 describe("channel point redemptions", () => {
   // @spec LB-114
-  it.each(REDEMPTIONS)("LB-114: records activity from %s and does nothing else", async (event) => {
-    seed();
-    const result = await send(event);
-    expect(result).toEqual({ success: true, effects: [] });
-    expect(activity()).toEqual([["2026-12", "id-viewer"]]);
-    expect(records()).toEqual([["viewer", "lurk"]]);
-    expect(await draw()).toBe(WON);
-  });
+  it.each(REDEMPTIONS)(
+    "LB-114: records activity from %s and does nothing else",
+    async (event) => {
+      seed();
+      const result = await send(event);
+      expect(result).toEqual({ success: true, effects: [] });
+      expect(activity()).toEqual([["2026-12", "id-viewer"]]);
+      expect(records()).toEqual([["viewer", "lurk"]]);
+      expect(await draw()).toBe(WON);
+    },
+  );
 
   // @spec LB-115, LB-027
   it("LB-115: writes once a month, whichever way the viewer was active", async () => {
@@ -279,12 +333,22 @@ describe("who gets no activity", () => {
   it.each([
     ["the streamer", "thestreamer", { userId: "900" }],
     ["the bot", "thebot", { userId: "901" }],
-    ["the fishing bot", "examplefishingbot", { parameters: { fishingBot: "examplefishingbot" } }],
-    ["an excluded name", "nightbot", { parameters: { excludedUsers: "nightbot" } }],
+    [
+      "the fishing bot",
+      "examplefishingbot",
+      { parameters: { fishingBot: "examplefishingbot" } },
+    ],
+    [
+      "an excluded name",
+      "nightbot",
+      { parameters: { excludedUsers: "nightbot" } },
+    ],
     ["a viewer without an ID", "viewer", { userId: "" }],
     ["a manual event", "viewer", { type: "manual" as const }],
   ])("LB-116: records nothing for %s", async (_, username, options) => {
-    for (const event of ["chat-message", REDEMPTIONS[0]]) await send(event, username, options);
+    for (const event of ["chat-message", REDEMPTIONS[0]]) {
+      await send(event, username, options);
+    }
     expect(fs.existsSync(databaseFile())).toBe(false);
   });
 });

@@ -8,17 +8,34 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const { build } = await import(pathToFileURL(createRequire(join(process.cwd(), "package.json")).resolve("esbuild")).href);
+const { build } = await import(
+  pathToFileURL(
+    createRequire(join(process.cwd(), "package.json")).resolve("esbuild"),
+  ).href
+);
 
-const options = { entryPoints: [], outdir: process.env.STREAM_SCRIPTS_OUTDIR || "dist", loader: {}, logLevel: "info" };
+const options = {
+  entryPoints: [],
+  outdir: process.env.STREAM_SCRIPTS_OUTDIR || "dist",
+  loader: {},
+  logLevel: "info",
+};
 for (const arg of process.argv.slice(2)) {
   const flag = /^--([a-z]+)(?:=(.*))?$/.exec(arg);
   const loader = /^--loader:(\.[^=]+)=(.+)$/.exec(arg);
-  if (loader) options.loader[loader[1]] = loader[2];
-  else if (flag && flag[1] === "bundle") options.bundle = true;
-  else if (flag && ["platform", "format", "target", "outdir"].includes(flag[1]) && flag[2]) options[flag[1]] = flag[2];
-  else if (arg.startsWith("--")) throw new Error(`Unsupported build option ${arg}`);
-  else {
+  if (loader) {
+    options.loader[loader[1]] = loader[2];
+  } else if (flag && flag[1] === "bundle") {
+    options.bundle = true;
+  } else if (
+    flag &&
+    ["platform", "format", "target", "outdir"].includes(flag[1]) &&
+    flag[2]
+  ) {
+    options[flag[1]] = flag[2];
+  } else if (arg.startsWith("--")) {
+    throw new Error(`Unsupported build option ${arg}`);
+  } else {
     const named = /^([^=]+)=(.+)$/.exec(arg);
     options.entryPoints.push(named ? { out: named[1], in: named[2] } : arg);
   }

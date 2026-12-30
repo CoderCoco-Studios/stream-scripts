@@ -3,7 +3,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as leaderboard from "../src/leaderboard";
 import type { RunRequest, ScriptResult } from "../src/leaderboard";
 import { logLines } from "./logfile";
@@ -31,7 +39,9 @@ let info: ReturnType<typeof vi.fn>;
 const databaseFile = () => path.join(dataDir, "points.sqlite");
 
 function select(sql: string): any[] {
-  if (!fs.existsSync(databaseFile())) return [];
+  if (!fs.existsSync(databaseFile())) {
+    return [];
+  }
   const db = new SQL.Database(fs.readFileSync(databaseFile()));
   try {
     return db.exec(sql)[0]?.values ?? [];
@@ -41,23 +51,38 @@ function select(sql: string): any[] {
 }
 
 const awards = () =>
-  select("SELECT user, points, data FROM points ORDER BY rowid").map(([user, points, data]) => ({
-    user,
-    points,
-    data: JSON.parse(data),
-  }));
-const topAwards = () => awards().filter((award) => award.data.type === "top-chatter");
-const sessions = () => select("SELECT id, ended_at, outcome FROM stream_sessions ORDER BY rowid");
+  select("SELECT user, points, data FROM points ORDER BY rowid").map(
+    ([user, points, data]) => ({
+      user,
+      points,
+      data: JSON.parse(data),
+    }),
+  );
+const topAwards = () =>
+  awards().filter((award) => award.data.type === "top-chatter");
+const sessions = () =>
+  select("SELECT id, ended_at, outcome FROM stream_sessions ORDER BY rowid");
 const openSessions = () => sessions().filter(([, ended]) => ended === null);
-const chatters = () => select("SELECT user, position, messages FROM stream_chatters ORDER BY rowid");
+const chatters = () =>
+  select("SELECT user, position, messages FROM stream_chatters ORDER BY rowid");
 // The sender is still noted as active that month, so the database may exist.
-const expectNothingCounted = () => expect([sessions(), chatters(), awards()]).toEqual([[], [], []]);
+const expectNothingCounted = () =>
+  expect([sessions(), chatters(), awards()]).toEqual([[], [], []]);
 
 type Parameters = Partial<RunRequest["parameters"]>;
 
-function request(trigger: RunRequest["trigger"], parameters: Parameters = {}): RunRequest {
+function request(
+  trigger: RunRequest["trigger"],
+  parameters: Parameters = {},
+): RunRequest {
   return {
-    parameters: { place: 0, sourceName: "Leaderboard", excludedUsers: "", endStream: false, ...parameters },
+    parameters: {
+      place: 0,
+      sourceName: "Leaderboard",
+      excludedUsers: "",
+      endStream: false,
+      ...parameters,
+    },
     scriptDataDir: dataDir,
     trigger,
     firebot: {
@@ -81,7 +106,15 @@ interface ChatOptions extends Parameters {
   type?: "event" | "manual";
 }
 
-function chat(username: string, { userId = `id-${username}`, displayName, type = "event", ...parameters }: ChatOptions = {}) {
+function chat(
+  username: string,
+  {
+    userId = `id-${username}`,
+    displayName,
+    type = "event",
+    ...parameters
+  }: ChatOptions = {},
+) {
   return leaderboard.run(
     request(
       {
@@ -91,7 +124,12 @@ function chat(username: string, { userId = `id-${username}`, displayName, type =
           userId,
           event: { id: "chat-message" },
           eventSource: { id: "twitch" },
-          eventData: { username, userId, userDisplayName: displayName ?? username, messageText: "hi" },
+          eventData: {
+            username,
+            userId,
+            userDisplayName: displayName ?? username,
+            messageText: "hi",
+          },
         },
       },
       parameters,
@@ -159,19 +197,30 @@ const endStream = (
   type: RunRequest["trigger"]["type"] = "hotkey",
   username = "thestreamer",
   userId: string | undefined = undefined,
-) => leaderboard.run(request({ type, metadata: { username, userId } }, { endStream: true, place: "" }));
+) =>
+  leaderboard.run(
+    request(
+      { type, metadata: { username, userId } },
+      { endStream: true, place: "" },
+    ),
+  );
 
 const after = (ms: number) => vi.advanceTimersByTime(ms);
 
 // Answers the oldest waiting dialog and lets the script act on it.
 async function answer(value: unknown) {
   answers.shift()!(value);
-  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  for (let i = 0; i < 20; i += 1) {
+    await Promise.resolve();
+  }
 }
 
-const types = (result: ScriptResult) => result.effects.map((effect) => effect.type);
-const announcement = (name: string) => `🏆 ${name} chatted the most this stream and earns 1000 points!`;
-const ranEffects = () => processEffects.mock.calls.flatMap(([context]) => context.effects.list);
+const types = (result: ScriptResult) =>
+  result.effects.map((effect) => effect.type);
+const announcement = (name: string) =>
+  `🏆 ${name} chatted the most this stream and earns 1000 points!`;
+const ranEffects = () =>
+  processEffects.mock.calls.flatMap(([context]) => context.effects.list);
 
 beforeAll(async () => {
   SQL = await initSqlJs();
@@ -183,7 +232,9 @@ beforeEach(() => {
   dataDir = path.join(root, "script-data", "leaderboard");
   delete (globalThis as Record<symbol, unknown>)[SHARED];
   liveSince = START;
-  getStream = vi.fn(async () => (liveSince === null ? null : { startDate: new Date(liveSince) }));
+  getStream = vi.fn(async () =>
+    liveSince === null ? null : { startDate: new Date(liveSince) },
+  );
   answers = [];
   ask = vi.fn(() => new Promise((resolve) => answers.push(resolve)));
   processEffects = vi.fn(async () => {});
@@ -227,7 +278,12 @@ describe("stream sessions", () => {
   it("LB-029: does not exclude a viewer for the name of an account that is not logged in", async () => {
     const run = request({
       type: "event",
-      metadata: { username: "bot", userId: "7", event: { id: "chat-message" }, eventSource: { id: "twitch" } },
+      metadata: {
+        username: "bot",
+        userId: "7",
+        event: { id: "chat-message" },
+        eventSource: { id: "twitch" },
+      },
     });
     run.firebot = { accounts: { bot: { username: "Bot", loggedIn: false } } };
     await leaderboard.run(run);
@@ -239,10 +295,13 @@ describe("stream sessions", () => {
     ["nightbot", "NightBot", " moobot , @nightbot "],
     ["amy", "Amy Display", "amy display"],
     ["amy", "Amy", "AMY"],
-  ])("LB-030: excludes %s shown as %s with %j", async (username, displayName, excludedUsers) => {
-    await chat(username, { displayName, excludedUsers });
-    expect(chatters()).toEqual([]);
-  });
+  ])(
+    "LB-030: excludes %s shown as %s with %j",
+    async (username, displayName, excludedUsers) => {
+      await chat(username, { displayName, excludedUsers });
+      expect(chatters()).toEqual([]);
+    },
+  );
 
   // @spec LB-030
   it("LB-030: excludes whole names only", async () => {
@@ -296,7 +355,12 @@ describe("stream sessions", () => {
   it("LB-031: records nothing without the Twitch API", async () => {
     const run = request({
       type: "event",
-      metadata: { username: "amy", userId: "1", event: { id: "chat-message" }, eventSource: { id: "twitch" } },
+      metadata: {
+        username: "amy",
+        userId: "1",
+        event: { id: "chat-message" },
+        eventSource: { id: "twitch" },
+      },
     });
     run.modules = {};
     expect(await leaderboard.run(run)).toEqual({ success: true, effects: [] });
@@ -306,7 +370,9 @@ describe("stream sessions", () => {
   // @spec LB-031
   it("LB-031: gives up on a status check after 5 seconds and ignores a late answer", async () => {
     let late!: (stream: unknown) => void;
-    getStream.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));
+    getStream.mockImplementationOnce(
+      () => new Promise((resolve) => (late = resolve)),
+    );
     let result: ScriptResult | undefined;
     const running = chat("amy").then((value) => (result = value));
     await vi.advanceTimersByTimeAsync(4999);
@@ -386,11 +452,17 @@ describe("stream sessions", () => {
       after(20 * HOUR);
       liveSince = Date.now();
       after(MINUTE);
-      if (how === "hotkey") await endStream();
-      else await answer("yes");
+      if (how === "hotkey") {
+        await endStream();
+      } else {
+        await answer("yes");
+      }
       after(MINUTE);
       await chat("bob");
-      expect(sessions().map(([, , outcome]) => outcome)).toEqual(["ended", null]);
+      expect(sessions().map(([, , outcome]) => outcome)).toEqual([
+        "ended",
+        null,
+      ]);
       expect(awards().at(-1)).toMatchObject({ user: "bob", points: 500 });
     },
   );
@@ -413,7 +485,10 @@ describe("stream sessions", () => {
     after(8 * HOUR + 1000);
     liveSince = Date.now();
     await chat("bob");
-    expect(sessions().map(([, , outcome]) => outcome)).toEqual(["expired", null]);
+    expect(sessions().map(([, , outcome]) => outcome)).toEqual([
+      "expired",
+      null,
+    ]);
     expect(topAwards()).toEqual([]);
     expect(awards().at(-1)).toMatchObject({ user: "bob", points: 500 });
   });
@@ -484,13 +559,18 @@ describe("stream sessions", () => {
   });
 
   // @spec LB-007
-  it.each(["amy", "offline"])("LB-007: reports a bad database to a chat message (%s)", async (who) => {
-    if (who === "offline") liveSince = null;
-    fs.mkdirSync(dataDir, { recursive: true });
-    fs.writeFileSync(databaseFile(), "nope");
-    expect(await chat(who)).toMatchObject({ success: false, effects: [] });
-    expect(fs.readFileSync(databaseFile(), "utf8")).toBe("nope");
-  });
+  it.each(["amy", "offline"])(
+    "LB-007: reports a bad database to a chat message (%s)",
+    async (who) => {
+      if (who === "offline") {
+        liveSince = null;
+      }
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(databaseFile(), "nope");
+      expect(await chat(who)).toMatchObject({ success: false, effects: [] });
+      expect(fs.readFileSync(databaseFile(), "utf8")).toBe("nope");
+    },
+  );
 });
 
 describe("stream started event", () => {
@@ -501,10 +581,14 @@ describe("stream started event", () => {
   // @spec LB-052
   it("LB-052: stores the time and returns no effects", async () => {
     expect(await online()).toEqual({ success: true, effects: [] });
-    expect(select("SELECT live_since FROM stream_online")).toEqual([[new Date(START).toISOString()]]);
+    expect(select("SELECT live_since FROM stream_online")).toEqual([
+      [new Date(START).toISOString()],
+    ]);
     after(HOUR);
     await online();
-    expect(select("SELECT live_since FROM stream_online")).toEqual([[new Date(START + HOUR).toISOString()]]);
+    expect(select("SELECT live_since FROM stream_online")).toEqual([
+      [new Date(START + HOUR).toISOString()],
+    ]);
   });
 
   // @spec LB-052
@@ -517,13 +601,16 @@ describe("stream started event", () => {
   it.each([
     ["offline", async () => null],
     ["unreadable", async () => Promise.reject(new Error("api down"))],
-  ])("LB-051: counts early chatters while the status is %s", async (_, status) => {
-    getStream.mockImplementation(status);
-    await online();
-    after(5 * MINUTE - 1);
-    await chat("amy");
-    expect(awards()).toMatchObject([{ user: "amy", points: 500 }]);
-  });
+  ])(
+    "LB-051: counts early chatters while the status is %s",
+    async (_, status) => {
+      getStream.mockImplementation(status);
+      await online();
+      after(5 * MINUTE - 1);
+      await chat("amy");
+      expect(awards()).toMatchObject([{ user: "amy", points: 500 }]);
+    },
+  );
 
   // @spec LB-051, LB-031
   it("LB-051: stops trusting the event after 5 minutes", async () => {
@@ -545,7 +632,9 @@ describe("stream started event", () => {
   // @spec LB-051, LB-031
   it("LB-051: does not apply the event to a message that arrived before it", async () => {
     let release!: (stream: unknown) => void;
-    getStream.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    getStream.mockImplementationOnce(
+      () => new Promise((resolve) => (release = resolve)),
+    );
     const amy = chat("amy");
     await vi.advanceTimersByTimeAsync(1000);
     await online();
@@ -575,7 +664,10 @@ describe("stream started event", () => {
     delete (globalThis as Record<symbol, unknown>)[SHARED];
     await online();
     await chat("bob");
-    expect(sessions().map(([, , outcome]) => outcome)).toEqual(["expired", null]);
+    expect(sessions().map(([, , outcome]) => outcome)).toEqual([
+      "expired",
+      null,
+    ]);
   });
 });
 
@@ -591,7 +683,12 @@ describe("cost of a chat message", () => {
     await reloaded.run(
       request({
         type: "event",
-        metadata: { username: "bob", userId: "2", event: { id: "chat-message" }, eventSource: { id: "twitch" } },
+        metadata: {
+          username: "bob",
+          userId: "2",
+          event: { id: "chat-message" },
+          eventSource: { id: "twitch" },
+        },
       }),
     );
     expect(shared.sqlite).toBe(loaded);
@@ -599,7 +696,9 @@ describe("cost of a chat message", () => {
 
   // @spec LB-036
   it("LB-036: does not check every record again while the database is unchanged", async () => {
-    for (const name of ["amy", "bob", "cat"]) await chat(name);
+    for (const name of ["amy", "bob", "cat"]) {
+      await chat(name);
+    }
     await chat("amy"); // checks the file as last written
     const parse = vi.spyOn(JSON, "parse");
     await chat("amy");
@@ -633,9 +732,21 @@ describe("chat points", () => {
     }
     const [session] = sessions();
     expect(awards()).toEqual([
-      { user: "amy", points: 500, data: { type: "first-chat", place: 1, sessionId: session[0] } },
-      { user: "bob", points: 300, data: { type: "first-chat", place: 2, sessionId: session[0] } },
-      { user: "cat", points: 100, data: { type: "first-chat", place: 3, sessionId: session[0] } },
+      {
+        user: "amy",
+        points: 500,
+        data: { type: "first-chat", place: 1, sessionId: session[0] },
+      },
+      {
+        user: "bob",
+        points: 300,
+        data: { type: "first-chat", place: 2, sessionId: session[0] },
+      },
+      {
+        user: "cat",
+        points: 100,
+        data: { type: "first-chat", place: 3, sessionId: session[0] },
+      },
     ]);
   });
 
@@ -660,7 +771,9 @@ describe("chat points", () => {
   // @spec LB-037
   it("LB-037: keeps arrival order when a later message's status check answers first", async () => {
     let first!: (stream: unknown) => void;
-    getStream.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
+    getStream.mockImplementationOnce(
+      () => new Promise((resolve) => (first = resolve)),
+    );
     const amy = chat("amy");
     await vi.advanceTimersByTimeAsync(0);
     await online(); // forgets the pending check, so the next message asks again
@@ -677,7 +790,9 @@ describe("chat points", () => {
   // @spec LB-039
   it("LB-039: times a message from its arrival, however long it waits to be counted", async () => {
     let first!: (stream: unknown) => void;
-    getStream.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
+    getStream.mockImplementationOnce(
+      () => new Promise((resolve) => (first = resolve)),
+    );
     const amy = chat("amy");
     await vi.advanceTimersByTimeAsync(0);
     await online(); // forgets the pending check, so the next message asks again
@@ -716,7 +831,10 @@ describe("chat points", () => {
 
   // @spec LB-038
   it("LB-038: returns no OBS effect without a text source name", async () => {
-    expect(await chat("amy", { sourceName: "" })).toEqual({ success: true, effects: [] });
+    expect(await chat("amy", { sourceName: "" })).toEqual({
+      success: true,
+      effects: [],
+    });
   });
 
   // @spec LB-039
@@ -736,13 +854,19 @@ describe("chat points", () => {
 
   // @spec LB-040
   it("LB-040: gives 1000 points to the viewer with the most counted messages, not the most messages", async () => {
-    for (let i = 0; i < 20; i += 1) await chat("spammer");
+    for (let i = 0; i < 20; i += 1) {
+      await chat("spammer");
+    }
     await chat("regular");
     after(MINUTE);
     await chat("regular");
     await endStream();
     expect(topAwards()).toEqual([
-      { user: "regular", points: 1000, data: { type: "top-chatter", messages: 2, sessionId: sessions()[0][0] } },
+      {
+        user: "regular",
+        points: 1000,
+        data: { type: "top-chatter", messages: 2, sessionId: sessions()[0][0] },
+      },
     ]);
   });
 
@@ -781,11 +905,20 @@ describe("ending a stream", () => {
     const [name, options] = ask.mock.calls[0];
     expect(name).toBe("openGetInputModal");
     expect(options).toMatchObject({
-      config: { inputType: "hidden", model: "yes", label: expect.any(String), saveText: "Yes, end stream" },
+      config: {
+        inputType: "hidden",
+        model: "yes",
+        label: expect.any(String),
+        saveText: "Yes, end stream",
+      },
       validation: { required: true },
     });
-    expect(options.config.descriptionText).toContain("whoever has chatted the most when you press Yes");
-    expect(options.config.descriptionText).not.toMatch(/save|type|leave "yes"/i);
+    expect(options.config.descriptionText).toContain(
+      "whoever has chatted the most when you press Yes",
+    );
+    expect(options.config.descriptionText).not.toMatch(
+      /save|type|leave "yes"/i,
+    );
     expect(options.config.descriptionText).toContain("right now <b>amy</b>");
     expect(openSessions()).toHaveLength(1);
     expect(topAwards()).toEqual([]);
@@ -795,22 +928,38 @@ describe("ending a stream", () => {
   it("LB-041: escapes the name shown in the dialog, which renders HTML", async () => {
     await chat("amy", { displayName: "<b>amy&</b>" });
     await offline();
-    expect(ask.mock.calls[0][1].config.descriptionText).toContain("&lt;b&gt;amy&amp;&lt;/b&gt;");
+    expect(ask.mock.calls[0][1].config.descriptionText).toContain(
+      "&lt;b&gt;amy&amp;&lt;/b&gt;",
+    );
   });
 
   // @spec LB-042, LB-050
-  it.each(["yes", " YES "])("LB-042: ends the stream when answered %j", async (value) => {
-    await chat("amy");
-    await offline();
-    await answer(value);
-    expect(openSessions()).toEqual([]);
-    expect(topAwards()).toMatchObject([{ user: "amy", points: 1000 }]);
-    expect(ranEffects()).toEqual([
-      expect.objectContaining({ id: expect.any(String), type: OBS, text: "🏆 Leaderboard\n1. amy - 1500 pts" }),
-      expect.objectContaining({ id: expect.any(String), type: CHAT, message: announcement("amy"), chatter: "Bot" }),
-    ]);
-    expect(processEffects.mock.calls[0][0].trigger).toMatchObject({ type: "event" });
-  });
+  it.each(["yes", " YES "])(
+    "LB-042: ends the stream when answered %j",
+    async (value) => {
+      await chat("amy");
+      await offline();
+      await answer(value);
+      expect(openSessions()).toEqual([]);
+      expect(topAwards()).toMatchObject([{ user: "amy", points: 1000 }]);
+      expect(ranEffects()).toEqual([
+        expect.objectContaining({
+          id: expect.any(String),
+          type: OBS,
+          text: "🏆 Leaderboard\n1. amy - 1500 pts",
+        }),
+        expect.objectContaining({
+          id: expect.any(String),
+          type: CHAT,
+          message: announcement("amy"),
+          chatter: "Bot",
+        }),
+      ]);
+      expect(processEffects.mock.calls[0][0].trigger).toMatchObject({
+        type: "event",
+      });
+    },
+  );
 
   // @spec LB-042
   it("LB-042: runs no OBS update without a text source name", async () => {
@@ -850,14 +999,19 @@ describe("ending a stream", () => {
     await chat("bob");
     after(MINUTE);
     let release!: (stream: unknown) => void;
-    getStream.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    getStream.mockImplementationOnce(
+      () => new Promise((resolve) => (release = resolve)),
+    );
     await online(); // forgets the live answer, so amy's message asks again
     const amy = chat("amy");
     await vi.advanceTimersByTimeAsync(0);
     await online();
     const bob = chat("bob");
     await vi.advanceTimersByTimeAsync(0);
-    return { counted: Promise.all([amy, bob]), release: () => release({ startDate: new Date(START) }) };
+    return {
+      counted: Promise.all([amy, bob]),
+      release: () => release({ startDate: new Date(START) }),
+    };
   }
 
   // @spec LB-040, LB-047
@@ -869,7 +1023,9 @@ describe("ending a stream", () => {
     await vi.advanceTimersByTimeAsync(0);
     queued.release();
     await Promise.all([queued.counted, late]);
-    expect((await ending).effects.at(-1)).toMatchObject({ message: announcement("bob") });
+    expect((await ending).effects.at(-1)).toMatchObject({
+      message: announcement("bob"),
+    });
     expect(topAwards()).toMatchObject([{ user: "bob", data: { messages: 2 } }]);
     expect(openSessions()).toEqual([]);
     expect(chatters().map(([user]) => user)).toEqual(["carol", "bob", "amy"]);
@@ -889,14 +1045,17 @@ describe("ending a stream", () => {
   });
 
   // @spec LB-043
-  it.each([null, undefined, "no", "", "yes please", 5])("LB-043: leaves the session open when answered %j", async (value) => {
-    await chat("amy");
-    await offline();
-    await answer(value);
-    expect(openSessions()).toHaveLength(1);
-    expect(topAwards()).toEqual([]);
-    expect(processEffects).not.toHaveBeenCalled();
-  });
+  it.each([null, undefined, "no", "", "yes please", 5])(
+    "LB-043: leaves the session open when answered %j",
+    async (value) => {
+      await chat("amy");
+      await offline();
+      await answer(value);
+      expect(openSessions()).toHaveLength(1);
+      expect(topAwards()).toEqual([]);
+      expect(processEffects).not.toHaveBeenCalled();
+    },
+  );
 
   // @spec LB-053
   it("LB-053: raises an error popup when the end cannot be saved", async () => {
@@ -918,7 +1077,10 @@ describe("ending a stream", () => {
     await offline();
     fs.mkdirSync(`${databaseFile()}.tmp`); // the new database cannot be written
     await answer("yes");
-    expect(send).toHaveBeenCalledWith("error", expect.stringMatching(/not ended/));
+    expect(send).toHaveBeenCalledWith(
+      "error",
+      expect.stringMatching(/not ended/),
+    );
     expect(openSessions()).toHaveLength(1);
   });
 
@@ -932,13 +1094,18 @@ describe("ending a stream", () => {
   });
 
   // @spec LB-054
-  it.each([null, "no", 5])("LB-054: logs that the stream was not ended when answered %j", async (value) => {
-    await chat("amy");
-    await offline();
-    const before = logLines(dataDir).length;
-    await answer(value);
-    expect(logLines(dataDir).slice(before)).toEqual([expect.stringMatching(/^stream not ended/)]);
-  });
+  it.each([null, "no", 5])(
+    "LB-054: logs that the stream was not ended when answered %j",
+    async (value) => {
+      await chat("amy");
+      await offline();
+      const before = logLines(dataDir).length;
+      await answer(value);
+      expect(logLines(dataDir).slice(before)).toEqual([
+        expect.stringMatching(/^stream not ended/),
+      ]);
+    },
+  );
 
   // @spec LB-043, LB-044
   it("LB-043: asks again the next time the stream ends", async () => {
@@ -958,7 +1125,11 @@ describe("ending a stream", () => {
     await reloaded.run(
       request({
         type: "event",
-        metadata: { username: "thestreamer", event: { id: "stream-offline" }, eventSource: { id: "twitch" } },
+        metadata: {
+          username: "thestreamer",
+          event: { id: "stream-offline" },
+          eventSource: { id: "twitch" },
+        },
       }),
     );
     expect(ask).toHaveBeenCalledTimes(1);
@@ -983,9 +1154,13 @@ describe("ending a stream", () => {
     await chat("amy");
     ask.mockImplementationOnce(() => Promise.reject(new Error("window gone")));
     await offline();
-    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    for (let i = 0; i < 20; i += 1) {
+      await Promise.resolve();
+    }
     expect(openSessions()).toHaveLength(1);
-    expect(logLines(dataDir).some((line) => line.includes("dialog"))).toBe(true);
+    expect(logLines(dataDir).some((line) => line.includes("dialog"))).toBe(
+      true,
+    );
     await offline();
     expect(ask).toHaveBeenCalledTimes(2);
   });
@@ -1013,7 +1188,11 @@ describe("ending a stream", () => {
     const result = await raidOut();
     expect(result.success).toBe(true);
     expect(types(result)).toEqual([OBS, CHAT]);
-    expect(result.effects[1]).toEqual({ type: CHAT, message: announcement("amy"), chatter: "Bot" });
+    expect(result.effects[1]).toEqual({
+      type: CHAT,
+      message: announcement("amy"),
+      chatter: "Bot",
+    });
     expect(openSessions()).toEqual([]);
     expect(topAwards()).toMatchObject([{ user: "amy", points: 1000 }]);
     expect(ask).not.toHaveBeenCalled();
@@ -1029,7 +1208,10 @@ describe("ending a stream", () => {
   it("LB-122: a raid ignores the End stream, Place and Lurk points parameters and awards the streamer nothing", async () => {
     await chat("amy");
     await raidOut("event", { endStream: true, place: 1, lurk: true });
-    expect(awards().map((award) => award.data.type)).toEqual(["first-chat", "top-chatter"]);
+    expect(awards().map((award) => award.data.type)).toEqual([
+      "first-chat",
+      "top-chatter",
+    ]);
   });
 
   // @spec LB-122, LB-046
@@ -1072,17 +1254,29 @@ describe("ending a stream", () => {
   it.each([
     ["a hotkey", "hotkey" as const, "thestreamer", undefined],
     ["the streamer's command", "command" as const, "thestreamer", "900"],
-    ["the streamer's command without a user ID", "command" as const, "TheStreamer", undefined],
-  ])("LB-047: ends the stream without asking from %s", async (_, type, username, userId) => {
-    await chat("amy");
-    const result = await endStream(type, username, userId);
-    expect(result.success).toBe(true);
-    expect(types(result)).toEqual([OBS, CHAT]);
-    expect(result.effects[1]).toEqual({ type: CHAT, message: announcement("amy"), chatter: "Bot" });
-    expect(openSessions()).toEqual([]);
-    expect(topAwards()).toHaveLength(1);
-    expect(ask).not.toHaveBeenCalled();
-  });
+    [
+      "the streamer's command without a user ID",
+      "command" as const,
+      "TheStreamer",
+      undefined,
+    ],
+  ])(
+    "LB-047: ends the stream without asking from %s",
+    async (_, type, username, userId) => {
+      await chat("amy");
+      const result = await endStream(type, username, userId);
+      expect(result.success).toBe(true);
+      expect(types(result)).toEqual([OBS, CHAT]);
+      expect(result.effects[1]).toEqual({
+        type: CHAT,
+        message: announcement("amy"),
+        chatter: "Bot",
+      });
+      expect(openSessions()).toEqual([]);
+      expect(topAwards()).toHaveLength(1);
+      expect(ask).not.toHaveBeenCalled();
+    },
+  );
 
   // @spec LB-047
   it("LB-047: awards once when run twice", async () => {
@@ -1098,7 +1292,10 @@ describe("ending a stream", () => {
     ["a redemption", "channel_reward" as const, "thestreamer", "900"],
   ])("LB-048: changes nothing from %s", async (_, type, username, userId) => {
     await chat("amy");
-    expect(await endStream(type, username, userId)).toEqual({ success: true, effects: [] });
+    expect(await endStream(type, username, userId)).toEqual({
+      success: true,
+      effects: [],
+    });
     expect(openSessions()).toHaveLength(1);
     expect(awards()).toHaveLength(1);
   });
@@ -1114,14 +1311,17 @@ describe("ending a stream", () => {
 });
 
 describe("timing log for chat", () => {
-  const lines = () => logLines(dataDir).filter((line) => line.includes("trigger="));
+  const lines = () =>
+    logLines(dataDir).filter((line) => line.includes("trigger="));
 
   // @spec LB-027
   it("LB-027: logs a chat message only when it writes", async () => {
     await chat("amy");
     await chat("amy");
     await chat("thebot", { userId: "901" });
-    expect(lines()).toEqual([expect.stringMatching(/trigger=event success=true .* records=1$/)]);
+    expect(lines()).toEqual([
+      expect.stringMatching(/trigger=event success=true .* records=1$/),
+    ]);
   });
 
   // @spec LB-027

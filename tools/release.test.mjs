@@ -7,16 +7,35 @@ import { nextVersion, releaseNotes } from "./release.mjs";
 
 // Version and notes logic is tested directly. The workflow checks only cover wiring;
 // a real run is the only end-to-end test.
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const read = (path) =>
+  readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(
+    /\r\n/g,
+    "\n",
+  );
 const release = read(".github/workflows/release.yml");
 const ci = read(".github/workflows/ci.yml");
-const job = (name) => release.split(/\n(?=  [a-z]+:\n)/).find((block) => block.startsWith(`  ${name}:\n`));
+const job = (name) =>
+  release
+    .split(/\n(?=  [a-z]+:\n)/)
+    .find((block) => block.startsWith(`  ${name}:\n`));
 
 describe("release version", () => {
   let repo;
-  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: repo, encoding: "utf8" });
   const commit = () =>
-    git("-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-qm", "feat: x", "--allow-empty");
+    git(
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "user.name=t",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      "feat: x",
+      "--allow-empty",
+    );
 
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), "release-"));
@@ -46,7 +65,9 @@ describe("release version", () => {
   // @spec REL-008
   it("REL-008: fails when there is nothing new to release", () => {
     git("tag", "v0.1.0");
-    expect(() => nextVersion(repo, "auto", () => "v0.1.0")).toThrow("nothing to release");
+    expect(() => nextVersion(repo, "auto", () => "v0.1.0")).toThrow(
+      "nothing to release",
+    );
   });
 });
 
@@ -61,7 +82,9 @@ describe("release notes", () => {
   // @spec REL-010
   it("REL-010: uses a placeholder when there is no summary", () => {
     for (const summary of [undefined, "  \n"]) {
-      expect(releaseNotes("- A", summary)).toMatch(/^_AI summary unavailable\._\n\n<details>/);
+      expect(releaseNotes("- A", summary)).toMatch(
+        /^_AI summary unavailable\._\n\n<details>/,
+      );
     }
   });
 });
@@ -69,7 +92,9 @@ describe("release notes", () => {
 describe("release workflow", () => {
   // Every script folder is checked and built by one loop, so none has to be named.
   const buildsEveryScript = (workflow) => {
-    expect(workflow).toMatch(/for dir in firebot\/\*\/; do\s+\(\s+cd "\$dir"\s+npm ci\s+npm run typecheck\s+npm run build\s+\)\s+done/);
+    expect(workflow).toMatch(
+      /for dir in firebot\/\*\/; do\s+\(\s+cd "\$dir"\s+npm ci\s+npm run typecheck\s+npm run build\s+\)\s+done/,
+    );
     expect(workflow).not.toContain("firebot/countdown");
   };
 
@@ -93,19 +118,25 @@ describe("release workflow", () => {
   // @spec REL-002
   it("REL-002: packages every script and setup file, the installer and version", () => {
     buildsEveryScript(job("publish"));
-    expect(release).toContain("cp firebot/*/dist/*.js firebot/*/*.firebotsetup installer/install.ps1 package/");
+    expect(release).toContain(
+      "cp firebot/*/dist/*.js firebot/*/*.firebotsetup installer/install.ps1 package/",
+    );
     expect(release).toContain('echo "$TAG" > package/VERSION');
   });
 
   // @spec REL-013
   it("REL-013: builds every script with the tag, without its v, as STREAM_SCRIPTS_VERSION", () => {
     const publish = job("publish");
-    expect(publish).toMatch(/- name: Build every script\n(?:.*\n)*?\s+run: \|\n\s+export STREAM_SCRIPTS_VERSION="\$\{TAG#v\}"/);
+    expect(publish).toMatch(
+      /- name: Build every script\n(?:.*\n)*?\s+run: \|\n\s+export STREAM_SCRIPTS_VERSION="\$\{TAG#v\}"/,
+    );
   });
 
   // @spec REL-003
   it("REL-003: publishes and tags the verified commit with the zip, install.cmd and setup files", () => {
-    expect(release).toContain('gh release create "$TAG" stream-scripts.zip installer/install.cmd firebot/*/*.firebotsetup --target');
+    expect(release).toContain(
+      'gh release create "$TAG" stream-scripts.zip installer/install.cmd firebot/*/*.firebotsetup --target',
+    );
     expect(release).toContain('--target "$GITHUB_SHA"');
   });
 
@@ -120,7 +151,9 @@ describe("release workflow", () => {
 
   // @spec REL-005
   it("REL-005: refuses a commit that is not on main", () => {
-    expect(job("prepare")).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main');
+    expect(job("prepare")).toContain(
+      'git merge-base --is-ancestor "$GITHUB_SHA" origin/main',
+    );
     expect(job("prepare")).toContain("fetch-depth: 0");
   });
 

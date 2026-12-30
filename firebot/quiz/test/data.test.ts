@@ -42,7 +42,9 @@ describe("the quiz's data file", () => {
     expect(loaded.faulty).toBe(true);
     expect(loaded.data.settings).toEqual(DEFAULT_SETTINGS);
     expect(saveData(dir, loaded)).toBe(false);
-    expect(fs.readFileSync(path.join(dir, "quiz.json"), "utf8")).toBe("{ not json");
+    expect(fs.readFileSync(path.join(dir, "quiz.json"), "utf8")).toBe(
+      "{ not json",
+    );
   });
 
   // @spec QZ-039, QZ-047
@@ -50,8 +52,21 @@ describe("the quiz's data file", () => {
     fs.writeFileSync(
       path.join(dir, "quiz.json"),
       JSON.stringify({
-        settings: { rewards: [{ name: "Bad", cost: 5, stars: -1 }, { name: "Good", cost: 5, stars: 2 }] },
-        questions: [{ id: "x", question: "Q", answer: "!!", category: "C", stars: 1 }],
+        settings: {
+          rewards: [
+            { name: "Bad", cost: 5, stars: -1 },
+            { name: "Good", cost: 5, stars: 2 },
+          ],
+        },
+        questions: [
+          {
+            id: "x",
+            question: "Q",
+            answer: "!!",
+            category: "C",
+            stars: 1,
+          },
+        ],
       }),
     );
     const { data } = loadData(dir);
@@ -63,13 +78,30 @@ describe("the quiz's data file", () => {
   it("mends fields that are missing or the wrong type", () => {
     fs.writeFileSync(
       path.join(dir, "quiz.json"),
-      JSON.stringify({ settings: { intervalMinutes: "soon", ownWeight: 5 }, questions: [{ id: "x", question: "Q", answer: "A", category: "C", stars: 2 }, { nope: 1 }] }),
+      JSON.stringify({
+        settings: { intervalMinutes: "soon", ownWeight: 5 },
+        questions: [
+          {
+            id: "x",
+            question: "Q",
+            answer: "A",
+            category: "C",
+            stars: 2,
+          },
+          { nope: 1 },
+        ],
+      }),
     );
     const { data, faulty } = loadData(dir);
     expect(faulty).toBe(false);
     expect(data.settings.intervalMinutes).toBe(40);
     expect(data.settings.ownWeight).toBe(5);
     expect(data.questions).toHaveLength(1);
-    expect(data.questions[0]).toMatchObject({ extra: [], hints: [], quote: false, source: "own" });
+    expect(data.questions[0]).toMatchObject({
+      extra: [],
+      hints: [],
+      quote: false,
+      source: "own",
+    });
   });
 });

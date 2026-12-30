@@ -7,10 +7,17 @@ import type { Log } from "../../../shared/log";
 
 export interface FirebotModules {
   // Firebot's logger, a winston logger.
-  logger?: { info?: (message: string) => void; warn?: (message: string) => void };
+  logger?: {
+    info?: (message: string) => void;
+    warn?: (message: string) => void;
+  };
   twitchApi?: {
-    streams?: { getStreamersCurrentStream?: () => Promise<{ startDate?: Date } | null> };
-    users?: { getUsersByNames?: (usernames: string[]) => Promise<TwitchUser[]> };
+    streams?: {
+      getStreamersCurrentStream?: () => Promise<{ startDate?: Date } | null>;
+    };
+    users?: {
+      getUsersByNames?: (usernames: string[]) => Promise<TwitchUser[]>;
+    };
     chat?: { getAllChatters?: () => Promise<ListedChatter[]> };
   };
   frontendCommunicator?: {
@@ -21,7 +28,10 @@ export interface FirebotModules {
   viewerDatabase?: { getAllUsernamesWithIds?: () => Promise<KnownViewer[]> };
   // Firebot's restriction manager, which can check a viewer's roles.
   restrictionManager?: {
-    runRestrictionPredicates?: (trigger: unknown, restrictions: unknown) => Promise<{ success?: boolean } | undefined>;
+    runRestrictionPredicates?: (
+      trigger: unknown,
+      restrictions: unknown,
+    ) => Promise<{ success?: boolean } | undefined>;
   };
 }
 
@@ -87,7 +97,9 @@ const LOOKUP_TIMEOUT_MS = 5 * 1000;
 export function shared(): Shared {
   // A practice stage's calls have a memory of their own.
   const scoped = scopedMemory();
-  if (scoped) return scoped as Shared;
+  if (scoped) {
+    return scoped as Shared;
+  }
   const holder = globalThis as unknown as Record<symbol, Shared | undefined>;
   return (holder[Symbol.for("stream-scripts.leaderboard")] ??= {});
 }
@@ -100,7 +112,9 @@ export function noteFallback(kind: string, message: string): void {
   const state = shared();
   const now = Date.now();
   const last = state.fallbackAt?.get(kind);
-  if (last !== undefined && now - last < FALLBACK_QUIET_MS) return;
+  if (last !== undefined && now - last < FALLBACK_QUIET_MS) {
+    return;
+  }
   (state.fallbackAt ??= new Map()).set(kind, now);
   try {
     state.log?.warn(message);
@@ -109,24 +123,39 @@ export function noteFallback(kind: string, message: string): void {
   }
 }
 
-async function askTwitch(modules: FirebotModules | undefined): Promise<LiveStream | null> {
+async function askTwitch(
+  modules: FirebotModules | undefined,
+): Promise<LiveStream | null> {
   try {
-    const stream = await modules!.twitchApi!.streams!.getStreamersCurrentStream!();
-    if (!stream) return null;
+    const stream =
+      await modules!.twitchApi!.streams!.getStreamersCurrentStream!();
+    if (!stream) {
+      return null;
+    }
     const startedAt = stream.startDate?.getTime();
-    return { startedAt: Number.isFinite(startedAt) ? (startedAt as number) : nowMs() };
+    return {
+      startedAt: Number.isFinite(startedAt) ? (startedAt as number) : nowMs(),
+    };
   } catch {
-    noteFallback("live", "could not ask Twitch whether the stream is live, so the stream is treated as offline.");
+    noteFallback(
+      "live",
+      "could not ask Twitch whether the stream is live, so the stream is treated as offline.",
+    );
     return null;
   }
 }
 
 // A lookup Twitch has not answered in time is unreadable; whatever it says later is ignored.
-async function askTwitchInTime(modules: FirebotModules | undefined): Promise<LiveStream | null> {
+async function askTwitchInTime(
+  modules: FirebotModules | undefined,
+): Promise<LiveStream | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
-      noteFallback("live", "Twitch did not say in time whether the stream is live, so the stream is treated as offline.");
+      noteFallback(
+        "live",
+        "Twitch did not say in time whether the stream is live, so the stream is treated as offline.",
+      );
       resolve(null);
     }, LOOKUP_TIMEOUT_MS);
   });
@@ -141,13 +170,17 @@ async function askTwitchInTime(modules: FirebotModules | undefined): Promise<Liv
 // messages arriving while it is being fetched share it. "Offline" is never reused, so the first
 // messages of a stream are not missed.
 // @spec LB-031
-export function liveStream(modules: FirebotModules | undefined): Promise<LiveStream | null> {
+export function liveStream(
+  modules: FirebotModules | undefined,
+): Promise<LiveStream | null> {
   const state = shared();
   if (!state.live || nowMs() - state.live.askedAt >= LIVE_FOR_MS) {
     const asked = { askedAt: nowMs(), answer: askTwitchInTime(modules) };
     state.live = asked;
     void asked.answer.then((stream) => {
-      if (!stream && state.live === asked) state.live = undefined;
+      if (!stream && state.live === asked) {
+        state.live = undefined;
+      }
     });
   }
   return state.live.answer;
@@ -160,18 +193,29 @@ export function forgetLiveStream(): void {
 // Everyone in chat now. Empty when Twitch cannot be asked or does not answer in time; Firebot
 // also answers with an empty list when its request fails.
 // @spec LB-095
-export async function chattersNow(modules: FirebotModules | undefined): Promise<ListedChatter[]> {
+export async function chattersNow(
+  modules: FirebotModules | undefined,
+): Promise<ListedChatter[]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<ListedChatter[]>((resolve) => {
     timer = setTimeout(() => {
-      noteFallback("chatters", "Twitch did not list the chatters in time, so nobody is counted as present.");
+      noteFallback(
+        "chatters",
+        "Twitch did not list the chatters in time, so nobody is counted as present.",
+      );
       resolve([]);
     }, LOOKUP_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([modules!.twitchApi!.chat!.getAllChatters!(), timeout]);
+    return await Promise.race([
+      modules!.twitchApi!.chat!.getAllChatters!(),
+      timeout,
+    ]);
   } catch {
-    noteFallback("chatters", "Twitch could not list the chatters, so nobody is counted as present.");
+    noteFallback(
+      "chatters",
+      "Twitch could not list the chatters, so nobody is counted as present.",
+    );
     return [];
   } finally {
     clearTimeout(timer);
@@ -187,13 +231,18 @@ export async function userIdsOf(
 ): Promise<string[] | undefined> {
   // Twitch rejects a whole request over one name that cannot be a username.
   const logins = usernames.filter((name) => /^[a-z0-9_]+$/.test(name));
-  if (logins.length === 0) return [];
+  if (logins.length === 0) {
+    return [];
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const users = await Promise.race([
       modules!.twitchApi!.users!.getUsersByNames!(logins),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Twitch did not answer.")), LOOKUP_LIMIT_MS);
+        timer = setTimeout(
+          () => reject(new Error("Twitch did not answer.")),
+          LOOKUP_LIMIT_MS,
+        );
       }),
     ]);
     // Firebot answers with an empty list when the request fails.
@@ -206,7 +255,10 @@ export async function userIdsOf(
 }
 
 // Undefined when the lookup fails or does not answer in time.
-export async function within<T>(milliseconds: number, lookup: () => Promise<T>): Promise<T | undefined> {
+export async function within<T>(
+  milliseconds: number,
+  lookup: () => Promise<T>,
+): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<undefined>((resolve) => {
     timer = setTimeout(resolve, milliseconds, undefined);
@@ -230,10 +282,22 @@ export async function viewerNamed(
 ): Promise<KnownViewer | undefined> {
   const name = displayName.toLowerCase();
   if (/^[a-z0-9_]+$/.test(name)) {
-    const user = (await within(LOOKUP_LIMIT_MS, () => modules!.twitchApi!.users!.getUsersByNames!([name])))?.[0];
-    if (user) return { id: user.id, username: user.name, displayName: user.displayName };
+    const user = (
+      await within(LOOKUP_LIMIT_MS, () =>
+        modules!.twitchApi!.users!.getUsersByNames!([name]),
+      )
+    )?.[0];
+    if (user) {
+      return {
+        id: user.id,
+        username: user.name,
+        displayName: user.displayName,
+      };
+    }
   }
-  const known = await within(LOOKUP_LIMIT_MS, () => modules!.viewerDatabase!.getAllUsernamesWithIds!());
+  const known = await within(LOOKUP_LIMIT_MS, () =>
+    modules!.viewerDatabase!.getAllUsernamesWithIds!(),
+  );
   return (
     known?.find((viewer) => viewer.username?.toLowerCase() === name) ??
     known?.find((viewer) => viewer.displayName?.toLowerCase() === name)
@@ -244,21 +308,32 @@ export async function viewerNamed(
 // whose status check answers first cannot overtake an earlier one, and ending a stream cannot
 // overtake a message.
 // @spec LB-037
-export function inArrivalOrder<A, T>(pending: Promise<A>, work: (answer: A) => T): Promise<T> {
+export function inArrivalOrder<A, T>(
+  pending: Promise<A>,
+  work: (answer: A) => T,
+): Promise<T> {
   const state = shared();
-  const done = Promise.all([pending, state.counting]).then(([answer]) => work(answer));
+  const done = Promise.all([pending, state.counting]).then(([answer]) =>
+    work(answer),
+  );
   state.counting = done.catch(() => {});
   return done;
 }
 
 // For a failure after the run has returned, when there is no result left to report it in.
-export function showError(modules: FirebotModules | undefined, message: string): void {
+export function showError(
+  modules: FirebotModules | undefined,
+  message: string,
+): void {
   modules?.frontendCommunicator?.send?.("error", message);
 }
 
 // The dialog renders its description as HTML.
 function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 // Asks the streamer whether the stream is over and returns at once; `onAnswer` hears the result.
@@ -272,9 +347,13 @@ export function askIfStreamIsOver(
   onFailure: (error: Error) => void,
 ): void {
   const state = shared();
-  if (state.dialogOpen) return;
+  if (state.dialogOpen) {
+    return;
+  }
   const communicator = modules?.frontendCommunicator;
-  if (!communicator?.fireEventAsync) throw new Error("Firebot offers no way to open a dialog.");
+  if (!communicator?.fireEventAsync) {
+    throw new Error("Firebot offers no way to open a dialog.");
+  }
 
   // Chat can still be counted while the dialog waits, so the leader named may not be the winner.
   const award = leader
@@ -298,6 +377,10 @@ export function askIfStreamIsOver(
     .finally(() => {
       state.dialogOpen = false;
     })
-    .then((value) => onAnswer(typeof value === "string" && value.trim().toLowerCase() === "yes"))
+    .then((value) =>
+      onAnswer(
+        typeof value === "string" && value.trim().toLowerCase() === "yes",
+      ),
+    )
     .catch(onFailure);
 }

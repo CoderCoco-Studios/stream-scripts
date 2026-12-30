@@ -12,6 +12,7 @@ prefix: QZ
 - [x] **QZ-002**: If the service's handle is not on `globalThis` or its contract is not the one the quiz knows, then the quiz shall log that it cannot record points, without viewer names or IDs, and start no round, from the timer or a redemption.
 - [x] **QZ-003**: The quiz shall keep its settings, own questions and rotation record in its Firebot script data folder, written by saving a temporary file and renaming it over the real one.
 - [x] **QZ-004**: If the quiz's data file cannot be read or is not valid, then the quiz shall leave the file untouched, log the fault, and run with the default settings and no own questions until the streamer fixes it.
+- [x] **QZ-069**: If the quiz's data file cannot be written, then the quiz shall log that the last change is not saved, without the file's path, and carry on with its changes in memory.
 
 ## Starting a round
 

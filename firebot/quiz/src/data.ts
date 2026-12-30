@@ -113,10 +113,14 @@ export function loadData(dir: string): Loaded {
 // @spec QZ-003, QZ-004
 export function saveData(dir: string, { data, faulty }: Loaded): boolean {
   if (faulty) return false;
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, FILE);
-  const temporary = `${file}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(data, null, 2));
-  fs.renameSync(temporary, file);
-  return true;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, FILE);
+    const temporary = `${file}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(data, null, 2));
+    fs.renameSync(temporary, file);
+    return true;
+  } catch {
+    return false;
+  }
 }

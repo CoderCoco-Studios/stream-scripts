@@ -59,7 +59,7 @@ When both have a question that fits, yours are three times as likely to be chose
 
 A channel point reward has one fixed cost, so each star level a viewer can buy is its own reward. On the page, add a quiz reward with a name, a cost and the stars it buys, for example `Quiz` at 500 points for 1 star and `Big quiz` at 1,500 points for 3 stars. The quiz creates the rewards for you, so you do not set them up in Twitch.
 
-A viewer redeems one and types the category they want. If the category is not one the quiz knows, the bot lists the ones it does and no round starts. If your questions have none at that star level in that category, the bot uses the nearest star level that has one and says so.
+A viewer redeems one and types the category they want. If the category is not one the quiz knows, the bot lists the ones it does (shortened to fit one chat message) and no round starts. If a round is already open, the bot tells the viewer their place in the line. Every redemption of a quiz reward, and what the quiz did with it, is written to the quiz's log file (see Troubleshooting), so you can check what happened afterwards. If your questions have none at that star level in that category, the bot uses the nearest star level that has one and says so.
 
 While a round is open the quiz pauses its rewards, so nobody can redeem during a round. If someone redeems just before it pauses, they wait in a line of up to 5, and each starts when the round before it closes.
 

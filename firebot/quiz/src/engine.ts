@@ -9,6 +9,21 @@ const MINUTE = 60 * 1000;
 const TICK_MS = 10 * 1000;
 const CHAT_WITHIN_MS = 5 * MINUTE;
 const LINE_LIMIT = 5;
+const CHAT_LIMIT = 500;
+
+// The categories a viewer may name, in one chat message.
+function unknownCategory(known: string[]): string {
+  if (!known.length) return "I don't know that category, and I have no categories to offer right now.";
+  const head = "I don't know that category. Try one of: ";
+  const more = ", and more.";
+  let list = "";
+  for (const [index, name] of known.entries()) {
+    const next = list ? `${list}, ${name}` : name;
+    if (head.length + next.length + (index + 1 < known.length ? more.length : 1) > CHAT_LIMIT) return head + list + more;
+    list = next;
+  }
+  return `${head}${list}.`;
+}
 const SERVICE_STARS = [1, 2, 3];
 
 interface Round {
@@ -111,28 +126,44 @@ export class Quiz {
   }
 
   // The quiz never cancels or refunds a redemption: it only reads it.
-  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038
+  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038, QZ-060, QZ-061, QZ-062, QZ-063
   async onRedemption(redeemed: Redeemed): Promise<void> {
     const reward = this.data.settings.rewards.find(({ id }) => id !== undefined && id === redeemed.rewardId);
-    if (!reward || !this.data.settings.enabled) return;
+    if (!reward) return;
+    const note = (outcome: string) => this.deps.note?.(`redemption: ${outcome}`);
+    if (!this.data.settings.enabled) return note("quiz turned off, ignored");
     const who: Chatter = { ...redeemed };
     const lifecycle = this.lifecycle;
     const barred = await this.deps.isBarred(who);
-    if (barred || lifecycle !== this.lifecycle) return;
-    const category = matchCategory(redeemed.text, this.categories());
+    if (barred || lifecycle !== this.lifecycle) return note("account barred, ignored");
+    if (this.data.settings.serviceOn && !this.deps.serviceCategories().length) {
+      try {
+        await this.deps.loadCategories?.();
+      } catch {
+        // judged below with what is known
+      }
+      if (lifecycle !== this.lifecycle) return;
+    }
+    const known = this.categories();
+    const category = matchCategory(redeemed.text, known);
     if (!category) {
-      this.deps.say(`I don't know that category. Try one of: ${this.categories().join(", ")}.`);
+      note("category not known, none started");
+      this.deps.say(unknownCategory(known));
       return;
     }
     const redemption = { who, stars: reward.stars, category };
     if (this.round || this.starting) {
       if (this.line.length >= LINE_LIMIT) {
+        note("line full, refused");
         this.deps.say("The quiz line is full, so that one couldn't join. Try again after this round.");
         return;
       }
       this.line.push(redemption);
+      note(`held in line, place ${this.line.length}`);
+      this.deps.say(`@${who.display} your trivia is waiting for the open round to end, number ${this.line.length} in the line.`);
       return;
     }
+    note(`round requested, stars=${reward.stars} category=${category}`);
     await this.begin({ stars: reward.stars, category }, redemption);
   }
 

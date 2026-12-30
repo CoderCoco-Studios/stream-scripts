@@ -153,6 +153,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     setRewardsPaused: (paused) => pauseRewards(rewardsApi, loaded.data.settings.rewards, paused, log),
     serviceQuestion: (wanted, asked) => trivia.question(wanted, asked),
     serviceCategories: () => trivia.categories(),
+    loadCategories: () => trivia.loadCategories(),
     isLive: async () => {
       try {
         return !!(await modules?.twitchApi?.streams?.getStreamersCurrentStream?.());

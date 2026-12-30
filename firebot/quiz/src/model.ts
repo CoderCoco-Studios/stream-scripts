@@ -68,6 +68,8 @@ export interface Deps {
   // A question from the trivia service, never one in `asked`.
   serviceQuestion(wanted: { stars?: number; category?: string }, asked: Set<string>): Promise<Question | undefined>;
   serviceCategories(): string[];
+  // Fetches the service's categories when they are not loaded yet.
+  loadCategories?(): Promise<void>;
   isLive(): Promise<boolean>;
   // The streamer, the bot account, a Known Bot or someone the streamer excluded.
   isBarred(who: { userId: string; username: string }): Promise<boolean>;

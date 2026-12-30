@@ -64,6 +64,10 @@ prefix: QZ
 - [x] **QZ-036**: If no question can be found at all, then the quiz shall say so in chat.
 - [x] **QZ-037**: The quiz shall start no round for a redemption by an account barred in QZ-018.
 - [x] **QZ-038**: The quiz shall not cancel or refund a redemption.
+- [x] **QZ-060**: When a quiz reward is redeemed, the quiz shall log what it did with the redemption (started a round, held it in the line, refused the category, line full, account barred, no question found, quiz turned off), without the viewer's name, id or typed text.
+- [x] **QZ-061**: When a redemption is held in the line (QZ-032), the quiz shall tell the viewer in chat that it is waiting and its place in the line.
+- [x] **QZ-062**: If the trivia service's categories were not loaded when a redemption names a category, then the quiz shall try to load them before it judges the category.
+- [x] **QZ-063**: The message that lists the known categories (QZ-034) shall fit in one Twitch chat message of 500 characters, shortening the list with "and more" when needed, and shall say so when the quiz knows no categories.
 
 ## Quiz rewards
 

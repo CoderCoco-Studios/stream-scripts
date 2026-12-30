@@ -30,3 +30,7 @@
 body { margin: 0; background: var(--color-ground); color: #e8eaf0; font-family: var(--font-sans); }
 @media (prefers-color-scheme: light) { body { color: #14161c; } }
 body.overlay { background: transparent; }
+
+/* @spec WUI-032. Tailwind's reset leaves buttons with the arrow; pressable things show the hand. */
+button:not(:disabled), [role="tab"]:not([aria-disabled="true"]):not(:disabled), label:has(input[type="checkbox"]) { cursor: pointer; }
+button:disabled, [role="tab"]:disabled { cursor: not-allowed; }

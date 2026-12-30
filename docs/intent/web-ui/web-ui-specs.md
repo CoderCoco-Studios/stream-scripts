@@ -47,3 +47,11 @@ prefix: WUI
 - [x] **WUI-019**: The application's Settings section shall show the placement reward's switch, title, cost and number of places as the `placement` route answers them, and shall say so when the answer's `available` is false.
 - [x] **WUI-020**: When a person saves the Settings section, the interface shall send the four values to the `placement` route as a form request, show the saved values when it succeeds, and show the `error` it answers with, keeping what the person typed, when it is refused.
 - [x] **WUI-018**: The interface shall provide an overlay page with a transparent background, sized for an OBS browser source.
+
+## Polish and clearing
+
+- [x] **WUI-031**: The Standings table shall keep the same space after its last column as before its first, and shall give the 1st, 2nd and 3rd columns equal widths, so that its right-hand columns line up in the header and in every row.
+- [x] **WUI-032**: Every tab and button that can be pressed shall show a pointer cursor, and a disabled one shall show a not-allowed cursor.
+- [x] **WUI-033**: The Settings section shall offer a Clear the leaderboard control that first asks for confirmation, saying that every point and placement is deleted, that a copy is saved first, and that practice mode is not touched, and shall send nothing to `clear` until the person confirms.
+- [x] **WUI-034**: When the `clear` route answers, the interface shall tell the person how many records were removed and where the copy was saved, or show the error it answers with.
+

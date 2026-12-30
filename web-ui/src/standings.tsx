@@ -1,6 +1,6 @@
 // The Standings and Settings sections: the top of the board as podium cards and a table of everyone, and the
 // placement reward's settings.
-// @spec WUI-012, WUI-013, WUI-014, WUI-015, WUI-016, WUI-019, WUI-020, WUI-024
+// @spec WUI-012, WUI-013, WUI-014, WUI-015, WUI-016, WUI-019, WUI-020, WUI-024, WUI-031, WUI-032, WUI-033, WUI-034
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LEADERBOARD, type Period, type PlacementSettings, type Row, type StandingsData } from "./api";
 import { Card } from "./components/card";
@@ -10,6 +10,8 @@ import { cn } from "./lib";
 
 const REFRESH_MS = 10_000;
 const MEDALS = ["text-gold border-gold", "text-silver border-line", "text-bronze border-line"];
+// The last column keeps the space the first one has on the other side of the card.
+const PLACE_END = "last:pr-5";
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 function Podium({ rows }: { rows: Row[] }) {
@@ -40,9 +42,9 @@ export function Table({ period, limit }: { period: Period; limit?: number }) {
           <tr className="text-left text-xs uppercase tracking-wider text-muted">
             <th className="px-5 py-4 font-medium">Rank</th>
             <th className="px-2 py-4 font-medium">Viewer</th>
-            <th className="px-2 py-4 text-right font-medium">Points</th>
+            <th className="px-2 py-4 text-right font-medium last:pr-5">Points</th>
             {!limit && period.titles.map((t) => <th key={t} className="px-2 py-4 text-right font-medium">{t}</th>)}
-            {showPlaces && ["1st", "2nd", "3rd"].map((t) => <th key={t} className="px-2 py-4 text-right font-medium">{t}</th>)}
+            {showPlaces && ["1st", "2nd", "3rd"].map((t) => <th key={t} className={cn("w-14 px-2 py-4 text-right font-medium", PLACE_END)}>{t}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -50,9 +52,9 @@ export function Table({ period, limit }: { period: Period; limit?: number }) {
             <tr key={`${i}-${row.name}`} className="border-t border-line">
               <td className="px-5 py-3 tabular-nums text-muted">{i + 1}</td>
               <td className="px-2 py-3 font-medium">{row.name}</td>
-              <td className="px-2 py-3 text-right font-semibold tabular-nums">{fmt(row.score)}</td>
+              <td className="px-2 py-3 text-right font-semibold tabular-nums last:pr-5">{fmt(row.score)}</td>
               {!limit && row.columns.map((n, c) => <td key={c} className="px-2 py-3 text-right tabular-nums text-muted">{fmt(n)}</td>)}
-              {showPlaces && row.places.map((n, c) => <td key={c} className="px-2 py-3 text-right tabular-nums text-muted">{n}</td>)}
+              {showPlaces && row.places.map((n, c) => <td key={c} className={cn("w-14 px-2 py-3 text-right tabular-nums text-muted", PLACE_END)}>{n}</td>)}
             </tr>
           ))}
         </tbody>
@@ -135,6 +137,36 @@ export function Settings({ active }: { active: boolean }) {
     }
   };
 
+  // Clearing needs a second press, after the warning says what goes.
+  // @spec WUI-033, WUI-034
+  const [asking, setAsking] = useState(false);
+  const [cleared, setCleared] = useState<{ error: boolean; text: string } | undefined>();
+  // Focus moves to Cancel when the question opens and back to the opening button when it closes.
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasAsking = useRef(false);
+  useEffect(() => {
+    if (asking) cancelRef.current?.focus();
+    else if (wasAsking.current) openRef.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
+  const clear = async () => {
+    if (busy) return;
+    setBusy(true);
+    setCleared(undefined);
+    try {
+      const response = await fetch(`${LEADERBOARD}/clear`, { method: "POST", body: new URLSearchParams({ confirm: "clear" }), cache: "no-store" });
+      const body = (await response.json().catch(() => ({}))) as { removed?: number; copy?: string; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "The leaderboard could not be cleared.");
+      setCleared({ error: false, text: `Cleared ${fmt(body.removed ?? 0)} records. A copy was saved as ${body.copy} in the leaderboard's data folder.` });
+      setAsking(false);
+    } catch (error) {
+      setCleared({ error: true, text: error instanceof Error ? error.message : "The leaderboard could not be cleared." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const set = (key: "title" | "cost" | "places") => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
@@ -171,6 +203,26 @@ export function Settings({ active }: { active: boolean }) {
           <Button type="button" variant="quiet" disabled={busy || !saved?.available} onClick={() => void preview(false)}>Hide</Button>
         </div>
       </div>
+    </Card>
+    <Card className="max-w-xl p-6">
+      <h2 className="mb-1 text-lg font-semibold">Clear the leaderboard</h2>
+      <p className="mb-3 text-sm text-muted">Start again from zero, for example after testing. Practice mode has its own wipe and is not touched.</p>
+      {asking ? (
+        <div role="alertdialog" aria-label="Confirm clearing the leaderboard" className="rounded-lg border border-gold p-4">
+          <p className="text-sm font-semibold text-gold">Are you sure?</p>
+          <p className="mb-3 mt-1 text-sm text-muted">
+            Every point and placement of every viewer, in every month, is deleted, and the First? places for the current stream start again.
+            A copy of the whole history is saved first in the leaderboard's data folder, so it can be put back while Firebot is closed.
+          </p>
+          <div className="flex gap-3">
+            <Button type="button" disabled={busy} onClick={() => void clear()}>Yes, clear everything</Button>
+            <Button ref={cancelRef} type="button" variant="quiet" disabled={busy} onClick={() => setAsking(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
+        <Button ref={openRef} type="button" variant="quiet" disabled={busy} onClick={() => { setCleared(undefined); setAsking(true); }}>Clear the leaderboard…</Button>
+      )}
+      {cleared && <p className={cn("mt-3 text-sm", cleared.error ? "text-gold" : "text-muted")} role="status">{cleared.text}</p>}
     </Card>
     </main>
   );

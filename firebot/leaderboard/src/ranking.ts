@@ -1,5 +1,5 @@
 import type { Database } from "sql.js";
-import type { PointRecord } from "./store";
+import { KNOWN_BOTS_SCHEMA, type PointRecord } from "./store";
 
 export interface Standing {
   name: string;
@@ -80,14 +80,15 @@ export function standings(db: Database, between?: [number, number]): Standing[] 
 }
 
 // Every viewer with records in the span (or ever), best first, with their placements.
-// @spec LB-008, LB-009, LB-010
+// @spec LB-008, LB-009, LB-010, LBS-043
 export function rankedViewers(db: Database, between?: [number, number]): PlacedViewer[] {
   // Registered each time, as saving the database forgets it.
   db.create_function("instant", (at: string) => Date.parse(at));
+  db.exec(KNOWN_BOTS_SCHEMA);
   const rows =
     db.exec(
       `SELECT user_id, user, max(instant(at)), sum(points), ${placements(1)}, ${placements(2)}, ${placements(3)}
-       FROM points ${between ? "WHERE instant(at) >= ? AND instant(at) < ?" : ""} GROUP BY user_id`,
+       FROM points WHERE user_id NOT IN (SELECT user_id FROM known_bots) ${between ? "AND instant(at) >= ? AND instant(at) < ?" : ""} GROUP BY user_id`,
       between,
     )[0]?.values ?? [];
   const viewers = rows.map(([userId, user, latest, score, first, second, third]) => ({

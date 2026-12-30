@@ -372,16 +372,26 @@ describe("leaderboard", () => {
     });
 
     // @spec LB-140
-    it.each(["first?", "  FIRST?  "])("LB-140: places a redemption of the reward named %j, ignoring capitals and spaces", async (rewardName) => {
-      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "redemption-1", rewardName } });
+    it.each(["first?", "  FIRST?  "])("LB-140: places a redemption named %j", async (rewardName) => {
+      await redeemEvent(
+        {},
+        { eventData: { userDisplayName: "Alice", redemptionId: "redemption-1", rewardName } },
+      );
       expect(records()).toHaveLength(1);
     });
 
     // @spec LB-140
-    it.each([["another reward", "Hydrate"], ["no reward name", undefined], ["the old name the setup asked for", "Were your First?"]])(
+    it.each([
+      ["another reward", "Hydrate"],
+      ["no reward name", undefined],
+      ["the old name the setup asked for", "Were your First?"],
+    ])(
       "LB-140: places nobody for %s",
       async (_name, rewardName) => {
-        await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "redemption-1", rewardName } });
+        await redeemEvent(
+        {},
+        { eventData: { userDisplayName: "Alice", redemptionId: "redemption-1", rewardName } },
+      );
         expect(records()).toEqual([]);
       },
     );
@@ -390,22 +400,43 @@ describe("leaderboard", () => {
     it("LB-140: follows the title the service saved, with no change in Firebot", async () => {
       const serviceDir = path.join(path.dirname(dataDir), "leaderboard-service");
       fs.mkdirSync(serviceDir, { recursive: true });
-      fs.writeFileSync(path.join(serviceDir, "placement-rewards.json"), JSON.stringify({ enabled: true, title: "Be Early" }));
-      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-1", rewardName: "First?" } });
+      fs.writeFileSync(
+        path.join(serviceDir, "placement-rewards.json"),
+        JSON.stringify({ enabled: true, title: "Be Early" }),
+      );
+      await redeemEvent(
+        {},
+        { eventData: { userDisplayName: "Alice", redemptionId: "r-1", rewardName: "First?" } },
+      );
       expect(records()).toEqual([]);
-      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-2", rewardName: "Be Early" } });
+      await redeemEvent(
+        {},
+        { eventData: { userDisplayName: "Alice", redemptionId: "r-2", rewardName: "Be Early" } },
+      );
       expect(records()).toHaveLength(1);
     });
 
     // @spec LB-140, LBR-029
-    it("LB-140: follows the title the service recorded for the reward it manages over the saved title", async () => {
+    it("LB-140: follows the title the service recorded over the saved title", async () => {
       const serviceDir = path.join(path.dirname(dataDir), "leaderboard-service");
       fs.mkdirSync(serviceDir, { recursive: true });
-      fs.writeFileSync(path.join(serviceDir, "placement-rewards.json"), JSON.stringify({ enabled: true, title: "Hydrate" }));
-      fs.writeFileSync(path.join(serviceDir, "placement-reward.json"), JSON.stringify({ title: "First?" }));
-      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-1", rewardName: "Hydrate" } });
+      fs.writeFileSync(
+        path.join(serviceDir, "placement-rewards.json"),
+        JSON.stringify({ enabled: true, title: "Hydrate" }),
+      );
+      fs.writeFileSync(
+        path.join(serviceDir, "placement-reward.json"),
+        JSON.stringify({ title: "First?" }),
+      );
+      await redeemEvent(
+        {},
+        { eventData: { userDisplayName: "Alice", redemptionId: "r-1", rewardName: "Hydrate" } },
+      );
       expect(records()).toEqual([]);
-      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-2", rewardName: "First?" } });
+      await redeemEvent(
+        {},
+        { eventData: { userDisplayName: "Alice", redemptionId: "r-2", rewardName: "First?" } },
+      );
       expect(records()).toHaveLength(1);
     });
 

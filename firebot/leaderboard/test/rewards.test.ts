@@ -477,7 +477,15 @@ describe("after the settings are saved", () => {
     on();
     live = true;
     mine();
-    rewards.push({ id: "other", title: "Early bird", cost: 100, isEnabled: false, isPaused: false, isInStock: true, shouldRedemptionsSkipRequestQueue: true });
+    rewards.push({
+      id: "other",
+      title: "Early bird",
+      cost: 100,
+      isEnabled: false,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+    });
     manageable.add("other");
     const service = start();
     await service.idle();
@@ -490,7 +498,7 @@ describe("after the settings are saved", () => {
   });
 
   // @spec LBR-029
-  it("records the new title after a rename, and recognises the saved title while none is recorded", async () => {
+  it("records the new title after a rename, and uses the saved title until one is recorded", async () => {
     on({ title: "Saved only" });
     expect(recognisedTitle(dir)).toBe("Saved only");
     on();

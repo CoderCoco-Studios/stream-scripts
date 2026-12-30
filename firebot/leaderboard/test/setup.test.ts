@@ -200,7 +200,7 @@ describe("Firebot setup file", () => {
   });
 
   // @spec LB-084
-  it("LB-084: has one active event for the First? reward that runs the script for any reward, with no name filter", () => {
+  it("LB-084: has one active First? reward event, for any reward, with no name filter", () => {
     expect(rewardEvents).toHaveLength(1);
     expect(setup.components.presetEffectLists).toEqual([]);
     (["first"] as const).forEach((name, index) => {

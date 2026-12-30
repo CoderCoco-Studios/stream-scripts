@@ -133,7 +133,8 @@ export function writeManagedTitle(dir: string, title: string): boolean {
 // @spec LBR-029
 export function recognisedTitle(dir: string): string {
   try {
-    const { title } = JSON.parse(fs.readFileSync(path.join(dir, MANAGED_FILE), "utf8")) as { title?: unknown };
+    const recorded = fs.readFileSync(path.join(dir, MANAGED_FILE), "utf8");
+    const { title } = JSON.parse(recorded) as { title?: unknown };
     if (typeof title === "string" && title.trim() !== "") return title.trim();
   } catch {
     // Not written yet: the saved title applies.
@@ -292,9 +293,17 @@ export class PlacementRewards {
 
   // @spec LBR-029
   private recordTitle(title: string): void {
-    if (!writeManagedTitle(this.dir, title)) this.log("warn", "Placement rewards: the reward's title could not be recorded, so viewers are placed by the saved title.");
-    else if (!sameTitle(title, readSettings(this.dir).title)) {
-      this.log("warn", `Placement rewards: the reward is titled "${title}", not the saved title, and redemptions are recognised by that.`);
+    if (!writeManagedTitle(this.dir, title)) {
+      this.log(
+        "warn",
+        "Placement rewards: the reward's title could not be recorded, so viewers are placed by the saved title.",
+      );
+    } else if (!sameTitle(title, readSettings(this.dir).title)) {
+      this.log(
+        "warn",
+        `Placement rewards: the reward is titled "${title}", not the saved title, ` +
+          "and redemptions are recognised by that.",
+      );
     }
   }
 

@@ -223,16 +223,19 @@ function redemptionPlace({ trigger, parameters, scriptDataDir }: RunRequest): nu
   }
   const place = parsePlace(parameters.place);
   if (!place || place < 1) return undefined;
-  return isPlacementReward(trigger.metadata.eventData?.rewardName, scriptDataDir) ? place : undefined;
+  const rewardName = trigger.metadata.eventData?.rewardName;
+  return isPlacementReward(rewardName, scriptDataDir) ? place : undefined;
 }
 
-// Whether a redeemed reward is the one the service makes. Its title, recorded by the service, is read
+// Whether a redeemed reward is the one the service makes. Its title, recorded by the service, is
+// read
 // from its data folder beside this script's, so renaming the reward needs no change in Firebot.
 // @spec LB-140, LBR-029
 function isPlacementReward(rewardName: unknown, scriptDataDir: string): boolean {
   if (inPractice()) return true;
   if (typeof rewardName !== "string") return false;
-  const title = recognisedTitle(path.join(path.dirname(scriptDataDir), folderName(SERVICE_SCRIPT_NAME)));
+  const serviceDir = path.join(path.dirname(scriptDataDir), folderName(SERVICE_SCRIPT_NAME));
+  const title = recognisedTitle(serviceDir);
   return rewardName.trim().toLowerCase() === title.toLowerCase();
 }
 

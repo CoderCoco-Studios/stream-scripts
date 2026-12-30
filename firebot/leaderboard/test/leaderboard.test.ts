@@ -142,7 +142,7 @@ function redeemEvent(parameters: Record<string, unknown> = {}, metadata: Partial
         userId: "12345678",
         event: { id: "channel-reward-redemption" },
         eventSource: { id: "twitch" },
-        eventData: { userDisplayName: "Alice", redemptionId: "redemption-1" },
+        eventData: { userDisplayName: "Alice", redemptionId: "redemption-1", rewardName: "First?" },
         ...metadata,
       },
     },
@@ -369,6 +369,32 @@ describe("leaderboard", () => {
         },
       });
       expect(records()).toEqual([]);
+    });
+
+    // @spec LB-140
+    it.each(["first?", "  FIRST?  "])("LB-140: places a redemption of the reward named %j, ignoring capitals and spaces", async (rewardName) => {
+      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "redemption-1", rewardName } });
+      expect(records()).toHaveLength(1);
+    });
+
+    // @spec LB-140
+    it.each([["another reward", "Hydrate"], ["no reward name", undefined], ["the old name the setup asked for", "Were your First?"]])(
+      "LB-140: places nobody for %s",
+      async (_name, rewardName) => {
+        await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "redemption-1", rewardName } });
+        expect(records()).toEqual([]);
+      },
+    );
+
+    // @spec LB-140
+    it("LB-140: follows the title the service saved, with no change in Firebot", async () => {
+      const serviceDir = path.join(path.dirname(dataDir), "leaderboard-service");
+      fs.mkdirSync(serviceDir, { recursive: true });
+      fs.writeFileSync(path.join(serviceDir, "placement-rewards.json"), JSON.stringify({ enabled: true, title: "Be Early" }));
+      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-1", rewardName: "First?" } });
+      expect(records()).toEqual([]);
+      await redeemEvent({}, { eventData: { userDisplayName: "Alice", redemptionId: "r-2", rewardName: "Be Early" } });
+      expect(records()).toHaveLength(1);
     });
 
     // @spec LB-114

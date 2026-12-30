@@ -12,7 +12,7 @@ import type { FirebotModules } from "./firebot";
 import { nowDate, nowMs } from "./clock";
 import { PAGE_ASSETS } from "./assets";
 import { PracticeStage } from "./practice";
-import { LEADERBOARD_SCRIPT_NAME } from "./names";
+import { folderName, LEADERBOARD_SCRIPT_NAME, SERVICE_SCRIPT_NAME } from "./names";
 import { checkSettings, readSettings, startPlacementRewards, writeSettings, type PlacementRewards, type RewardModules } from "./rewards";
 import {
   DATABASE_NAME,
@@ -81,7 +81,7 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 // @spec LBS-001
 export function getScriptManifest() {
   return {
-    name: "Leaderboard Service",
+    name: SERVICE_SCRIPT_NAME,
     description:
       "Keeps the leaderboard's points history while Firebot runs, for the Leaderboard script to read and write, and serves the Stream Scripts page at http://localhost:7472/integrations/stream-scripts/.",
     author: "me",
@@ -93,11 +93,6 @@ export function getScriptManifest() {
 // @spec LBS-001
 export function getDefaultParameters(): Record<string, never> {
   return {};
-}
-
-// Firebot names a script's data folder after its manifest name, this way.
-function folderName(manifestName: string): string {
-  return manifestName.replace(/[#%&{}\\<>*?/$!'":@`|=\s-]+/g, "-").toLowerCase();
 }
 
 // The file's size and modification time, or null when there is no file.

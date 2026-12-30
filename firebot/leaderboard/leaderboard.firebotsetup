@@ -31,15 +31,6 @@
       "answerType": "text",
       "answer": "",
       "presetOptions": []
-    },
-    {
-      "id": "leaderboard-first-reward",
-      "question": "What is your First? channel point reward called?",
-      "helpText": "The exact name of the reward on Twitch (capitals do not matter). The leaderboard service can create it for you, see the placement rewards guide.",
-      "replaceToken": "%%LEADERBOARD_FIRST_REWARD%%",
-      "answerType": "text",
-      "defaultAnswer": "First?",
-      "presetOptions": []
     }
   ],
   "components": {
@@ -827,16 +818,6 @@
             "active": true,
             "sourceId": "twitch",
             "eventId": "channel-reward-redemption",
-            "filterData": {
-              "mode": "inclusive",
-              "filters": [
-                {
-                  "type": "firebot:reward-name",
-                  "comparisonType": "is",
-                  "value": "%%LEADERBOARD_FIRST_REWARD%%"
-                }
-              ]
-            },
             "effects": {
               "id": "c6a2f7b8-9d0e-4f1a-8b2c-7a8b9c0d1e31",
               "list": [

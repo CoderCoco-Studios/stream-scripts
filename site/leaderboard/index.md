@@ -26,11 +26,10 @@ Requires Firebot v5; the on-screen leaderboard also needs its OBS integration co
    **File > Firebot Setups > Import Firebot Setup...** and choose the installed file. The
    installer has already asked the setup's questions: the OBS text source name,
    the usernames to exclude from chat points, lurk points and the giveaway, the account that
-   announces [LurkBaits catches](/leaderboard/fishing), and the name of your `First?` reward. If you import the downloaded file
-   yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, the reward name
-   as `First?`, and the other two can stay empty.
-6. Create a channel point reward on Twitch named as you answered the setup's reward question (`First?` by default), limited to 10 redemptions per stream and one per viewer in its Twitch settings. The setup cannot create rewards, but it
-   does the rest: an event runs when the reward with the name you gave is redeemed, so there is nothing to paste into the rewards. If you used an earlier version with First, Second and Third rewards, delete those rewards on Twitch and import the setup again: importing replaces the events but never deletes rewards, so the old ones would stay on Twitch with no event to record them. Optionally, the leaderboard service can
+   announces [LurkBaits catches](/leaderboard/fishing). If you import the downloaded file
+   yourself, Firebot asks them: the text source name is filled in as `Leaderboard`, and the other two can stay empty.
+6. Create a channel point reward on Twitch titled `First?`, limited to 10 redemptions per stream and one per viewer in its Twitch settings. The setup cannot create rewards, but it
+   does the rest: an event runs the script on every redemption, and the script itself recognises the `First?` reward by its title, so there is nothing to paste into the rewards and no reward name to enter in Firebot. If you used an earlier version with First, Second and Third rewards, delete those rewards on Twitch and import the setup again: importing replaces the events but never deletes rewards, so the old ones would stay on Twitch with no event to record them. Optionally, the leaderboard service can
    [create the reward and manage it for you](/leaderboard/placement-rewards). If you pasted the leaderboard effect
    into a reward under an earlier version, remove it, or that reward awards twice.
 7. In Firebot's trigger settings, leave **Ignore Related Gift Sub Events** **on** (the default).
@@ -55,6 +54,6 @@ steps 12 and 15 under [Manual setup](/leaderboard/manual-setup).
 
 To pick up a newer version of the setup, import it again and answer the questions again. The
 items are updated in place, **overwriting any changes you made to them**, such as renamed command
-triggers, extra effects or items you disabled. Rewards are not touched. After updating from a version that paid lurk points every 10 minutes, importing again is required: it changes the Lurk points timer to run every 60 seconds, and the old 600 second timer pays nothing. The events sit in an event set named
+triggers, extra effects or items you disabled. Rewards are not touched. After updating from a version that paid lurk points every 10 minutes, importing again is required: it changes the Lurk points timer to run every 60 seconds, and the old 600 second timer pays nothing. Importing again is also required after updating from a version whose setup asked for the `First?` reward's name: the event that places viewers no longer filters on a name, and an old copy that still does never runs when the name it holds differs from the reward's title, so nobody gets a place. If you would rather not import again, open the event **Leaderboard: First? reward** in Firebot and delete its reward name filter. The events sit in an event set named
 **Leaderboard**, and importing again replaces that set. Do not move them out of it: an event moved
 to another set or the main list is replaced by the set's copy.

@@ -689,7 +689,6 @@ but show no tag until one with that id exists.
 |---|---|---|
 | OBS text source name | `Leaderboard` | Every effect that updates OBS |
 | Excluded usernames | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
-| `First?` reward name | `First?` | The reward name filter of the reward's event |
 | Fishing bot account | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
 
 Firebot replaces each question's token in every string of the components, and refuses to import
@@ -773,7 +772,7 @@ release carries every script under `firebot/`, and the setup file.
 | Excluded usernames cannot be looked up | No draw | Draw, matching by name only | A prize given to an excluded viewer is harder to undo than running the draw again |
 | Replaced results | Kept | Overwritten | The streamer can show what was drawn and when |
 | How the setup file is made | Checked-in JSON, verified by tests | Generated at build time | What ships is what is reviewed, and the IDs are visibly fixed |
-| Rewards | Redemption events filtered by reward name | Preset effect lists to paste into each reward; a Run Effect List effect in each reward | Nothing to paste, and the effect still runs from a real redemption, so the script keeps one clear rule for what a redemption is. The streamer must give the reward names exactly |
+| Rewards | One unfiltered redemption event; the script compares the reward name with the service's reward title | A reward name filter filled in at import; preset effect lists to paste into each reward | The title can be changed on the settings page, so a name copied into Firebot at import goes stale and the redeem silently does nothing. Nothing to paste or keep in step |
 | Hotkeys | Left out | Imported with no key | Importing again would wipe the chosen key |
 | Who triggers a lurk award | A Firebot timer, imported by the setup file | An interval inside the script | Firebot reloads the script on every run and only runs it from a trigger, and a timer is visible and can be switched off |
 | How a lurk run is recognised | A Lurk points parameter, accepted from timers | Any timer run | A timer that posts the leaderboard in chat keeps doing that |

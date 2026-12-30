@@ -11,9 +11,6 @@ const load = () => JSON.parse(text);
 const OBS = "%%LEADERBOARD_TEXT_SOURCE%%";
 const EXCLUDED = "%%LEADERBOARD_EXCLUDED_USERS%%";
 const FISHING_BOT = "%%LEADERBOARD_FISHING_BOT%%";
-const REWARD_TOKENS = {
-  first: "%%LEADERBOARD_FIRST_REWARD%%",
-};
 
 const DEFAULTS = Object.fromEntries(
   Object.entries(getDefaultParameters()).map(([name, definition]) => [name, definition.default]),
@@ -73,9 +70,10 @@ const IDS = {
 const setup = load();
 const { commands, presetEffectLists, timers, eventGroups } = setup.components;
 const allEvents = eventGroups.flatMap((group: any) => group.events);
-// The reward event carries a reward name filter.
-const rewardEvents = allEvents.filter((e: any) => e.filterData);
-const events = allEvents.filter((e: any) => !e.filterData);
+// The First? reward event is the one that runs the script with a place.
+const isRewardEvent = (e: any) => e.name === "Leaderboard: First? reward";
+const rewardEvents = allEvents.filter(isRewardEvent);
+const events = allEvents.filter((e: any) => !isRewardEvent(e));
 const event = (id: string) => events.find((e: any) => e.eventId === id);
 const command = (trigger: string) => commands.find((c: any) => c.trigger === trigger);
 const rewardEvent = (place: string) => rewardEvents.find((e: any) => e.name.toLowerCase().includes(place));
@@ -202,31 +200,26 @@ describe("Firebot setup file", () => {
   });
 
   // @spec LB-084
-  it("LB-084: has one active event for the First? reward that runs the script for that reward's name", () => {
+  it("LB-084: has one active event for the First? reward that runs the script for any reward, with no name filter", () => {
     expect(rewardEvents).toHaveLength(1);
     expect(setup.components.presetEffectLists).toEqual([]);
     (["first"] as const).forEach((name, index) => {
       const e = rewardEvent(name);
       expect(e).toMatchObject({ sourceId: "twitch", eventId: "channel-reward-redemption", active: true, sortTags: [] });
-      expect(e.filterData).toEqual({
-        mode: "inclusive",
-        filters: [{ type: "firebot:reward-name", comparisonType: "is", value: REWARD_TOKENS[name] }],
-      });
+      expect(e.filterData).toBeUndefined();
       expect(changed(e)).toEqual({ place: index + 1, sourceName: OBS, excludedUsers: EXCLUDED, fishingBot: FISHING_BOT });
     });
   });
 
   // @spec LB-120
-  it("LB-120: asks for the name of the First? reward, filled in as First?", () => {
-    for (const [name, token] of Object.entries(REWARD_TOKENS)) {
-      const question = setup.importQuestions.find((q: any) => q.replaceToken === token);
-      expect(question.defaultAnswer).toBe("First?");
-    }
-    const after = imported({ [REWARD_TOKENS.first]: "Be First" });
-    const names = after.eventGroups[0].events
-      .filter((e: any) => e.filterData)
-      .map((e: any) => e.filterData.filters[0].value);
-    expect(names).toEqual(["Be First"]);
+  it("LB-120: asks nothing about the First? reward's name and filters no event on a reward name", () => {
+    expect(setup.importQuestions.map((q: any) => q.id)).toEqual([
+      "leaderboard-text-source",
+      "leaderboard-excluded-users",
+      "leaderboard-fishing-bot",
+    ]);
+    expect(text).not.toContain("firebot:reward-name");
+    expect(allEvents.filter((e: any) => e.filterData)).toEqual([]);
   });
 
   // @spec LB-085

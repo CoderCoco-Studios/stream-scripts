@@ -113,6 +113,35 @@ export function writeSettings(dir: string, settings: Settings): boolean {
   }
 }
 
+// The title the managed reward has on Twitch, which the leaderboard script recognises redemptions by.
+// It can differ from the saved title when another reward already uses that one.
+// @spec LBR-029
+export const MANAGED_FILE = "placement-reward.json";
+
+export function writeManagedTitle(dir: string, title: string): boolean {
+  try {
+    const file = path.join(dir, MANAGED_FILE);
+    fs.writeFileSync(`${file}.tmp`, `${JSON.stringify({ title })}\n`);
+    fs.renameSync(`${file}.tmp`, file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The title the script recognises: the managed reward's, else the saved one.
+// @spec LBR-029
+export function recognisedTitle(dir: string): string {
+  try {
+    const recorded = fs.readFileSync(path.join(dir, MANAGED_FILE), "utf8");
+    const { title } = JSON.parse(recorded) as { title?: unknown };
+    if (typeof title === "string" && title.trim() !== "") return title.trim();
+  } catch {
+    // Not written yet: the saved title applies.
+  }
+  return readSettings(dir).title;
+}
+
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -205,8 +234,8 @@ export class PlacementRewards {
           maxPerUserPerStreamSetting: { isEnabled: true, maxPerUserPerStream: 1 },
         }
       : { ...found, title: keepTitle ? found.title : settings.title, isEnabled: false };
-    if (JSON.stringify(wanted) === JSON.stringify(found)) return;
-    await this.change(api, wanted);
+    const changed = JSON.stringify(wanted) !== JSON.stringify(found);
+    if (!changed || (await this.change(api, wanted))) this.recordTitle(wanted.title);
   }
 
   // The reward, creating it while live; undefined when it is missing or Firebot cannot change it.
@@ -260,6 +289,22 @@ export class PlacementRewards {
     });
     if (!made) this.log("warn", `Placement rewards: Twitch did not create "${title}".`);
     return made ? { reward: made, keepTitle: false } : undefined;
+  }
+
+  // @spec LBR-029
+  private recordTitle(title: string): void {
+    if (!writeManagedTitle(this.dir, title)) {
+      this.log(
+        "warn",
+        "Placement rewards: the reward's title could not be recorded, so viewers are placed by the saved title.",
+      );
+    } else if (!sameTitle(title, readSettings(this.dir).title)) {
+      this.log(
+        "warn",
+        `Placement rewards: the reward is titled "${title}", not the saved title, ` +
+          "and redemptions are recognised by that.",
+      );
+    }
   }
 
   // @spec LBR-013

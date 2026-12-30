@@ -105,7 +105,15 @@ const catches = (username: string) =>
   );
 // A redemption that places the viewer, and one that only shows they were active.
 const place = (username: string) =>
-  leaderboard.run(event("channel-reward-redemption", username, { redemptionId: `r-${username}` }, undefined, { place: 1 }));
+  leaderboard.run(
+    event(
+      "channel-reward-redemption",
+      username,
+      { redemptionId: `r-${username}`, rewardName: "First?" },
+      undefined,
+      { place: 1 },
+    ),
+  );
 const redeem = (username: string) => leaderboard.run(event("channel-reward-redemption", username, { redemptionId: `r-${username}` }));
 const viewer = (userName: string) => ({ userId: `id-${userName}`, userName, userDisplayName: userName });
 

@@ -665,7 +665,7 @@ as written, and tested against the script's parameter definitions. It keeps its 
 | `!monthly` command | This month's leaderboard in chat only |
 | `!endstream` command | End stream; streamer only |
 | `!giveaway` command | Last month's giveaway, support points not counted; streamer only |
-| Reward event | One: a channel point redemption event filtered to the `First?` reward's name, running the script with Place 1 |
+| Reward event | One: an unfiltered channel point redemption event, running the script with Place 1; the script recognises the `First?` reward by its title |
 
 Every effect runs `leaderboard.js` and carries all of the script's parameters. Every effect that
 updates OBS uses the all-time period, so the text source never switches between periods;
@@ -689,7 +689,6 @@ but show no tag until one with that id exists.
 |---|---|---|
 | OBS text source name | `Leaderboard` | Every effect that updates OBS |
 | Excluded usernames | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
-| `First?` reward name | `First?` | The reward name filter of the reward's event |
 | Fishing bot account | Empty | The Chat Message event, the redemption events, the lurk points timer and the `!giveaway` command |
 
 Firebot replaces each question's token in every string of the components, and refuses to import
@@ -699,11 +698,11 @@ start.
 
 ### Channel point rewards
 
-A setup cannot hold channel point rewards, but Firebot's channel point redemption event has a
-Reward Name filter. The setup holds one such event, filtered to the name the streamer gave the
-`First?` reward, so the streamer creates the reward on Twitch and pastes nothing into it. A reward
+A setup cannot hold channel point rewards. The setup holds one unfiltered redemption event with
+Place 1, and the script places a viewer only when the redeemed reward's name is the `First?`
+reward's title, so the streamer creates the reward on Twitch and pastes nothing into it. A reward
 whose effects were pasted by hand would award twice, once from its own effect and once from the
-event. The question is the reward's name; Twitch's own limits of 10 redemptions per stream and one
+event. The setup asks nothing about the name; Twitch's own limits of 10 redemptions per stream and one
 per viewer are still set on the reward there. The
 [placement rewards](../placement-rewards/placement-rewards-design.md) design describes the
 optional creation of the reward by the leaderboard service, which sets those limits itself.
@@ -773,7 +772,7 @@ release carries every script under `firebot/`, and the setup file.
 | Excluded usernames cannot be looked up | No draw | Draw, matching by name only | A prize given to an excluded viewer is harder to undo than running the draw again |
 | Replaced results | Kept | Overwritten | The streamer can show what was drawn and when |
 | How the setup file is made | Checked-in JSON, verified by tests | Generated at build time | What ships is what is reviewed, and the IDs are visibly fixed |
-| Rewards | Redemption events filtered by reward name | Preset effect lists to paste into each reward; a Run Effect List effect in each reward | Nothing to paste, and the effect still runs from a real redemption, so the script keeps one clear rule for what a redemption is. The streamer must give the reward names exactly |
+| Rewards | One unfiltered redemption event; the script compares the reward name with the service's reward title | A reward name filter filled in at import; preset effect lists to paste into each reward | The title can be changed on the settings page, so a name copied into Firebot at import goes stale and the redeem silently does nothing. Nothing to paste or keep in step |
 | Hotkeys | Left out | Imported with no key | Importing again would wipe the chosen key |
 | Who triggers a lurk award | A Firebot timer, imported by the setup file | An interval inside the script | Firebot reloads the script on every run and only runs it from a trigger, and a timer is visible and can be switched off |
 | How a lurk run is recognised | A Lurk points parameter, accepted from timers | Any timer run | A timer that posts the leaderboard in chat keeps doing that |

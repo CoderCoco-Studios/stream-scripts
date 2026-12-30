@@ -51,3 +51,7 @@ prefix: LBR
 - [x] **LBR-026**: When a POST is saved with `enabled` false, the service shall disable the reward when Firebot can change it, and shall create nothing.
 - [x] **LBR-027**: When the title changes and the stream is live, the service shall rename the reward it made, whichever title it has and whether the reward is shown or switched off, and shall not create a second reward. Where another reward that Firebot can change already has the new title, the service shall leave the reward it made with its own title, shall not change the other reward, and shall log that the title is taken.
 - [x] **LBR-028**: When a placement is recorded, the leaderboard script shall log it as [LOG-007](../logging/logging-specs.md) says: kind `placement`, the place and the points, with no viewer name or id.
+
+## Recognising the reward
+
+- [x] **LBR-029**: When the service has looked at the reward and it is made, found or changed successfully, it shall record the reward's resulting title in `placement-reward.json` in its data folder and, if that title is not the saved `title`, log it. The leaderboard script shall recognise redemptions by the recorded title, or by the saved `title` while none is recorded.

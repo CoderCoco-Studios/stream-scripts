@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { startPlacementRewards } from "../src/rewards";
+import { recognisedTitle, startPlacementRewards } from "../src/rewards";
 
 interface FakeReward {
   id: string;
@@ -470,6 +470,46 @@ describe("after the settings are saved", () => {
     expect(rewards.find((r) => r.id === "mine")).toMatchObject({ title: "First?", isEnabled: true });
     expect(rewards.find((r) => r.id === "other")!.isEnabled).toBe(false);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  // @spec LBR-029
+  it("records the title the reward keeps when another reward has the saved title, and logs it", async () => {
+    on();
+    live = true;
+    mine();
+    rewards.push({
+      id: "other",
+      title: "Early bird",
+      cost: 100,
+      isEnabled: false,
+      isPaused: false,
+      isInStock: true,
+      shouldRedemptionsSkipRequestQueue: true,
+    });
+    manageable.add("other");
+    const service = start();
+    await service.idle();
+    expect(recognisedTitle(dir)).toBe("First?");
+    on({ title: "Early bird" });
+    service.saved("First?");
+    await service.idle();
+    expect(recognisedTitle(dir)).toBe("First?");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('titled "First?", not the saved title'));
+  });
+
+  // @spec LBR-029
+  it("records the new title after a rename, and uses the saved title until one is recorded", async () => {
+    on({ title: "Saved only" });
+    expect(recognisedTitle(dir)).toBe("Saved only");
+    on();
+    live = true;
+    mine();
+    const service = start();
+    await service.idle();
+    on({ title: "Early bird" });
+    service.saved("First?");
+    await service.idle();
+    expect(recognisedTitle(dir)).toBe("Early bird");
   });
 
   // @spec LBR-027

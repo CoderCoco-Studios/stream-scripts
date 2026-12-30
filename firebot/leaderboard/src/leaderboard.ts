@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import * as path from "node:path";
 import { performance } from "node:perf_hooks";
 import { inPractice, nowDate } from "./clock";
 import { activeViewers, isRecordedActive, isRedemptionEvent, markActive } from "./activity";
@@ -37,7 +38,8 @@ import {
   knownBotAnswers,
 } from "./knownbots";
 import { awardLurk, forgetLurkSeen } from "./lurk";
-import { LEADERBOARD_SCRIPT_NAME } from "./names";
+import { folderName, LEADERBOARD_SCRIPT_NAME, SERVICE_SCRIPT_NAME } from "./names";
+import { recognisedTitle } from "./rewards";
 import { VERSION } from "./version";
 import { logFor, type Log } from "../../../shared/log";
 import { monthBefore, monthName, monthOf, monthSpan, type Month } from "./month";
@@ -213,14 +215,28 @@ function parsePlace(value: unknown): number | undefined {
   return [0, 1, 2, 3].includes(place) ? place : undefined;
 }
 
-// A name-filtered redemption event is run as an event, with the place on the effect.
-// @spec LB-121
-function redemptionPlace({ trigger, parameters }: RunRequest): number | undefined {
+// A redemption event for the First? reward is run as an event, with the place on the effect.
+// @spec LB-121, LB-140
+function redemptionPlace({ trigger, parameters, scriptDataDir }: RunRequest): number | undefined {
   if (trigger.type !== "event" || !isTwitchEvent(trigger) || !isRedemptionEvent(trigger.metadata.event?.id)) {
     return undefined;
   }
   const place = parsePlace(parameters.place);
-  return place && place > 0 ? place : undefined;
+  if (!place || place < 1) return undefined;
+  const rewardName = trigger.metadata.eventData?.rewardName;
+  return isPlacementReward(rewardName, scriptDataDir) ? place : undefined;
+}
+
+// Whether a redeemed reward is the one the service makes. Its title, recorded by the service, is
+// read from its data folder beside this script's, so renaming the reward needs no change in
+// Firebot.
+// @spec LB-140, LBR-029
+function isPlacementReward(rewardName: unknown, scriptDataDir: string): boolean {
+  if (inPractice()) return true;
+  if (typeof rewardName !== "string") return false;
+  const serviceDir = path.join(path.dirname(scriptDataDir), folderName(SERVICE_SCRIPT_NAME));
+  const title = recognisedTitle(serviceDir);
+  return rewardName.trim().toLowerCase() === title.toLowerCase();
 }
 
 // Records the viewer's place in this stream and returns the chat message that tells them, or

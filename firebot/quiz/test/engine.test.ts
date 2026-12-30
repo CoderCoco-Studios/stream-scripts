@@ -25,6 +25,8 @@ interface Rig {
   saved: QuizData[];
   deps: Deps;
   barred: Set<string>;
+  notes: string[];
+  loaded: { count: number };
   live: { on: boolean };
   ready: { on: boolean };
   service: Question[];
@@ -36,6 +38,8 @@ function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}
   const paused: boolean[] = [];
   const saved: QuizData[] = [];
   const barred = new Set<string>();
+  const notes: string[] = [];
+  const loaded = { count: 0 };
   const live = { on: true };
   const ready = { on: true };
   const service: Question[] = [];
@@ -44,6 +48,10 @@ function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}
     random: () => 0.1,
     say: (message) => said.push(message),
     log: () => undefined,
+    note: (message) => notes.push(message),
+    loadCategories: async () => {
+      loaded.count += 1;
+    },
     ready: () => ready.on,
     award: (winner, points, data) => {
       awards.push({ user: winner.user, points, data });
@@ -61,7 +69,8 @@ function rig(questions: Question[], settings: Partial<QuizData["settings"]> = {}
     questions,
     winners: [],
   };
-  return { quiz: new Quiz(data, deps), said, awards, paused, saved, deps, barred, live, ready, service };
+  const quiz = new Quiz(data, deps);
+  return { quiz, said, awards, paused, saved, deps, barred, notes, loaded, live, ready, service };
 }
 
 const chat = (username: string, text: string) => ({ userId: `id-${username}`, username, display: username, text });
@@ -336,6 +345,139 @@ describe("redemptions", () => {
     expect(r.said.join("\n")).toContain("Music");
     expect(r.said.join("\n")).toContain("Science");
     expect(r.paused).not.toContain(true);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-064
+  it("logs what it did with each redemption, without who or what they typed", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    await redeem(r, "cooking", "dana");
+    await redeem(r, "music", "dana");
+    const log = r.notes.join("\n");
+    expect(log).toMatch(/redemption.*category not known/i);
+    expect(log).toMatch(/redemption.*round requested/i);
+    expect(log).not.toMatch(/dana|cooking|id-/i);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-064
+  it("logs a redemption while the quiz is turned off", async () => {
+    const r = rig([own("a", "Beatles")], { enabled: false });
+    await r.quiz.start();
+    await redeem(r, "music");
+    expect(r.notes.join("\n")).toMatch(/redemption.*turned off/i);
+    expect(r.said).toEqual([]);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-065
+  it("tells the viewer when their redemption waits in the line", async () => {
+    const r = rig([own("a", "Beatles"), own("b", "Stones")]);
+    await r.quiz.start();
+    await redeem(r, "music", "dana");
+    await redeem(r, "music", "bea");
+    expect(r.said.join("\n")).toMatch(/bea.*(waiting|line).*1/i);
+    expect(r.notes.join("\n")).toMatch(/redemption.*held in line/i);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-068
+  it("tells a barred account that its redeem started no round", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.barred.add("dana");
+    await r.quiz.start();
+    await redeem(r, "music", "dana");
+    expect(r.said.join("\n")).toMatch(/dana.*can't start a trivia round/);
+    expect(r.said.join("\n")).not.toContain("Question a?");
+    expect(r.notes.join("\n")).toMatch(/barred/);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-068
+  it("lets the streamer start a round with a redeem, without winning it", async () => {
+    const r = rig([own("a", "Beatles")]);
+    r.barred.add("coco");
+    r.deps.isStreamer = ({ userId }) => userId === "id-coco";
+    await r.quiz.start();
+    await redeem(r, "music", "coco");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.said.join("\n")).toContain("Question a?");
+    r.quiz.onChat(chat("coco", "Beatles"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.awards).toEqual([]);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-066
+  it("loads the service's categories before judging the category", async () => {
+    const r = rig([], { serviceOn: true });
+    let known: string[] = [];
+    r.deps.serviceCategories = () => known;
+    r.deps.loadCategories = async () => {
+      r.loaded.count += 1;
+      known = ["Science"];
+    };
+    r.service.push({ ...own("svc:s", "Atom"), source: "service", category: "Science", stars: 2 });
+    await r.quiz.start();
+    await redeem(r, "science");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.loaded.count).toBe(1);
+    expect(r.said.join("\n")).not.toMatch(/don't know that category/i);
+    expect(r.said.join("\n")).toContain("Question svc:s?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-064
+  it("logs when no question is found for a redemption", async () => {
+    const r = rig([], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "science");
+    expect(r.notes.join("\n")).toMatch(/redemption: no question found/);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-064
+  it("logs a redemption that arrives as the quiz stops", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    const pending = redeem(r, "music");
+    r.quiz.stop();
+    await pending;
+    expect(r.notes.join("\n")).toMatch(/quiz stopped/);
+    expect(r.notes.join("\n")).not.toMatch(/barred/);
+  });
+
+  // @spec QZ-067
+  it("passes over a category name too long for a chat message", async () => {
+    const r = rig([], { serviceOn: true });
+    r.deps.serviceCategories = () => ["x".repeat(600), "Music"];
+    await r.quiz.start();
+    await redeem(r, "cooking");
+    expect(r.said[0]).toContain("Music");
+    expect(r.said[0].length).toBeLessThanOrEqual(500);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-067
+  it("keeps the category list inside one chat message", async () => {
+    const r = rig([], { serviceOn: true });
+    r.deps.serviceCategories = () => Array.from({ length: 60 }, (_, i) => `Category number ${i}`);
+    await r.quiz.start();
+    await redeem(r, "cooking");
+    expect(r.said).toHaveLength(1);
+    expect(r.said[0].length).toBeLessThanOrEqual(500);
+    expect(r.said[0]).toMatch(/and more/);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-067
+  it("says so when it knows no categories", async () => {
+    const r = rig([]);
+    r.deps.serviceCategories = () => [];
+    await r.quiz.start();
+    await redeem(r, "cooking");
+    expect(r.said.join("\n")).toMatch(/no categories/i);
     r.quiz.stop();
   });
 

@@ -9,6 +9,33 @@ const MINUTE = 60 * 1000;
 const TICK_MS = 10 * 1000;
 const CHAT_WITHIN_MS = 5 * MINUTE;
 const LINE_LIMIT = 5;
+const CHAT_LIMIT = 500;
+
+// The categories a viewer may name, in one chat message.
+function unknownCategory(known: string[]): string {
+  if (!known.length) {
+    return "I don't know that category, and I have no categories to offer right now.";
+  }
+  const head = "I don't know that category. Try one of: ";
+  const more = ", and more.";
+  let list = "";
+  let skipped = false;
+  for (const [index, name] of known.entries()) {
+    const next = list ? `${list}, ${name}` : name;
+    if (head.length + next.length + (index + 1 < known.length ? more.length : 1) > CHAT_LIMIT) {
+      // A name too long for the message is passed over; once the list holds something,
+      // a full message ends it.
+      if (list) return head + list + more;
+      skipped = true;
+      continue;
+    }
+    list = next;
+  }
+  if (!list) {
+    return "I don't know that category, and none of the categories I have fits in a chat message.";
+  }
+  return `${head}${list}${skipped ? more : "."}`;
+}
 const SERVICE_STARS = [1, 2, 3];
 
 interface Round {
@@ -111,28 +138,56 @@ export class Quiz {
   }
 
   // The quiz never cancels or refunds a redemption: it only reads it.
-  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038
+  // @spec QZ-032, QZ-033, QZ-034, QZ-037, QZ-038, QZ-064, QZ-065, QZ-066, QZ-067, QZ-068
   async onRedemption(redeemed: Redeemed): Promise<void> {
     const reward = this.data.settings.rewards.find(({ id }) => id !== undefined && id === redeemed.rewardId);
-    if (!reward || !this.data.settings.enabled) return;
+    if (!reward) return;
+    const note = (outcome: string) => this.deps.note?.(`redemption: ${outcome}`);
+    if (!this.data.settings.enabled) return note("quiz turned off, ignored");
     const who: Chatter = { ...redeemed };
     const lifecycle = this.lifecycle;
     const barred = await this.deps.isBarred(who);
-    if (barred || lifecycle !== this.lifecycle) return;
-    const category = matchCategory(redeemed.text, this.categories());
+    if (lifecycle !== this.lifecycle) return note("quiz stopped, ignored");
+    // The streamer may start a round to try the quiz, but still cannot win one.
+    if (barred && !this.deps.isStreamer?.(who)) {
+      note("account barred, no round started");
+      this.deps.say(
+        `@${who.display} the bot and excluded accounts can't start a trivia round, ` +
+          "so that redeem did nothing.",
+      );
+      return;
+    }
+    if (this.data.settings.serviceOn && !this.deps.serviceCategories().length) {
+      try {
+        await this.deps.loadCategories?.();
+      } catch {
+        // judged below with what is known
+      }
+      if (lifecycle !== this.lifecycle) return note("quiz stopped, ignored");
+    }
+    const known = this.categories();
+    const category = matchCategory(redeemed.text, known);
     if (!category) {
-      this.deps.say(`I don't know that category. Try one of: ${this.categories().join(", ")}.`);
+      note("category not known, none started");
+      this.deps.say(unknownCategory(known));
       return;
     }
     const redemption = { who, stars: reward.stars, category };
     if (this.round || this.starting) {
       if (this.line.length >= LINE_LIMIT) {
+        note("line full, refused");
         this.deps.say("The quiz line is full, so that one couldn't join. Try again after this round.");
         return;
       }
       this.line.push(redemption);
+      note(`held in line, place ${this.line.length}`);
+      this.deps.say(
+        `@${who.display} your trivia is waiting for the open round to end, ` +
+          `number ${this.line.length} in the line.`,
+      );
       return;
     }
+    note(`round requested, stars=${reward.stars} category=${category}`);
     await this.begin({ stars: reward.stars, category }, redemption);
   }
 
@@ -167,6 +222,7 @@ export class Quiz {
       const found = await this.find(wanted);
       if (lifecycle !== this.lifecycle) return;
       if (!found) {
+        if (redemption) this.deps.note?.("redemption: no question found");
         const everyOneAsked = this.data.questions.length > 0 || this.data.settings.serviceOn;
         this.deps.say(
           redemption || !everyOneAsked

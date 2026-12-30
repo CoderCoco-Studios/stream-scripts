@@ -21,6 +21,13 @@ describe("the quiz's data file", () => {
     expect(loadData(dir).data.settings.intervalMinutes).toBe(20);
   });
 
+  // @spec QZ-069
+  it("reports a file that cannot be written instead of throwing", () => {
+    const loaded = loadData(dir);
+    fs.mkdirSync(path.join(dir, "quiz.json"));
+    expect(saveData(dir, loaded)).toBe(false);
+  });
+
   it("starts from the defaults when there is no file", () => {
     const { data, faulty } = loadData(dir);
     expect(data.settings).toEqual(DEFAULT_SETTINGS);

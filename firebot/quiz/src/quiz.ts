@@ -98,7 +98,10 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
   // Only the current run may save: a stopped one still waiting on a request must not overwrite a newer one's data.
   let active = true;
   const persist = () => {
-    if (active) void saveData(dir, loaded);
+    // @spec QZ-069
+    if (active && !loaded.faulty && !saveData(dir, loaded)) {
+      log("quiz.json could not be written, so the last change is not saved.");
+    }
   };
   const syncNow = async () => {
     if (!active) return;
@@ -153,6 +156,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     setRewardsPaused: (paused) => pauseRewards(rewardsApi, loaded.data.settings.rewards, paused, log),
     serviceQuestion: (wanted, asked) => trivia.question(wanted, asked),
     serviceCategories: () => trivia.categories(),
+    loadCategories: () => trivia.loadCategories(),
     isLive: async () => {
       try {
         return !!(await modules?.twitchApi?.streams?.getStreamersCurrentStream?.());
@@ -176,6 +180,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
         return true;
       }
     },
+    isStreamer: ({ userId }) => !!streamerId && userId === streamerId,
     save: persist,
   };
 

@@ -35,7 +35,7 @@ Every 40 minutes while you are live, the bot posts a question with its stars and
 
 Only one round is open at a time. Nothing is asked twice in one stream. If every question that fits has been asked, the bot says so and no round starts. A round that is open when Firebot closes is dropped, and nothing is awarded for it.
 
-The streamer, the bot account, Known Bots and any usernames you list on the page can neither win nor start a quiz by redemption, and their messages are never checked as answers.
+The streamer, the bot account, Known Bots and any usernames you list on the page can never win, and their messages are never checked as answers. The bot, Known Bots and listed usernames also cannot start a quiz by redemption, and the bot says so in chat. Your own redeem does start a round, so you can create a quiz reward and test it yourself; you still cannot win it.
 
 ## How answers are checked
 
@@ -62,7 +62,7 @@ When both have a question that fits, yours are three times as likely to be chose
 
 A channel point reward has one fixed cost, so each star level a viewer can buy is its own reward. On the page, add a quiz reward with a name, a cost and the stars it buys, for example `Quiz` at 500 points for 1 star and `Big quiz` at 1,500 points for 3 stars. The quiz creates the rewards for you, so you do not set them up in Twitch.
 
-A viewer redeems one and types the category they want. If the category is not one the quiz knows, the bot lists the ones it does and no round starts. If your questions have none at that star level in that category, the bot uses the nearest star level that has one and says so.
+A viewer redeems one and types the category they want. If the category is not one the quiz knows, the bot lists the ones it does (shortened to fit one chat message) and no round starts. If a round is already open, the bot tells the viewer their place in the line. Every redemption of a quiz reward, and what the quiz did with it, is written to the quiz's log file (see Troubleshooting), so you can check what happened afterwards. If your questions have none at that star level in that category, the bot uses the nearest star level that has one and says so.
 
 While a round is open the quiz pauses its rewards, so nobody can redeem during a round. If someone redeems just before it pauses, they wait in a line of up to 5, and each starts when the round before it closes.
 

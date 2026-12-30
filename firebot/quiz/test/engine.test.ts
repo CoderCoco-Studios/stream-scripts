@@ -163,6 +163,40 @@ describe("a round", () => {
     r.quiz.stop();
   });
 
+  // @spec QZ-008, QZ-060
+  it("holds options back until the last hint, which has no letters", async () => {
+    const q = own("a", "Beatles", {
+      source: "service",
+      choices: ["Beatles", "Stones", "Kinks", "Who"],
+    });
+    const r = rig([q]);
+    await open(r);
+    expect(r.said.join("\n")).not.toContain("Stones");
+    r.said.length = 0;
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    expect(r.said).toHaveLength(3);
+    expect(r.said.join("\n")).not.toContain("Stones");
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(r.said.at(-1)).toContain("Beatles / Stones / Kinks / Who");
+    expect(r.said.at(-1)).not.toMatch(/_/);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-060
+  it("posts the options after the question when the round has no hint", async () => {
+    const q = own("a", "Beatles", {
+      source: "service",
+      choices: ["Beatles", "Stones"],
+    });
+    const r = rig([q], { hintMinutes: 5, roundMinutes: 5 });
+    await open(r);
+    expect(r.said).toHaveLength(2);
+    expect(r.said[0]).toContain("Question a?");
+    expect(r.said[0]).not.toContain("Stones");
+    expect(r.said[1]).toContain("Beatles / Stones");
+    r.quiz.stop();
+  });
+
   // @spec QZ-020, QZ-023, QZ-024
   it("closes on the first correct answer and records the points", async () => {
     const r = rig([own("a", "Beatles", { stars: 3 })]);

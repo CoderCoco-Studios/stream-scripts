@@ -277,7 +277,7 @@ export class Quiz {
     return undefined;
   }
 
-  // @spec QZ-008, QZ-010, QZ-014, QZ-044
+  // @spec QZ-008, QZ-010, QZ-014, QZ-044, QZ-060
   private open_(question: Question, note?: string): void {
     const { settings } = this.data;
     const roundMs = settings.roundMinutes * MINUTE;
@@ -300,14 +300,29 @@ export class Quiz {
     // @spec LOG-008
     this.deps.note?.(`round started: stars=${question.stars} category=${question.category} source=${question.source} minutes=${settings.roundMinutes}`);
     this.deps.setRewardsPaused(true);
-    const choices = question.choices?.length ? ` (${question.choices.join(" / ")})` : "";
     if (note) this.deps.say(note);
-    this.deps.say(`🧠 Trivia ${starText(question.stars)} [${question.category}]: ${question.question}${choices}`);
+    this.deps.say(
+      `🧠 Trivia ${starText(question.stars)} [${question.category}]: ${question.question}`,
+    );
     const levels = Math.max(1, Math.floor(roundMs / hintMs));
+    const lastLevel = Math.ceil(roundMs / hintMs) - 1;
+    // With no hint in the round, the options come with the question:
+    // they would never be seen otherwise.
+    if (lastLevel < 1 && question.choices?.length) {
+      this.deps.say(`Options: ${question.choices.join(" / ")}`);
+    }
     for (let level = 1; level * hintMs < roundMs; level += 1) {
       round.timers.push(
         this.timers.setTimeout(() => {
           if (round.over) return;
+          // Options come last and without letters, so nobody can match the
+          // first letters against them early in the round.
+          if (level === lastLevel && question.choices?.length) {
+            this.deps.say(
+              `💡 Hint ${level}: it is one of ${question.choices.join(" / ")}`,
+            );
+            return;
+          }
           const phrase = question.hints[level - 1];
           this.deps.say(`💡 Hint ${level}: ${phrase ?? letterHint(question.answer, round.order, level, levels)}`);
         }, level * hintMs),

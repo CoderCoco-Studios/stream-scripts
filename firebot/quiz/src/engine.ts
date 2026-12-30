@@ -17,12 +17,19 @@ function unknownCategory(known: string[]): string {
   const head = "I don't know that category. Try one of: ";
   const more = ", and more.";
   let list = "";
+  let skipped = false;
   for (const [index, name] of known.entries()) {
     const next = list ? `${list}, ${name}` : name;
-    if (head.length + next.length + (index + 1 < known.length ? more.length : 1) > CHAT_LIMIT) return head + list + more;
+    if (head.length + next.length + (index + 1 < known.length ? more.length : 1) > CHAT_LIMIT) {
+      // A name too long for the message is passed over; once the list holds something, a full message ends it.
+      if (list) return head + list + more;
+      skipped = true;
+      continue;
+    }
     list = next;
   }
-  return `${head}${list}.`;
+  if (!list) return "I don't know that category, and none of the categories I have fits in a chat message.";
+  return `${head}${list}${skipped ? more : "."}`;
 }
 const SERVICE_STARS = [1, 2, 3];
 
@@ -135,14 +142,15 @@ export class Quiz {
     const who: Chatter = { ...redeemed };
     const lifecycle = this.lifecycle;
     const barred = await this.deps.isBarred(who);
-    if (barred || lifecycle !== this.lifecycle) return note("account barred, ignored");
+    if (lifecycle !== this.lifecycle) return note("quiz stopped, ignored");
+    if (barred) return note("account barred, ignored");
     if (this.data.settings.serviceOn && !this.deps.serviceCategories().length) {
       try {
         await this.deps.loadCategories?.();
       } catch {
         // judged below with what is known
       }
-      if (lifecycle !== this.lifecycle) return;
+      if (lifecycle !== this.lifecycle) return note("quiz stopped, ignored");
     }
     const known = this.categories();
     const category = matchCategory(redeemed.text, known);
@@ -198,6 +206,7 @@ export class Quiz {
       const found = await this.find(wanted);
       if (lifecycle !== this.lifecycle) return;
       if (!found) {
+        if (redemption) this.deps.note?.("redemption: no question found");
         const everyOneAsked = this.data.questions.length > 0 || this.data.settings.serviceOn;
         this.deps.say(
           redemption || !everyOneAsked

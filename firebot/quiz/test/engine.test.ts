@@ -384,10 +384,50 @@ describe("redemptions", () => {
   // @spec QZ-066
   it("loads the service's categories before judging the category", async () => {
     const r = rig([], { serviceOn: true });
-    r.deps.serviceCategories = () => [];
+    let known: string[] = [];
+    r.deps.serviceCategories = () => known;
+    r.deps.loadCategories = async () => {
+      r.loaded.count += 1;
+      known = ["Science"];
+    };
+    r.service.push({ ...own("svc:s", "Atom"), source: "service", category: "Science", stars: 2 });
     await r.quiz.start();
     await redeem(r, "science");
-    expect(r.loaded.count).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.loaded.count).toBe(1);
+    expect(r.said.join("\n")).not.toMatch(/don't know that category/i);
+    expect(r.said.join("\n")).toContain("Question svc:s?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-064
+  it("logs when no question is found for a redemption", async () => {
+    const r = rig([], { serviceOn: true });
+    await r.quiz.start();
+    await redeem(r, "science");
+    expect(r.notes.join("\n")).toMatch(/redemption: no question found/);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-064
+  it("logs a redemption that arrives as the quiz stops", async () => {
+    const r = rig([own("a", "Beatles")]);
+    await r.quiz.start();
+    const pending = redeem(r, "music");
+    r.quiz.stop();
+    await pending;
+    expect(r.notes.join("\n")).toMatch(/quiz stopped/);
+    expect(r.notes.join("\n")).not.toMatch(/barred/);
+  });
+
+  // @spec QZ-067
+  it("passes over a category name too long for a chat message", async () => {
+    const r = rig([], { serviceOn: true });
+    r.deps.serviceCategories = () => ["x".repeat(600), "Music"];
+    await r.quiz.start();
+    await redeem(r, "cooking");
+    expect(r.said[0]).toContain("Music");
+    expect(r.said[0].length).toBeLessThanOrEqual(500);
     r.quiz.stop();
   });
 

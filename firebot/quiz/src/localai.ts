@@ -45,6 +45,49 @@ export function isLocalAddress(address: string): boolean {
   }
 }
 
+// Ollama's cloud models, named like "gpt-oss:120b-cloud", are run on a remote
+// host that the local Ollama forwards the request to, so the question would
+// leave this computer.
+// @spec QZ-072
+export function isLocalModel(name: string): boolean {
+  return !/cloud$/i.test(name.trim());
+}
+
+// A model that Ollama reports as run on a remote host sends the question there,
+// whatever its name, so the model is asked about first. Anything but a clear
+// "runs here" counts as no.
+// @spec QZ-072
+async function runsLocally(
+  config: LocalAi,
+  post: Poster,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const response = await post(
+    `${config.address.replace(/\/+$/, "")}/api/show`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: config.model }),
+      signal,
+    },
+  );
+  if (!response.ok) {
+    return false;
+  }
+  const info = (await response.json()) as unknown;
+  // An empty or malformed description does not show where the model runs.
+  if (
+    typeof info !== "object" ||
+    info === null ||
+    Array.isArray(info) ||
+    Object.keys(info).length === 0
+  ) {
+    return false;
+  }
+  const { remote_host, remote_model } = info as Record<string, unknown>;
+  return !remote_host && !remote_model;
+}
+
 const SCHEMA = {
   type: "object",
   properties: { needs_options: { type: "boolean" } },
@@ -70,9 +113,15 @@ export async function needsChoicesFromModel(
   config: LocalAi,
   post: Poster = (url, init) => fetch(url, init) as ReturnType<Poster>,
 ): Promise<boolean | undefined> {
+  if (!isLocalModel(config.model)) {
+    return undefined;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
+    if (!(await runsLocally(config, post, controller.signal))) {
+      return undefined;
+    }
     const response = await post(
       `${config.address.replace(/\/+$/, "")}/api/chat`,
       {
@@ -123,9 +172,15 @@ export async function warmModel(
   config: LocalAi,
   post: Poster = (url, init) => fetch(url, init) as ReturnType<Poster>,
 ): Promise<void> {
+  if (!isLocalModel(config.model)) {
+    return;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WARM_TIMEOUT_MS);
   try {
+    if (!(await runsLocally(config, post, controller.signal))) {
+      return;
+    }
     await post(`${config.address.replace(/\/+$/, "")}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

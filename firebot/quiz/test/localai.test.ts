@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LOCAL_AI,
   isLocalAddress,
+  isLocalModel,
   needsChoicesFromModel,
   warmModel,
   type Poster,
@@ -10,6 +11,11 @@ import {
 const answering = (body: unknown, ok = true) => {
   return vi.fn<Poster>(async () => ({ ok, json: async () => body }));
 };
+
+// The request that carries the question or the warm-up, as opposed to the
+// check that the model runs on this computer.
+const chatCall = (post: ReturnType<typeof answering>) =>
+  post.mock.calls.find(([url]) => url.endsWith("/api/chat"));
 
 const verdict = (needs: unknown) => ({
   message: { content: JSON.stringify({ needs_options: needs }) },
@@ -27,7 +33,7 @@ describe("asking the local model", () => {
       post,
     );
     expect(result).toBe(true);
-    const [url, init] = post.mock.calls[0];
+    const [url, init] = chatCall(post)!;
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
     const body = JSON.parse(init.body);
     expect(body).toMatchObject({
@@ -57,7 +63,7 @@ describe("asking the local model", () => {
       { ...on, address: "http://localhost:9999/" },
       post,
     );
-    expect(post.mock.calls[0][0]).toBe("http://localhost:9999/api/chat");
+    expect(chatCall(post)?.[0]).toBe("http://localhost:9999/api/chat");
   });
 
   // @spec QZ-071
@@ -138,9 +144,9 @@ describe("which addresses count as the streaming machine", () => {
 describe("warming the model up", () => {
   // @spec QZ-074
   it("loads the model and keeps it for five minutes, without a question", async () => {
-    const post = answering({});
+    const post = answering({ details: { family: "qwen3" } });
     await warmModel(on, post);
-    const [url, init] = post.mock.calls[0];
+    const [url, init] = chatCall(post)!;
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
     expect(JSON.parse(init.body)).toEqual({
       model: on.model,
@@ -155,5 +161,80 @@ describe("warming the model up", () => {
       throw new Error("connection refused");
     });
     await expect(warmModel(on, post)).resolves.toBeUndefined();
+  });
+});
+
+describe("which models stay on the streaming machine", () => {
+  // @spec QZ-072
+  it.each(["qwen3:1.7b", "qwen3:0.6b", "llama3.2"])("accepts %s", (name) => {
+    expect(isLocalModel(name)).toBe(true);
+  });
+
+  // @spec QZ-072
+  it.each([
+    "gpt-oss:120b-cloud",
+    "qwen3-coder:480b-cloud",
+    "x:cloud",
+    " Y-CLOUD ",
+  ])("rejects the cloud model %s", (name) => {
+    expect(isLocalModel(name)).toBe(false);
+  });
+
+  // @spec QZ-072
+  it("sends nothing for a cloud model", async () => {
+    const post = answering(verdict(true));
+    const cloud = { ...on, model: "gpt-oss:120b-cloud" };
+    expect(await needsChoicesFromModel("Q?", cloud, post)).toBeUndefined();
+    await warmModel(cloud, post);
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("a model that Ollama runs on a remote host", () => {
+  const routed = (show: unknown, showOk = true) =>
+    vi.fn<Poster>(async (url) =>
+      url.endsWith("/api/show")
+        ? { ok: showOk, json: async () => show }
+        : { ok: true, json: async () => verdict(true) },
+    );
+
+  // @spec QZ-072
+  it.each([
+    ["a remote host", { remote_host: "https://ollama.com:443" }],
+    ["a remote model", { remote_model: "gpt-oss:120b" }],
+  ])("is not sent a question when it reports %s", async (_name, info) => {
+    const post = routed(info);
+    expect(await needsChoicesFromModel("Q?", on, post)).toBeUndefined();
+    await warmModel(on, post);
+    expect(chatCall(post)).toBeUndefined();
+  });
+
+  // @spec QZ-072
+  it("is not sent a question when Ollama will not describe the model", async () => {
+    const post = routed({}, false);
+    expect(await needsChoicesFromModel("Q?", on, post)).toBeUndefined();
+    expect(chatCall(post)).toBeUndefined();
+  });
+
+  // @spec QZ-072
+  it.each([
+    ["nothing", null],
+    ["an empty object", {}],
+    ["a list", []],
+    ["text", "ok"],
+  ])(
+    "is not sent a question when Ollama describes it as %s",
+    async (_name, info) => {
+      const post = routed(info);
+      expect(await needsChoicesFromModel("Q?", on, post)).toBeUndefined();
+      await warmModel(on, post);
+      expect(chatCall(post)).toBeUndefined();
+    },
+  );
+
+  // @spec QZ-072
+  it("is sent the question when it reports no remote host", async () => {
+    const post = routed({ details: { family: "qwen3" } });
+    expect(await needsChoicesFromModel("Q?", on, post)).toBe(true);
   });
 });

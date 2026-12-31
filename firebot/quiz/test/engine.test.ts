@@ -547,6 +547,19 @@ describe("a round", () => {
   });
 
   // @spec QZ-071
+  it("writes no log line for a missing verdict, leaving that to the model's own once-only report", async () => {
+    const q = own("a", "Gold", {
+      source: "service",
+      choices: ["Gold", "Water"],
+    });
+    const r = rig([q], { localAi: { ...DEFAULT_LOCAL_AI, on: true } });
+    r.deps.needsChoices = async () => undefined;
+    await open(r);
+    expect(r.notes.filter((note) => note.includes("local AI"))).toEqual([]);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-071
   it("opens the round as usual when asking the model throws", async () => {
     const q = own("a", "Gold", {
       source: "service",

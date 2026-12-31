@@ -295,6 +295,51 @@ describe("changes", () => {
     expect(quiz.data.settings.localAi.on).toBe(false);
   });
 
+  // @spec QZ-073
+  it("lets the check be turned off even when its hidden fields are blank", async () => {
+    const { a, quiz } = actions();
+    quiz.data.settings.localAi = {
+      on: true,
+      model: "qwen3:0.6b",
+      address: "http://localhost:11434",
+    };
+    const form = {
+      intervalMinutes: "20",
+      roundMinutes: "4",
+      hintMinutes: "0.5",
+      ownWeight: "5",
+      worth: "",
+      excluded: "",
+      localAiOn: "",
+      localAiModel: "",
+      localAiAddress: "http://192.168.1.20:11434",
+    };
+    expect(await applyChange("settings", form, a)).toBeUndefined();
+    expect(quiz.data.settings.localAi).toEqual({
+      on: false,
+      model: "qwen3:0.6b",
+      address: "http://localhost:11434",
+    });
+  });
+
+  // @spec QZ-072
+  it("rejects a cloud model, which would send questions off this computer", async () => {
+    const { a, quiz } = actions();
+    const form = {
+      intervalMinutes: "20",
+      roundMinutes: "4",
+      hintMinutes: "0.5",
+      ownWeight: "5",
+      worth: "",
+      excluded: "",
+      localAiOn: "on",
+      localAiModel: "gpt-oss:120b-cloud",
+      localAiAddress: "http://127.0.0.1:11434",
+    };
+    expect(await applyChange("settings", form, a)).toMatch(/cloud/i);
+    expect(quiz.data.settings.localAi.on).toBe(false);
+  });
+
   // @spec QZ-055
   it("creates a reward when one is added and deletes it when it is removed", async () => {
     const { a, quiz, calls } = actions();

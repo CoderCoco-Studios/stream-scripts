@@ -36,6 +36,7 @@ The page refuses a question with no text, no answer or no category, or with star
 |---|---|---|
 | The quiz is on | On | Off, no timed round starts and redemptions are ignored |
 | Use the trivia service | On | Questions from the Open Trivia Database as well as your own |
+| Local AI check | Off | Asks a small model on this computer which trivia questions need their options posted. See [the setup](/quiz/#optional-a-local-ai-check-for-questions-that-need-their-options). With it on, the model name (default `qwen3:1.7b`) and the Ollama address (default `http://127.0.0.1:11434`) can be set; the address must be on this computer |
 | Minutes between questions | 40 | Between the start of one timed round and the next |
 | Round length in minutes | 5 | How long a round stays open |
 | Minutes between hints | 1 | How often the bot posts a hint |

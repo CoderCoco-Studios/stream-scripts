@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { Question } from "./choose";
 import type { Quiz } from "./engine";
+import { isLocalAddress, isLocalModel, type LocalAi } from "./localai";
 import type { QuizData, RewardSetting } from "./model";
 import { normalise } from "./text";
 
@@ -213,12 +214,38 @@ export async function applyChange(
         }
         worth[stars] = Math.round(points);
       }
+      let localAi: LocalAi | undefined;
+      if (form.localAiOn !== undefined) {
+        const on = form.localAiOn === "on";
+        const model = (form.localAiModel ?? "").trim();
+        const address = (form.localAiAddress ?? "").trim();
+        if (on) {
+          if (!model) {
+            return "The local AI check needs a model name, such as qwen3:1.7b.";
+          }
+          if (!isLocalModel(model)) {
+            return "Cloud models run away from this computer, so they cannot be used for the local AI check.";
+          }
+          if (!isLocalAddress(address)) {
+            return "The local AI address must be on this computer, such as http://127.0.0.1:11434.";
+          }
+          localAi = { on, model, address };
+        } else {
+          // Turning it off keeps the saved model and address, whatever the
+          // hidden fields hold.
+          localAi = { ...data.settings.localAi, on };
+        }
+      }
       const { settings } = data;
       for (const [key] of numbers) {
         (settings[key] as number) = Number(form[key]);
       }
       settings.enabled = form.enabled === "on";
       settings.serviceOn = form.serviceOn === "on";
+      // A page that was open before this setting existed leaves it out.
+      if (localAi) {
+        settings.localAi = localAi;
+      }
       settings.worth = worth;
       settings.excluded = (form.excluded ?? "")
         .split(/[,\n]/)
@@ -309,6 +336,7 @@ export function pageData(quiz: Quiz) {
     settings: {
       enabled: settings.enabled,
       serviceOn: settings.serviceOn,
+      localAi: settings.localAi,
       intervalMinutes: settings.intervalMinutes,
       roundMinutes: settings.roundMinutes,
       hintMinutes: settings.hintMinutes,

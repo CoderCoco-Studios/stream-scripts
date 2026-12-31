@@ -30,7 +30,7 @@ Every 40 minutes while you are live, the bot posts a question with its stars and
 
 - The round stays open for 5 minutes.
 - Each minute the bot posts a hint. If the question has hint phrases you wrote, it posts them in order. Otherwise it shows the answer with more letters revealed each time, such as `_ a r _ s`, and never all of them.
-- Trivia from the service is multiple choice, but the bot does not post the options with the question: letters shown next to them would let viewers match the answer straight away. The options come in the last hint, without letters. A question that only makes sense with its options, such as "Which of the following is NOT a real element?", gets its options right after the question.
+- Trivia from the service is multiple choice, but the bot does not post the options with the question: letters shown next to them would let viewers match the answer straight away. The options come in the last hint, without letters. A question that only makes sense with its options, such as "Which of the following is NOT a real element?", gets its options right after the question; an [optional local AI check](#optional-a-local-ai-check-for-questions-that-need-their-options) catches more of them.
 - The first correct answer wins. The bot names the winner and their points, and the round closes.
 - If nobody answers in time, the bot gives the answer and the round closes.
 
@@ -58,6 +58,18 @@ Each win is one `quiz` record in the points history, so it shows in the **Quiz**
 - **Your own questions**, added on the page. They can have any number of stars, a category you choose, hint phrases and extra accepted answers.
 
 When both have a question that fits, yours are three times as likely to be chosen, a ratio you can change on the page. Your own questions rotate: within a star level and category, the one asked longest ago comes next, so each is used once before any comes back, even across streams.
+
+## Optional: a local AI check for questions that need their options
+
+The quiz catches most questions that only make sense with their options by their wording. A small AI model running on your own computer can catch more. It is off by default, needs a download you choose to make, and nothing leaves your computer.
+
+1. Install [Ollama](https://ollama.com) and start it. It runs quietly in the background.
+2. Download a small model. In a terminal, run `ollama pull qwen3:1.7b` (about 1.4 GB). `qwen3:0.6b` is smaller (about 0.5 GB) but gets more questions wrong.
+3. In the **Quiz** section of the [Stream Scripts page](/app), under **Settings**, turn on the local AI check. The model name and address are filled in already.
+
+When a trivia question has options and its wording did not need them, the quiz asks the model whether the question makes sense without them. If it does not, the options go up right after the question. The model sees only the question's text, and it unloads as soon as it has answered, so it is not held in memory while you play. About 2 minutes before a round the quiz asks Ollama to load the model, so it is ready when the round starts; it unloads again right after the check.
+
+The check never stops a round, but it can delay the question by up to 15 seconds while the quiz waits for the model; the round's time starts once the question is posted. If Ollama is not running, the model is not downloaded, or it takes more than 15 seconds, the quiz carries on with the wording check alone and writes one line about it in the [log](/troubleshooting). The address must be on your own computer, so the page refuses any other. Use a model that runs on your computer: names ending in `cloud` run on Ollama's servers, so the page refuses them too, and the quiz asks Ollama about the model first and does not send a question to one that runs remotely.
 
 ## Quiz rewards
 

@@ -3,6 +3,12 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Question } from "./choose";
+import {
+  DEFAULT_LOCAL_AI,
+  isLocalAddress,
+  isLocalModel,
+  type LocalAi,
+} from "./localai";
 import { normalise } from "./text";
 import {
   DEFAULT_SETTINGS,
@@ -34,6 +40,18 @@ const strings = (value: unknown) =>
     : [];
 
 // @spec QZ-039
+// @spec QZ-073
+function localAiFrom(value: unknown): LocalAi {
+  const found = isObject(value) ? value : {};
+  const model = typeof found.model === "string" ? found.model.trim() : "";
+  const address = typeof found.address === "string" ? found.address : "";
+  return {
+    on: found.on === true,
+    model: model && isLocalModel(model) ? model : DEFAULT_LOCAL_AI.model,
+    address: isLocalAddress(address) ? address : DEFAULT_LOCAL_AI.address,
+  };
+}
+
 function settingsFrom(value: unknown): Settings {
   const found = isObject(value) ? value : {};
   const worth: Record<string, number> = {};
@@ -75,6 +93,7 @@ function settingsFrom(value: unknown): Settings {
       typeof found.serviceOn === "boolean"
         ? found.serviceOn
         : DEFAULT_SETTINGS.serviceOn,
+    localAi: localAiFrom(found.localAi),
     intervalMinutes: count(
       found.intervalMinutes,
       DEFAULT_SETTINGS.intervalMinutes,

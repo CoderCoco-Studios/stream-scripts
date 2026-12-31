@@ -8,12 +8,13 @@ import {
   pickOwn,
   type Question,
 } from "./choose";
-import type { Chatter, Deps, QuizData, Timers } from "./model";
+import type { Chatter, Deps, QuizData, Settings, Timers } from "./model";
 import { speedScaled, worth } from "./scoring";
 import { isCorrect, letterHint, shuffledOrder } from "./text";
 
 const MINUTE = 60 * 1000;
 const TICK_MS = 10 * 1000;
+const WARM_BEFORE_MS = 2 * MINUTE;
 const CHAT_WITHIN_MS = 5 * MINUTE;
 const LINE_LIMIT = 5;
 const CHAT_LIMIT = 500;
@@ -81,6 +82,7 @@ export class Quiz {
   private asked = new Set<string>();
   private lastChat = 0;
   private nextAt = 0;
+  private warmedFor = -1;
   private live = false;
   private ticker: unknown;
   private starting = false;
@@ -243,6 +245,26 @@ export class Quiz {
     return [...new Set([...own, ...service])];
   }
 
+  // Once per round, a couple of minutes ahead, so the check does not wait for
+  // the model to load.
+  // @spec QZ-074
+  private warmUp(): void {
+    const localAi = this.data.settings.localAi as
+      Settings["localAi"] | undefined;
+    if (
+      !localAi?.on ||
+      !this.deps.warmModel ||
+      this.warmedFor === this.nextAt ||
+      this.nextAt - this.deps.now() > WARM_BEFORE_MS
+    ) {
+      return;
+    }
+    this.warmedFor = this.nextAt;
+    void Promise.resolve()
+      .then(() => this.deps.warmModel?.())
+      .catch(() => undefined);
+  }
+
   // @spec QZ-005, QZ-006, QZ-009
   private async tick(): Promise<void> {
     const { settings } = this.data;
@@ -250,6 +272,7 @@ export class Quiz {
       return;
     }
     if (this.deps.now() < this.nextAt) {
+      this.warmUp();
       return;
     }
     if (this.deps.now() - this.lastChat > CHAT_WITHIN_MS) {
@@ -291,13 +314,47 @@ export class Quiz {
         this.nextAt =
           this.deps.now() + this.data.settings.intervalMinutes * MINUTE;
       } else {
-        this.open_(found.question, found.note);
+        const modelSaysSo = await this.askModel(found.question);
+        if (lifecycle !== this.lifecycle) {
+          return;
+        }
+        this.open_(found.question, found.note, modelSaysSo);
       }
     } finally {
       this.starting = false;
     }
     if (lifecycle === this.lifecycle && !this.round) {
       await this.next();
+    }
+  }
+
+  // Whether the model on this machine says the question needs its options,
+  // asked only when the wording check did not already settle it. Any failure
+  // counts as no.
+  // @spec QZ-070, QZ-071
+  private async askModel(question: Question): Promise<boolean> {
+    // Data handed in by practice mode may come from before this setting.
+    const localAi = this.data.settings.localAi as
+      Settings["localAi"] | undefined;
+    if (
+      !localAi?.on ||
+      !this.deps.needsChoices ||
+      !question.choices?.length ||
+      dependsOnChoices(question.question)
+    ) {
+      return false;
+    }
+    try {
+      const verdict = await this.deps.needsChoices(question);
+      // A missing verdict is reported once by the dependency, not every round.
+      if (verdict !== undefined) {
+        this.deps.note?.(
+          `local AI check: ${verdict ? "options needed" : "stands alone"}`,
+        );
+      }
+      return verdict === true;
+    } catch {
+      return false;
     }
   }
 
@@ -384,8 +441,8 @@ export class Quiz {
     return undefined;
   }
 
-  // @spec QZ-008, QZ-010, QZ-014, QZ-044, QZ-060
-  private open_(question: Question, note?: string): void {
+  // @spec QZ-008, QZ-010, QZ-014, QZ-044, QZ-060, QZ-061, QZ-070
+  private open_(question: Question, note?: string, modelSaysSo = false): void {
     const { settings } = this.data;
     const roundMs = settings.roundMinutes * MINUTE;
     const hintMs = Math.max(1000, settings.hintMinutes * MINUTE);
@@ -423,7 +480,7 @@ export class Quiz {
     // or when no hint in the round would ever show them.
     const choicesUpFront =
       Boolean(question.choices?.length) &&
-      (lastLevel < 1 || dependsOnChoices(question.question));
+      (lastLevel < 1 || modelSaysSo || dependsOnChoices(question.question));
     if (choicesUpFront && question.choices) {
       this.deps.say(`Options: ${question.choices.join(" / ")}`);
     }

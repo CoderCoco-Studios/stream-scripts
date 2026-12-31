@@ -14,6 +14,7 @@ import { isCorrect, letterHint, shuffledOrder } from "./text";
 
 const MINUTE = 60 * 1000;
 const TICK_MS = 10 * 1000;
+const WARM_BEFORE_MS = 2 * MINUTE;
 const CHAT_WITHIN_MS = 5 * MINUTE;
 const LINE_LIMIT = 5;
 const CHAT_LIMIT = 500;
@@ -81,6 +82,7 @@ export class Quiz {
   private asked = new Set<string>();
   private lastChat = 0;
   private nextAt = 0;
+  private warmedFor = -1;
   private live = false;
   private ticker: unknown;
   private starting = false;
@@ -243,6 +245,26 @@ export class Quiz {
     return [...new Set([...own, ...service])];
   }
 
+  // Once per round, a couple of minutes ahead, so the check does not wait for
+  // the model to load.
+  // @spec QZ-074
+  private warmUp(): void {
+    const localAi = this.data.settings.localAi as
+      Settings["localAi"] | undefined;
+    if (
+      !localAi?.on ||
+      !this.deps.warmModel ||
+      this.warmedFor === this.nextAt ||
+      this.nextAt - this.deps.now() > WARM_BEFORE_MS
+    ) {
+      return;
+    }
+    this.warmedFor = this.nextAt;
+    void Promise.resolve()
+      .then(() => this.deps.warmModel?.())
+      .catch(() => undefined);
+  }
+
   // @spec QZ-005, QZ-006, QZ-009
   private async tick(): Promise<void> {
     const { settings } = this.data;
@@ -250,6 +272,7 @@ export class Quiz {
       return;
     }
     if (this.deps.now() < this.nextAt) {
+      this.warmUp();
       return;
     }
     if (this.deps.now() - this.lastChat > CHAT_WITHIN_MS) {

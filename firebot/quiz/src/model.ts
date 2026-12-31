@@ -83,6 +83,8 @@ export interface Deps {
   // Whether the question cannot be read without its options, by the model on
   // this machine: undefined when it gives no answer.
   needsChoices?(question: Question): Promise<boolean | undefined>;
+  // Loads the model ahead of a round; failures are its own to swallow.
+  warmModel?(): Promise<void>;
   isLive(): Promise<boolean>;
   // The streamer, the bot account, a Known Bot or someone the streamer excluded.
   isBarred(who: { userId: string; username: string }): Promise<boolean>;

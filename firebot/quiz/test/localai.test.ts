@@ -3,6 +3,7 @@ import {
   DEFAULT_LOCAL_AI,
   isLocalAddress,
   needsChoicesFromModel,
+  warmModel,
   type Poster,
 } from "../src/localai";
 
@@ -138,5 +139,28 @@ describe("which addresses count as the streaming machine", () => {
   it("ships with the check off", () => {
     expect(DEFAULT_LOCAL_AI.on).toBe(false);
     expect(isLocalAddress(DEFAULT_LOCAL_AI.address)).toBe(true);
+  });
+});
+
+describe("warming the model up", () => {
+  // @spec QZ-074
+  it("loads the model and keeps it for five minutes, without a question", async () => {
+    const post = answering({});
+    await warmModel(on, post);
+    const [url, init] = post.mock.calls[0];
+    expect(url).toBe("http://127.0.0.1:11434/api/chat");
+    expect(JSON.parse(init.body)).toEqual({
+      model: on.model,
+      stream: false,
+      keep_alive: "5m",
+    });
+  });
+
+  // @spec QZ-074
+  it("does not throw when the model cannot be reached", async () => {
+    const post = vi.fn<Poster>(async () => {
+      throw new Error("connection refused");
+    });
+    await expect(warmModel(on, post)).resolves.toBeUndefined();
   });
 });

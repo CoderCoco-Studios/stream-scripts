@@ -19,6 +19,8 @@ export const DEFAULT_LOCAL_AI: LocalAi = {
 // unload right after it answers.
 const TIMEOUT_MS = 15 * 1000;
 
+const WARM_TIMEOUT_MS = 3 * 60 * 1000;
+
 export type Poster = (
   url: string,
   init: {
@@ -107,6 +109,33 @@ export async function needsChoicesFromModel(
     return typeof verdict === "boolean" ? verdict : undefined;
   } catch {
     return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Loads the model ahead of a round, because the first load after a long gap
+// can take far longer than the check's limit. It stays for five minutes.
+// @spec QZ-074
+export async function warmModel(
+  config: LocalAi,
+  post: Poster = (url, init) => fetch(url, init) as ReturnType<Poster>,
+): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WARM_TIMEOUT_MS);
+  try {
+    await post(`${config.address.replace(/\/+$/, "")}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: config.model,
+        stream: false,
+        keep_alive: "5m",
+      }),
+      signal: controller.signal,
+    });
+  } catch {
+    // The check itself falls back when the model is not there.
   } finally {
     clearTimeout(timer);
   }

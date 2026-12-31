@@ -34,6 +34,7 @@ prefix: QZ
 - [x] **QZ-071**: If the model is missing, does not answer within 15 seconds, answers badly or cannot be reached, then the quiz shall log it once and open the round as if the check were off, so a round is never held up by it.
 - [x] **QZ-072**: The quiz shall ask the model only at the address set on the page, which shall be the streaming machine itself, shall send it only the question and its options, and shall have the model unload as soon as it has answered.
 - [x] **QZ-073**: The quiz shall ship with the local AI check off, and the page shall let the streamer turn it on and set the model's name and address.
+- [x] **QZ-074**: Where the local AI check is on, the quiz shall ask the model to load about 2 minutes before a timed round is due, and let it stay loaded for up to 5 minutes, so that the check at the start of the round does not wait for the model to load. If that request fails, the quiz shall carry on without it.
 - [x] **QZ-014**: When a round has been open for 5 minutes, a time the streamer can change on the page, with no correct answer, the quiz shall post the answer in chat and close the round.
 
 ## Answers

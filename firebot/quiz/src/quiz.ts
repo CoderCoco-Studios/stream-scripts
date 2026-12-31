@@ -4,7 +4,7 @@ import { VERSION } from "./version";
 import { logFor } from "../../../shared/log";
 import { randomUUID } from "node:crypto";
 import { Quiz } from "./engine";
-import { needsChoicesFromModel } from "./localai";
+import { needsChoicesFromModel, warmModel } from "./localai";
 import { loadData, saveData, type Loaded } from "./data";
 import type { Deps } from "./model";
 import { practiceFactory } from "./practice";
@@ -235,6 +235,7 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
       }
       return verdict;
     },
+    warmModel: () => warmModel(loaded.data.settings.localAi),
     serviceCategories: () => trivia.categories(),
     loadCategories: () => trivia.loadCategories(),
     isLive: async () => {

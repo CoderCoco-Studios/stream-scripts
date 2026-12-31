@@ -146,6 +146,54 @@ describe("timed rounds", () => {
     r.quiz.stop();
   });
 
+  // @spec QZ-074
+  it("asks the model to load about two minutes before a round, once", async () => {
+    const r = rig([own("a", "Beatles")], {
+      localAi: { ...DEFAULT_LOCAL_AI, on: true },
+    });
+    let warmed = 0;
+    r.deps.warmModel = async () => {
+      warmed += 1;
+    };
+    await r.quiz.start();
+    r.quiz.onChat(chat("alice", "hello"));
+    await vi.advanceTimersByTimeAsync(37 * MINUTE);
+    expect(warmed).toBe(0);
+    r.quiz.onChat(chat("alice", "still here"));
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(warmed).toBe(1);
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(warmed).toBe(1);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-074
+  it("does not warm the model when the check is off, or when warming fails", async () => {
+    const off = rig([own("a", "Beatles")]);
+    let warmed = 0;
+    off.deps.warmModel = async () => {
+      warmed += 1;
+    };
+    await off.quiz.start();
+    off.quiz.onChat(chat("alice", "hi"));
+    await vi.advanceTimersByTimeAsync(41 * MINUTE);
+    off.quiz.stop();
+    expect(warmed).toBe(0);
+    const failing = rig([own("a", "Beatles")], {
+      localAi: { ...DEFAULT_LOCAL_AI, on: true },
+    });
+    failing.deps.warmModel = async () => {
+      throw new Error("boom");
+    };
+    await failing.quiz.start();
+    failing.quiz.onChat(chat("alice", "hi"));
+    await vi.advanceTimersByTimeAsync(39 * MINUTE);
+    failing.quiz.onChat(chat("alice", "hi"));
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(failing.said[0]).toContain("Question a?");
+    failing.quiz.stop();
+  });
+
   // @spec QZ-006
   it("waits when nobody chatted in the last 5 minutes", async () => {
     const r = rig([own("a", "Beatles")]);

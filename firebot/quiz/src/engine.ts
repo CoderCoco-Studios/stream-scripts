@@ -2,6 +2,7 @@
 // the points history) is reached through `Deps`.
 import {
   chooseSource,
+  dependsOnChoices,
   matchCategory,
   nearestStars,
   pickOwn,
@@ -418,9 +419,12 @@ export class Quiz {
     );
     const levels = Math.max(1, Math.floor(roundMs / hintMs));
     const lastLevel = Math.ceil(roundMs / hintMs) - 1;
-    // With no hint in the round, the options come with the question:
-    // they would never be seen otherwise.
-    if (lastLevel < 1 && question.choices?.length) {
+    // The options come with the question when it cannot be read without them
+    // or when no hint in the round would ever show them.
+    const choicesUpFront =
+      Boolean(question.choices?.length) &&
+      (lastLevel < 1 || dependsOnChoices(question.question));
+    if (choicesUpFront && question.choices) {
       this.deps.say(`Options: ${question.choices.join(" / ")}`);
     }
     for (let level = 1; level * hintMs < roundMs; level += 1) {
@@ -431,7 +435,11 @@ export class Quiz {
           }
           // Options come last and without letters, so nobody can match the
           // first letters against them early in the round.
-          if (level === lastLevel && question.choices?.length) {
+          if (
+            level === lastLevel &&
+            !choicesUpFront &&
+            question.choices?.length
+          ) {
             this.deps.say(
               `💡 Hint ${level}: it is one of ${question.choices.join(" / ")}`,
             );

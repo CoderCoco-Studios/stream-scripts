@@ -239,6 +239,23 @@ describe("a round", () => {
     r.quiz.stop();
   });
 
+  // @spec QZ-061
+  it("posts the options with a question that needs them, and not again in a hint", async () => {
+    const q = own("a", "Beatles", {
+      source: "service",
+      question: "Which band is NOT from England?",
+      choices: ["Beatles", "Stones", "Kinks", "Who"],
+    });
+    const r = rig([q]);
+    await open(r);
+    expect(r.said).toHaveLength(2);
+    expect(r.said[1]).toContain("Beatles / Stones / Kinks / Who");
+    r.said.length = 0;
+    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    expect(r.said.join("\n")).not.toContain("Stones");
+    r.quiz.stop();
+  });
+
   // @spec QZ-020, QZ-023, QZ-024
   it("closes on the first correct answer and records the points", async () => {
     const r = rig([own("a", "Beatles", { stars: 3 })]);

@@ -74,11 +74,18 @@ async function runsLocally(
   if (!response.ok) {
     return false;
   }
-  const info = (await response.json()) as {
-    remote_host?: unknown;
-    remote_model?: unknown;
-  };
-  return !info?.remote_host && !info?.remote_model;
+  const info = (await response.json()) as unknown;
+  // An empty or malformed description does not show where the model runs.
+  if (
+    typeof info !== "object" ||
+    info === null ||
+    Array.isArray(info) ||
+    Object.keys(info).length === 0
+  ) {
+    return false;
+  }
+  const { remote_host, remote_model } = info as Record<string, unknown>;
+  return !remote_host && !remote_model;
 }
 
 const SCHEMA = {

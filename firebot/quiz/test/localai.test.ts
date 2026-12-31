@@ -144,7 +144,7 @@ describe("which addresses count as the streaming machine", () => {
 describe("warming the model up", () => {
   // @spec QZ-074
   it("loads the model and keeps it for five minutes, without a question", async () => {
-    const post = answering({});
+    const post = answering({ details: { family: "qwen3" } });
     await warmModel(on, post);
     const [url, init] = chatCall(post)!;
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
@@ -215,6 +215,22 @@ describe("a model that Ollama runs on a remote host", () => {
     expect(await needsChoicesFromModel("Q?", on, post)).toBeUndefined();
     expect(chatCall(post)).toBeUndefined();
   });
+
+  // @spec QZ-072
+  it.each([
+    ["nothing", null],
+    ["an empty object", {}],
+    ["a list", []],
+    ["text", "ok"],
+  ])(
+    "is not sent a question when Ollama describes it as %s",
+    async (_name, info) => {
+      const post = routed(info);
+      expect(await needsChoicesFromModel("Q?", on, post)).toBeUndefined();
+      await warmModel(on, post);
+      expect(chatCall(post)).toBeUndefined();
+    },
+  );
 
   // @spec QZ-072
   it("is sent the question when it reports no remote host", async () => {

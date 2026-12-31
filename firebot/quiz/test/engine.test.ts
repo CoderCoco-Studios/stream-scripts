@@ -243,7 +243,7 @@ describe("a round", () => {
   it("posts the options with a question that needs them, and not again in a hint", async () => {
     const q = own("a", "Beatles", {
       source: "service",
-      question: "Which of the following is NOT a real band?",
+      question: "Which band is NOT from England?",
       choices: ["Beatles", "Stones", "Kinks", "Who"],
     });
     const r = rig([q]);

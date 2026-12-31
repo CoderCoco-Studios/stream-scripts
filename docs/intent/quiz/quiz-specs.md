@@ -29,7 +29,7 @@ prefix: QZ
 - [x] **QZ-012**: Where the open question has no hint phrases left, the quiz shall post the answer with letters revealed, showing more each time, and always showing spaces and punctuation.
 - [x] **QZ-013**: The quiz shall never reveal the whole answer in a letter hint.
 - [x] **QZ-060**: Where the open question has multiple-choice options, the quiz shall hold them back and post them in the last hint of the round, in place of that hint's letters, so that nobody can match the first letters against them early in the round. Where the round has no hint, the quiz shall post the options right after the question.
-- [x] **QZ-061**: Where the open question cannot be read without its options, such as "Which of the following is NOT a real element?", the quiz shall post the options right after the question and shall not repeat them in a hint.
+- [x] **QZ-061**: Where the open question cannot be read without its options, such as "Which of the following is NOT a real element?" or "Which element is NOT a noble gas?", the quiz shall post the options right after the question and shall not repeat them in a hint.
 - [x] **QZ-014**: When a round has been open for 5 minutes, a time the streamer can change on the page, with no correct answer, the quiz shall post the answer in chat and close the round.
 
 ## Answers

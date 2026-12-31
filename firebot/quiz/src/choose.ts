@@ -107,6 +107,10 @@ const NEEDS_CHOICES = new RegExp(
   "i",
 );
 
+// A capitalised NOT or EXCEPT asks for the odd one out of the options. The
+// check is case-sensitive so an ordinary "not" does not trigger it.
+const ODD_ONE_OUT = /\b(NOT|EXCEPT)\b/;
+
 export const dependsOnChoices = (question: string): boolean => {
-  return NEEDS_CHOICES.test(question);
+  return NEEDS_CHOICES.test(question) || ODD_ONE_OUT.test(question);
 };

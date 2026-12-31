@@ -64,7 +64,7 @@ The quiz catches most questions that only make sense with their options by their
 2. Download a small model. In a terminal, run `ollama pull qwen3:1.7b` (about 1.4 GB). `qwen3:0.6b` is smaller (about 0.5 GB) but gets more questions wrong.
 3. In the **Quiz** section of the [Stream Scripts page](/app), under **Settings**, turn on the local AI check. The model name and address are filled in already.
 
-When a trivia question has options and its wording did not need them, the quiz asks the model whether the question makes sense without them. If it does not, the options go up right after the question. The model sees only the question and its options, and it unloads as soon as it has answered, so it is not held in memory while you play. About 2 minutes before a round the quiz asks Ollama to load the model, so it is ready when the round starts; it unloads again right after the check.
+When a trivia question has options and its wording did not need them, the quiz asks the model whether the question makes sense without them. If it does not, the options go up right after the question. The model sees only the question's text, and it unloads as soon as it has answered, so it is not held in memory while you play. About 2 minutes before a round the quiz asks Ollama to load the model, so it is ready when the round starts; it unloads again right after the check.
 
 The check never holds up a round. If Ollama is not running, the model is not downloaded, or it takes more than 15 seconds, the quiz carries on with the wording check alone and writes one line about it in the [log](/troubleshooting). The address must be on your own computer, so the page refuses any other.
 

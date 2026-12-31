@@ -51,12 +51,15 @@ const SCHEMA = {
   required: ["needs_options"],
 };
 
+// Only the question is sent: with the options beside it, a model this small
+// called most standalone questions "needs options".
 const INSTRUCTIONS = [
-  "You check trivia questions for a stream chat.",
-  "The question will be posted in chat without its answer options.",
-  'Reply with JSON {"needs_options": true} if the question cannot be understood or answered without seeing the options,',
-  'for example "Which of these is a metal?", "Which is NOT a noble gas?" or "Which one was released first?".',
-  'Reply {"needs_options": false} if the question makes sense on its own, for example "Who wrote Hamlet?" or "What is the capital of France?".',
+  "You decide whether a trivia question can be posted in chat WITHOUT its answer options.",
+  'Reply {"needs_options": true} ONLY if the question text itself points at options you cannot see,',
+  'for example by saying "of these", "of the following", "which one of", "which is NOT", "the odd one out", "all of the above",',
+  "or by asking to pick, choose or select from a list.",
+  'Reply {"needs_options": false} for any question that can be understood and answered by itself,',
+  'even when it starts with "Which", "What", "Who" or "How many", and even when it names a person, game, film, number or year.',
 ].join(" ");
 
 // True when the model says the question needs its options, false when it
@@ -64,7 +67,6 @@ const INSTRUCTIONS = [
 // @spec QZ-070, QZ-071, QZ-072
 export async function needsChoicesFromModel(
   question: string,
-  choices: string[],
   config: LocalAi,
   post: Poster = (url, init) => fetch(url, init) as ReturnType<Poster>,
 ): Promise<boolean | undefined> {
@@ -87,7 +89,7 @@ export async function needsChoicesFromModel(
             { role: "system", content: INSTRUCTIONS },
             {
               role: "user",
-              content: `Question: ${question}\nOptions: ${choices.join(" | ")}`,
+              content: `Question: ${question}`,
             },
           ],
         }),

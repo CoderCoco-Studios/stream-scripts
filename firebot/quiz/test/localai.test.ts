@@ -7,8 +7,6 @@ import {
   type Poster,
 } from "../src/localai";
 
-const choices = ["Gold", "Iron", "Tin", "Zinc"];
-
 const answering = (body: unknown, ok = true) => {
   return vi.fn<Poster>(async () => ({ ok, json: async () => body }));
 };
@@ -21,11 +19,10 @@ const on = { ...DEFAULT_LOCAL_AI, on: true };
 
 describe("asking the local model", () => {
   // @spec QZ-070, QZ-072
-  it("sends the question and its options to the model and unloads it afterwards", async () => {
+  it("sends only the question to the model and unloads it afterwards", async () => {
     const post = answering(verdict(true));
     const result = await needsChoicesFromModel(
       "Which of these is a metal?",
-      choices,
       on,
       post,
     );
@@ -41,16 +38,15 @@ describe("asking the local model", () => {
     });
     const prompt = JSON.stringify(body.messages);
     expect(prompt).toContain("Which of these is a metal?");
-    expect(prompt).toContain("Gold");
-    expect(prompt).toContain("Zinc");
+    expect(prompt).not.toContain("Options");
   });
 
   // @spec QZ-070
   it("says false when the model says the question stands alone", async () => {
     const post = answering(verdict(false));
-    expect(
-      await needsChoicesFromModel("Who wrote Hamlet?", choices, on, post),
-    ).toBe(false);
+    expect(await needsChoicesFromModel("Who wrote Hamlet?", on, post)).toBe(
+      false,
+    );
   });
 
   // @spec QZ-072
@@ -58,7 +54,6 @@ describe("asking the local model", () => {
     const post = answering(verdict(false));
     await needsChoicesFromModel(
       "Q?",
-      choices,
       { ...on, address: "http://localhost:9999/" },
       post,
     );
@@ -79,9 +74,7 @@ describe("asking the local model", () => {
       }),
     ],
   ])("gives no verdict for %s", async (_name, post) => {
-    expect(
-      await needsChoicesFromModel("Q?", choices, on, post),
-    ).toBeUndefined();
+    expect(await needsChoicesFromModel("Q?", on, post)).toBeUndefined();
   });
 
   // @spec QZ-071
@@ -96,7 +89,7 @@ describe("asking the local model", () => {
             );
           }),
       );
-      const pending = needsChoicesFromModel("Q?", choices, on, post);
+      const pending = needsChoicesFromModel("Q?", on, post);
       await vi.advanceTimersByTimeAsync(14_000);
       let settled = false;
       void pending.then(() => {

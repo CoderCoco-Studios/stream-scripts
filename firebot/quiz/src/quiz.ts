@@ -222,7 +222,6 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     needsChoices: async (question) => {
       const verdict = await needsChoicesFromModel(
         question.question,
-        question.choices ?? [],
         loaded.data.settings.localAi,
       );
       if (verdict === undefined && !modelFailureReported) {

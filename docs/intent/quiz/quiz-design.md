@@ -67,9 +67,10 @@ time.
    without them. If it cannot, the options are posted with the question. About 2 minutes before a timed round is due the quiz asks the model to
    load, because a model that has not run for a while can take far longer than the limit to load
    the first time. The check runs once, when the round is about to open, with a 15 second limit. It is off by default, needs a download the
-   streamer chooses to make, and never holds up a round: a missing model, a slow answer or an
-   error is logged once and the round opens as if the check were off. Only the question's text goes
-   to the model, at an address the page limits to the streaming machine, and the model
+   streamer chooses to make, and never stops a round: a missing model, a slow answer or an
+   error is logged once and the round opens as if the check were off. The question can be posted up
+   to 15 seconds later while the check waits; the round's time starts when it is posted. Only the question's text goes
+   to the model, never to a cloud model that Ollama runs on a remote host, at an address the page limits to the streaming machine, and the model
    is told to unload as soon as it answers, so it takes no memory while the streamer plays.
 3. **Answers.** Every chat message while a round is open is checked as an answer.
 4. **Win.** The first correct answer closes the round. The bot names the winner and their points,

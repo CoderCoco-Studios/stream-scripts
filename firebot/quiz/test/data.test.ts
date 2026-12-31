@@ -107,6 +107,19 @@ describe("the quiz's data file", () => {
     );
   });
 
+  // @spec QZ-072
+  it("replaces a cloud model name with the default", () => {
+    fs.writeFileSync(
+      path.join(dir, "quiz.json"),
+      JSON.stringify({
+        settings: { localAi: { on: true, model: "gpt-oss:120b-cloud" } },
+      }),
+    );
+    expect(loadData(dir).data.settings.localAi.model).toBe(
+      DEFAULT_SETTINGS.localAi.model,
+    );
+  });
+
   it("mends fields that are missing or the wrong type", () => {
     fs.writeFileSync(
       path.join(dir, "quiz.json"),

@@ -346,9 +346,12 @@ export class Quiz {
     }
     try {
       const verdict = await this.deps.needsChoices(question);
-      this.deps.note?.(
-        `local AI check: ${verdict === undefined ? "no answer" : verdict ? "options needed" : "stands alone"}`,
-      );
+      // A missing verdict is reported once by the dependency, not every round.
+      if (verdict !== undefined) {
+        this.deps.note?.(
+          `local AI check: ${verdict ? "options needed" : "stands alone"}`,
+        );
+      }
       return verdict === true;
     } catch {
       return false;

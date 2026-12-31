@@ -45,6 +45,14 @@ export function isLocalAddress(address: string): boolean {
   }
 }
 
+// Ollama's cloud models, named like "gpt-oss:120b-cloud", are run on a remote
+// host that the local Ollama forwards the request to, so the question would
+// leave this computer.
+// @spec QZ-072
+export function isLocalModel(name: string): boolean {
+  return !/cloud$/i.test(name.trim());
+}
+
 const SCHEMA = {
   type: "object",
   properties: { needs_options: { type: "boolean" } },
@@ -70,6 +78,9 @@ export async function needsChoicesFromModel(
   config: LocalAi,
   post: Poster = (url, init) => fetch(url, init) as ReturnType<Poster>,
 ): Promise<boolean | undefined> {
+  if (!isLocalModel(config.model)) {
+    return undefined;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -123,6 +134,9 @@ export async function warmModel(
   config: LocalAi,
   post: Poster = (url, init) => fetch(url, init) as ReturnType<Poster>,
 ): Promise<void> {
+  if (!isLocalModel(config.model)) {
+    return;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WARM_TIMEOUT_MS);
   try {

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { Question } from "./choose";
 import type { Quiz } from "./engine";
-import { isLocalAddress, type LocalAi } from "./localai";
+import { isLocalAddress, isLocalModel, type LocalAi } from "./localai";
 import type { QuizData, RewardSetting } from "./model";
 import { normalise } from "./text";
 
@@ -216,15 +216,25 @@ export async function applyChange(
       }
       let localAi: LocalAi | undefined;
       if (form.localAiOn !== undefined) {
+        const on = form.localAiOn === "on";
         const model = (form.localAiModel ?? "").trim();
         const address = (form.localAiAddress ?? "").trim();
-        if (!model) {
-          return "The local AI check needs a model name, such as qwen3:1.7b.";
+        if (on) {
+          if (!model) {
+            return "The local AI check needs a model name, such as qwen3:1.7b.";
+          }
+          if (!isLocalModel(model)) {
+            return "Cloud models run away from this computer, so they cannot be used for the local AI check.";
+          }
+          if (!isLocalAddress(address)) {
+            return "The local AI address must be on this computer, such as http://127.0.0.1:11434.";
+          }
+          localAi = { on, model, address };
+        } else {
+          // Turning it off keeps the saved model and address, whatever the
+          // hidden fields hold.
+          localAi = { ...data.settings.localAi, on };
         }
-        if (!isLocalAddress(address)) {
-          return "The local AI address must be on this computer, such as http://127.0.0.1:11434.";
-        }
-        localAi = { on: form.localAiOn === "on", model, address };
       }
       const { settings } = data;
       for (const [key] of numbers) {

@@ -66,7 +66,7 @@ The quiz catches most questions that only make sense with their options by their
 
 When a trivia question has options and its wording did not need them, the quiz asks the model whether the question makes sense without them. If it does not, the options go up right after the question. The model sees only the question's text, and it unloads as soon as it has answered, so it is not held in memory while you play. About 2 minutes before a round the quiz asks Ollama to load the model, so it is ready when the round starts; it unloads again right after the check.
 
-The check never holds up a round. If Ollama is not running, the model is not downloaded, or it takes more than 15 seconds, the quiz carries on with the wording check alone and writes one line about it in the [log](/troubleshooting). The address must be on your own computer, so the page refuses any other.
+The check never stops a round, but it can delay the question by up to 15 seconds while the quiz waits for the model; the round's time starts once the question is posted. If Ollama is not running, the model is not downloaded, or it takes more than 15 seconds, the quiz carries on with the wording check alone and writes one line about it in the [log](/troubleshooting). The address must be on your own computer, so the page refuses any other. Use a model that runs on your computer: names ending in `cloud` run on Ollama's servers, so the page refuses them too.
 
 ## Quiz rewards
 

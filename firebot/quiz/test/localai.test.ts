@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LOCAL_AI,
   isLocalAddress,
+  isLocalModel,
   needsChoicesFromModel,
   warmModel,
   type Poster,
@@ -155,5 +156,31 @@ describe("warming the model up", () => {
       throw new Error("connection refused");
     });
     await expect(warmModel(on, post)).resolves.toBeUndefined();
+  });
+});
+
+describe("which models stay on the streaming machine", () => {
+  // @spec QZ-072
+  it.each(["qwen3:1.7b", "qwen3:0.6b", "llama3.2"])("accepts %s", (name) => {
+    expect(isLocalModel(name)).toBe(true);
+  });
+
+  // @spec QZ-072
+  it.each([
+    "gpt-oss:120b-cloud",
+    "qwen3-coder:480b-cloud",
+    "x:cloud",
+    " Y-CLOUD ",
+  ])("rejects the cloud model %s", (name) => {
+    expect(isLocalModel(name)).toBe(false);
+  });
+
+  // @spec QZ-072
+  it("sends nothing for a cloud model", async () => {
+    const post = answering(verdict(true));
+    const cloud = { ...on, model: "gpt-oss:120b-cloud" };
+    expect(await needsChoicesFromModel("Q?", cloud, post)).toBeUndefined();
+    await warmModel(cloud, post);
+    expect(post).not.toHaveBeenCalled();
   });
 });

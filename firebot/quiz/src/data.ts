@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Question } from "./choose";
-import { DEFAULT_LOCAL_AI, isLocalAddress, type LocalAi } from "./localai";
+import {
+  DEFAULT_LOCAL_AI,
+  isLocalAddress,
+  isLocalModel,
+  type LocalAi,
+} from "./localai";
 import { normalise } from "./text";
 import {
   DEFAULT_SETTINGS,
@@ -42,7 +47,7 @@ function localAiFrom(value: unknown): LocalAi {
   const address = typeof found.address === "string" ? found.address : "";
   return {
     on: found.on === true,
-    model: model || DEFAULT_LOCAL_AI.model,
+    model: model && isLocalModel(model) ? model : DEFAULT_LOCAL_AI.model,
     address: isLocalAddress(address) ? address : DEFAULT_LOCAL_AI.address,
   };
 }

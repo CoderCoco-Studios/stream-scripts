@@ -75,12 +75,13 @@ async function runsLocally(
     return false;
   }
   const info = (await response.json()) as unknown;
-  // An empty or malformed description does not show where the model runs.
+  // A real description of a model has a `details` object. Anything else, such
+  // as an error body, does not show where the model runs.
   if (
     typeof info !== "object" ||
     info === null ||
-    Array.isArray(info) ||
-    Object.keys(info).length === 0
+    typeof (info as { details?: unknown }).details !== "object" ||
+    (info as { details?: unknown }).details === null
   ) {
     return false;
   }

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Question } from "../src/choose";
 import { Quiz } from "../src/engine";
+import { DEFAULT_LOCAL_AI } from "../src/localai";
 import { DEFAULT_SETTINGS, type Deps, type QuizData } from "../src/model";
 
 const own = (
@@ -254,6 +255,107 @@ describe("a round", () => {
     await vi.advanceTimersByTimeAsync(4 * MINUTE);
     expect(r.said.join("\n")).not.toContain("Stones");
     r.quiz.stop();
+  });
+
+  // @spec QZ-070
+  it("posts the options with a question the model says needs them", async () => {
+    const q = own("a", "Gold", {
+      source: "service",
+      question: "Which one is a metal?",
+      choices: ["Gold", "Water", "Air", "Wood"],
+    });
+    const r = rig([q], { localAi: { ...DEFAULT_LOCAL_AI, on: true } });
+    const asked: string[] = [];
+    r.deps.needsChoices = async (question) => {
+      asked.push(question.question);
+      return true;
+    };
+    await open(r);
+    expect(asked).toEqual(["Which one is a metal?"]);
+    expect(r.said).toHaveLength(2);
+    expect(r.said[1]).toContain("Gold / Water / Air / Wood");
+    r.said.length = 0;
+    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    expect(r.said.join("\n")).not.toContain("Water");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-070
+  it("holds the options back when the model says the question stands alone", async () => {
+    const q = own("a", "Gold", {
+      source: "service",
+      choices: ["Gold", "Water"],
+    });
+    const r = rig([q], { localAi: { ...DEFAULT_LOCAL_AI, on: true } });
+    r.deps.needsChoices = async () => false;
+    await open(r);
+    expect(r.said).toHaveLength(1);
+    expect(r.said.join("\n")).not.toContain("Water");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-071
+  it("opens the round as usual when the model gives no verdict", async () => {
+    const q = own("a", "Gold", {
+      source: "service",
+      choices: ["Gold", "Water"],
+    });
+    const r = rig([q], { localAi: { ...DEFAULT_LOCAL_AI, on: true } });
+    r.deps.needsChoices = async () => undefined;
+    await open(r);
+    expect(r.said).toHaveLength(1);
+    r.quiz.stop();
+  });
+
+  // @spec QZ-071
+  it("opens the round as usual when asking the model throws", async () => {
+    const q = own("a", "Gold", {
+      source: "service",
+      choices: ["Gold", "Water"],
+    });
+    const r = rig([q], { localAi: { ...DEFAULT_LOCAL_AI, on: true } });
+    r.deps.needsChoices = async () => {
+      throw new Error("boom");
+    };
+    await open(r);
+    expect(r.said).toHaveLength(1);
+    expect(r.said[0]).toContain("Question a?");
+    r.quiz.stop();
+  });
+
+  // @spec QZ-070, QZ-073
+  it("does not ask the model when the check is off, there are no options, or the wording already needs them", async () => {
+    const asked: string[] = [];
+    const record = async (question: Question) => {
+      asked.push(question.id);
+      return true;
+    };
+    const choices = ["Gold", "Water"];
+    const off = rig([own("a", "Gold", { source: "service", choices })]);
+    off.deps.needsChoices = record;
+    await open(off);
+    off.quiz.stop();
+    const none = rig([own("b", "Gold", { source: "service" })], {
+      localAi: { ...DEFAULT_LOCAL_AI, on: true },
+    });
+    none.deps.needsChoices = record;
+    await open(none);
+    none.quiz.stop();
+    const worded = rig(
+      [
+        own("c", "Gold", {
+          source: "service",
+          question: "Which of these is a metal?",
+          choices,
+        }),
+      ],
+      { localAi: { ...DEFAULT_LOCAL_AI, on: true } },
+    );
+    worded.deps.needsChoices = record;
+    await open(worded);
+    worded.quiz.stop();
+    expect(asked).toEqual([]);
+    expect(worded.said[1]).toContain("Gold / Water");
   });
 
   // @spec QZ-020, QZ-023, QZ-024

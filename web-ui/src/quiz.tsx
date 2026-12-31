@@ -161,6 +161,9 @@ function SettingsForm({
   const [v, setV] = useState({
     enabled: settings.enabled,
     serviceOn: settings.serviceOn,
+    localAiOn: settings.localAi.on,
+    localAiModel: settings.localAi.model,
+    localAiAddress: settings.localAi.address,
     intervalMinutes: String(settings.intervalMinutes),
     roundMinutes: String(settings.roundMinutes),
     hintMinutes: String(settings.hintMinutes),
@@ -197,6 +200,7 @@ function SettingsForm({
           ...v,
           enabled: v.enabled ? "on" : "",
           serviceOn: v.serviceOn ? "on" : "",
+          localAiOn: v.localAiOn ? "on" : "",
         });
       }}
     >
@@ -210,6 +214,33 @@ function SettingsForm({
         checked={v.serviceOn}
         onChange={(e) => setV({ ...v, serviceOn: e.target.checked })}
       />
+      <Check
+        label="Ask a small AI model on this computer (through Ollama) which trivia questions need their options posted"
+        checked={v.localAiOn}
+        onChange={(e) => setV({ ...v, localAiOn: e.target.checked })}
+      />
+      {v.localAiOn && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="localAiModel">Model name</Label>
+            <Input
+              id="localAiModel"
+              value={v.localAiModel}
+              onChange={set("localAiModel")}
+            />
+          </div>
+          <div>
+            <Label htmlFor="localAiAddress">
+              Ollama address (on this computer)
+            </Label>
+            <Input
+              id="localAiAddress"
+              value={v.localAiAddress}
+              onChange={set("localAiAddress")}
+            />
+          </div>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         {number("intervalMinutes", "Minutes between questions", 1)}
         {number("roundMinutes", "Round length in minutes", 1)}

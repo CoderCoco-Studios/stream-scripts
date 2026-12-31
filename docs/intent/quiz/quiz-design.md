@@ -59,6 +59,17 @@ time.
    no hint posts the options right after the question. So does a question that cannot be read
    without them, such as "Which of the following is NOT a real element?" (it points at the
    options with wording like "of the following" or "of these"); its later hints are letters.
+
+   **Local AI check.** The wording check misses questions that read fine alone but still need the
+   options. When the streamer turns on the local AI check on the page, a small model running on
+   the streaming machine through [Ollama](https://ollama.com) reads each trivia question that has
+   options and the wording check passed over, and says whether the question can be understood
+   without them. If it cannot, the options are posted with the question. The check runs once, when
+   the round is about to open, with a 15 second limit. It is off by default, needs a download the
+   streamer chooses to make, and never holds up a round: a missing model, a slow answer or an
+   error is logged once and the round opens as if the check were off. Only the question and its
+   options go to the model, at an address the page limits to the streaming machine, and the model
+   is told to unload as soon as it answers, so it takes no memory while the streamer plays.
 3. **Answers.** Every chat message while a round is open is checked as an answer.
 4. **Win.** The first correct answer closes the round. The bot names the winner and their points,
    and the points are recorded.
@@ -184,3 +195,4 @@ the streaming machine and only from a page it served itself.
 | Speed | Linear, from full to half | Fixed worth | Rewards quick answers without making a late correct one worthless |
 | Choosing | Weighted towards the streamer's own questions, which rotate; nothing repeats within a stream | Uniform random choice | The streamer's own questions are the point of the quiz, and rotating them keeps every one in play |
 | Trivia source | Open Trivia Database plus the streamer's own | Only one of them | The service needs no setup, and the streamer's own are about the channel |
+| Catching questions that need their options | Wording check always, plus an optional model on the streaming machine that falls back to it | A list of questions classified ahead of time and kept in the repository; a hosted AI service; the model only | The streamer does not want a list in the repository, nothing from the channel should leave the machine, and a model that is off or fails must not stop a round |

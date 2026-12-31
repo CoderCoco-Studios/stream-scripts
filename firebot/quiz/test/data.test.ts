@@ -75,6 +75,38 @@ describe("the quiz's data file", () => {
     expect(data.questions).toHaveLength(0);
   });
 
+  // @spec QZ-073
+  it("keeps the local AI settings and mends bad ones", () => {
+    fs.writeFileSync(
+      path.join(dir, "quiz.json"),
+      JSON.stringify({
+        settings: {
+          localAi: {
+            on: true,
+            model: "qwen3:0.6b",
+            address: "http://localhost:1234",
+          },
+        },
+      }),
+    );
+    expect(loadData(dir).data.settings.localAi).toEqual({
+      on: true,
+      model: "qwen3:0.6b",
+      address: "http://localhost:1234",
+    });
+    fs.writeFileSync(
+      path.join(dir, "quiz.json"),
+      JSON.stringify({
+        settings: {
+          localAi: { on: "yes", model: 5, address: "https://example.com" },
+        },
+      }),
+    );
+    expect(loadData(dir).data.settings.localAi).toEqual(
+      DEFAULT_SETTINGS.localAi,
+    );
+  });
+
   it("mends fields that are missing or the wrong type", () => {
     fs.writeFileSync(
       path.join(dir, "quiz.json"),

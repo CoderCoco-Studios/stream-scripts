@@ -45,6 +45,7 @@ export interface QuizReward {
 export interface QuizSettings {
   enabled: boolean;
   serviceOn: boolean;
+  localAi: { on: boolean; model: string; address: string };
   intervalMinutes: number;
   roundMinutes: number;
   hintMinutes: number;

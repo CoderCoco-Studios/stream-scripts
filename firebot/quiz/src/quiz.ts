@@ -4,6 +4,7 @@ import { VERSION } from "./version";
 import { logFor } from "../../../shared/log";
 import { randomUUID } from "node:crypto";
 import { Quiz } from "./engine";
+import { needsChoicesFromModel } from "./localai";
 import { loadData, saveData, type Loaded } from "./data";
 import type { Deps } from "./model";
 import { practiceFactory } from "./practice";
@@ -169,6 +170,9 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     return undefined;
   };
 
+  // Said once until the model next answers, so a model that is not installed
+  // does not fill the log every round.
+  let modelFailureReported = false;
   const deps: Deps = {
     now: () => Date.now(),
     random: Math.random,
@@ -214,6 +218,23 @@ export async function run(runRequest: QuizRunRequest): Promise<void> {
     setRewardsPaused: (paused) =>
       pauseRewards(rewardsApi, loaded.data.settings.rewards, paused, log),
     serviceQuestion: (wanted, asked) => trivia.question(wanted, asked),
+    // @spec QZ-070, QZ-071
+    needsChoices: async (question) => {
+      const verdict = await needsChoicesFromModel(
+        question.question,
+        question.choices ?? [],
+        loaded.data.settings.localAi,
+      );
+      if (verdict === undefined && !modelFailureReported) {
+        modelFailureReported = true;
+        log(
+          "the local AI check gave no answer, so the wording check alone is used. Is Ollama running with the model downloaded?",
+        );
+      } else if (verdict !== undefined) {
+        modelFailureReported = false;
+      }
+      return verdict;
+    },
     serviceCategories: () => trivia.categories(),
     loadCategories: () => trivia.loadCategories(),
     isLive: async () => {

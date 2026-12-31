@@ -1,5 +1,6 @@
 // What the quiz keeps and what it needs from Firebot.
 import type { Question } from "./choose";
+import { DEFAULT_LOCAL_AI, type LocalAi } from "./localai";
 
 export interface RewardSetting {
   key: string; // stable, so a page left open cannot remove a different reward
@@ -12,6 +13,7 @@ export interface RewardSetting {
 export interface Settings {
   enabled: boolean;
   serviceOn: boolean;
+  localAi: LocalAi;
   intervalMinutes: number;
   roundMinutes: number;
   hintMinutes: number;
@@ -37,6 +39,7 @@ export interface QuizData {
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   serviceOn: true,
+  localAi: DEFAULT_LOCAL_AI,
   intervalMinutes: 40,
   roundMinutes: 5,
   hintMinutes: 1,
@@ -77,6 +80,9 @@ export interface Deps {
   serviceCategories(): string[];
   // Fetches the service's categories when they are not loaded yet.
   loadCategories?(): Promise<void>;
+  // Whether the question cannot be read without its options, by the model on
+  // this machine: undefined when it gives no answer.
+  needsChoices?(question: Question): Promise<boolean | undefined>;
   isLive(): Promise<boolean>;
   // The streamer, the bot account, a Known Bot or someone the streamer excluded.
   isBarred(who: { userId: string; username: string }): Promise<boolean>;

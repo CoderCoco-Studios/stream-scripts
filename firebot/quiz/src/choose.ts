@@ -91,3 +91,22 @@ export function matchCategory(
       text.split(" ").some((word) => word === wanted) || text.includes(wanted),
   )?.name;
 }
+
+// Questions that only make sense next to their options, such as "Which of the
+// following is NOT a real element?". The options are posted with these.
+const NEEDS_CHOICES = new RegExp(
+  [
+    String.raw`\b(of|from|in|among) (the|these|those) (following|below|listed|options|choices|answers)\b`,
+    String.raw`\bthe following\b`,
+    String.raw`\bwhich (one )?of (these|those|them|the below)\b`,
+    String.raw`\b(these|those|following|listed|below) (options|choices|answers)\b`,
+    String.raw`\b(options|choices|answers) (below|above|listed)\b`,
+    String.raw`\bnone of the above\b`,
+    String.raw`\ball of the above\b`,
+  ].join("|"),
+  "i",
+);
+
+export const dependsOnChoices = (question: string): boolean => {
+  return NEEDS_CHOICES.test(question);
+};

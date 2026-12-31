@@ -27,7 +27,7 @@ Every 40 minutes while you are live, the bot posts a question with its stars and
 
 - The round stays open for 5 minutes.
 - Each minute the bot posts a hint. If the question has hint phrases you wrote, it posts them in order. Otherwise it shows the answer with more letters revealed each time, such as `_ a r _ s`, and never all of them.
-- Trivia from the service is multiple choice, but the bot does not post the options with the question: letters shown next to them would let viewers match the answer straight away. The options come in the last hint, without letters.
+- Trivia from the service is multiple choice, but the bot does not post the options with the question: letters shown next to them would let viewers match the answer straight away. The options come in the last hint, without letters. A question that only makes sense with its options, such as "Which of the following is NOT a real element?", gets its options right after the question.
 - The first correct answer wins. The bot names the winner and their points, and the round closes.
 - If nobody answers in time, the bot gives the answer and the round closes.
 

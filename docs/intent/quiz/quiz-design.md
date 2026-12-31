@@ -56,7 +56,9 @@ time.
    them with the question, because the first letters of the answer would let viewers pick the
    matching option. They come in the last hint of the round, in place of its letters, as a final
    help; letters shown earlier stay in chat, which is the intended last-minute help. A round with
-   no hint posts the options right after the question.
+   no hint posts the options right after the question. So does a question that cannot be read
+   without them, such as "Which of the following is NOT a real element?" (it points at the
+   options with wording like "of the following" or "of these"); its later hints are letters.
 3. **Answers.** Every chat message while a round is open is checked as an answer.
 4. **Win.** The first correct answer closes the round. The bot names the winner and their points,
    and the points are recorded.

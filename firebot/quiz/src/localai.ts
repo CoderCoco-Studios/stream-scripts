@@ -53,6 +53,34 @@ export function isLocalModel(name: string): boolean {
   return !/cloud$/i.test(name.trim());
 }
 
+// A model that Ollama reports as run on a remote host sends the question there,
+// whatever its name, so the model is asked about first. Anything but a clear
+// "runs here" counts as no.
+// @spec QZ-072
+async function runsLocally(
+  config: LocalAi,
+  post: Poster,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const response = await post(
+    `${config.address.replace(/\/+$/, "")}/api/show`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: config.model }),
+      signal,
+    },
+  );
+  if (!response.ok) {
+    return false;
+  }
+  const info = (await response.json()) as {
+    remote_host?: unknown;
+    remote_model?: unknown;
+  };
+  return !info?.remote_host && !info?.remote_model;
+}
+
 const SCHEMA = {
   type: "object",
   properties: { needs_options: { type: "boolean" } },
@@ -84,6 +112,9 @@ export async function needsChoicesFromModel(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
+    if (!(await runsLocally(config, post, controller.signal))) {
+      return undefined;
+    }
     const response = await post(
       `${config.address.replace(/\/+$/, "")}/api/chat`,
       {
@@ -140,6 +171,9 @@ export async function warmModel(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WARM_TIMEOUT_MS);
   try {
+    if (!(await runsLocally(config, post, controller.signal))) {
+      return;
+    }
     await post(`${config.address.replace(/\/+$/, "")}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

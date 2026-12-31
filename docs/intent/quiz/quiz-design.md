@@ -80,6 +80,25 @@ time.
 The streamer and bot accounts, Known Bots and the usernames the streamer lists on the quiz page can neither
 win nor start a quiz by redemption. Their messages are never checked as answers.
 
+### One-guess rounds
+
+Some questions are a pick, not a recall: a true or false question, and a multiple-choice question
+whose options are posted with it (because the round has no hint, or the question cannot be read
+without them). Hints add nothing to these, and a race would turn into viewers copying each
+other's pick, so these rounds run differently:
+
+- The bot posts the question with its options and no hints.
+- Each viewer gets one guess: their first message that is one of the options. Later messages from
+  them are ignored, and the bot says nothing about guesses while the round is open.
+- The round lasts a short guess window, 30 seconds by default, and always lasts all of it. Then
+  the bot posts the answer, and every viewer who guessed it gets points, scaled by when they
+  guessed: all of the question's worth at the instant it was posted, falling in a straight line
+  to half of it at the end of the window. Copying someone costs time, so a copier earns less.
+
+A multiple-choice question whose options arrive only in the last hint stays an open race: its
+hints are the point of the round, and the options are a late help. The trivia service supplies
+both multiple-choice and true or false questions.
+
 ### Answers
 
 A message matches when, after both are normalised, they are equal, or differ by a slip as small as one letter in a longer answer. Normalising ignores capitals,
@@ -193,6 +212,7 @@ the streaming machine and only from a page it served itself.
 | Star scale | Open ended, 1,000 per star | A fixed five-level table | The streamer adds levels as they go, and points follow with no setup |
 | Rewards | The quiz creates its own, one per star level, and pauses them while a round is open, with the waiting line as the fallback | The streamer sets them up by hand; one reward with cost tiers; disabling the rewards | A reward has one fixed cost; creating them lets the quiz change them, so pausing always works; a paused reward stays visible |
 | Hints | The streamer's hint phrases when a question has them, letters of the answer revealed over time otherwise | Letters only; written hints required on every question | Phrases let the streamer give clues without handing out the answer, and letters keep any question, including trivia from the service, playable |
+| One guess | Pick-style rounds give each viewer one guess in a fixed window and pay everyone right by time | First correct answer wins, as in open rounds | Options in chat make an early correct answer luck or copying; a fixed window lets everyone pick for themselves |
 | Speed | Linear, from full to half | Fixed worth | Rewards quick answers without making a late correct one worthless |
 | Choosing | Weighted towards the streamer's own questions, which rotate; nothing repeats within a stream | Uniform random choice | The streamer's own questions are the point of the quiz, and rotating them keeps every one in play |
 | Trivia source | Open Trivia Database plus the streamer's own | Only one of them | The service needs no setup, and the streamer's own are about the channel |

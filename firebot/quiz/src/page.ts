@@ -201,6 +201,14 @@ export async function applyChange(
           return `${label} must be a number, at least ${least}.`;
         }
       }
+      // A page that was open before this setting existed leaves it out.
+      let guessSeconds: number | undefined;
+      if (form.guessSeconds !== undefined) {
+        guessSeconds = Number(form.guessSeconds);
+        if (!Number.isFinite(guessSeconds) || guessSeconds < 5) {
+          return "Guess window must be a number of seconds, at least 5.";
+        }
+      }
       const worth: Record<string, number> = {};
       for (const entry of lines(form.worth)) {
         const [stars, points] = entry
@@ -232,6 +240,9 @@ export async function applyChange(
       }
       settings.enabled = form.enabled === "on";
       settings.serviceOn = form.serviceOn === "on";
+      if (guessSeconds !== undefined) {
+        settings.guessSeconds = guessSeconds;
+      }
       // A page that was open before this setting existed leaves it out.
       if (localAi) {
         settings.localAi = localAi;
@@ -330,6 +341,7 @@ export function pageData(quiz: Quiz) {
       intervalMinutes: settings.intervalMinutes,
       roundMinutes: settings.roundMinutes,
       hintMinutes: settings.hintMinutes,
+      guessSeconds: settings.guessSeconds,
       ownWeight: settings.ownWeight,
       worth: settings.worth,
       excluded: settings.excluded,

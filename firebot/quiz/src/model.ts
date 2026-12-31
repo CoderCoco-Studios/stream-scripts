@@ -17,6 +17,7 @@ export interface Settings {
   intervalMinutes: number;
   roundMinutes: number;
   hintMinutes: number;
+  guessSeconds: number; // how long a one-guess round takes
   ownWeight: number;
   worth: Record<string, number>; // star level -> points, overriding 1,000 for each star
   excluded: string[]; // lower-case usernames that cannot win or start a round
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   intervalMinutes: 40,
   roundMinutes: 5,
   hintMinutes: 1,
+  guessSeconds: 30,
   ownWeight: 3,
   worth: {},
   excluded: [],

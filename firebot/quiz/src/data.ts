@@ -96,6 +96,7 @@ function settingsFrom(value: unknown): Settings {
     ),
     roundMinutes: count(found.roundMinutes, DEFAULT_SETTINGS.roundMinutes, 1),
     hintMinutes: count(found.hintMinutes, DEFAULT_SETTINGS.hintMinutes, 0.1),
+    guessSeconds: count(found.guessSeconds, DEFAULT_SETTINGS.guessSeconds, 5),
     ownWeight: count(found.ownWeight, DEFAULT_SETTINGS.ownWeight),
     worth,
     excluded: strings(found.excluded).map((name) => name.toLowerCase()),

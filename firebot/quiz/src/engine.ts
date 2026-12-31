@@ -8,9 +8,16 @@ import {
   pickOwn,
   type Question,
 } from "./choose";
-import type { Chatter, Deps, QuizData, Settings, Timers } from "./model";
-import { speedScaled, worth } from "./scoring";
-import { isCorrect, letterHint, shuffledOrder } from "./text";
+import {
+  DEFAULT_SETTINGS,
+  type Chatter,
+  type Deps,
+  type QuizData,
+  type Settings,
+  type Timers,
+} from "./model";
+import { guessScaled, speedScaled, worth } from "./scoring";
+import { isCorrect, letterHint, normalise, shuffledOrder } from "./text";
 
 const MINUTE = 60 * 1000;
 const TICK_MS = 10 * 1000;
@@ -57,6 +64,12 @@ interface Round {
   order: number[];
   timers: unknown[];
   over: boolean;
+  // Set for a one-guess round only.
+  guessing?: {
+    windowMs: number;
+    guessed: Set<string>;
+    right: { chatter: Chatter; at: number }[];
+  };
 }
 
 interface Redemption {
@@ -71,6 +84,28 @@ export interface Redeemed {
   display: string;
   text: string;
   rewardId: string;
+}
+
+const isTrueFalse = (choices: string[]): boolean =>
+  choices.length === 2 &&
+  choices.every((choice) =>
+    ["true", "false"].includes(normalise(choice, false)),
+  );
+
+// One message, at most 500 characters: the answer and who got it, fastest first.
+function winnersMessage(answer: string, winners: string[]): string {
+  const head = `🎉 The answer was: ${answer}. Got it: `;
+  const more = ", and more";
+  let list = "";
+  for (const [index, winner] of winners.entries()) {
+    const next = list ? `${list}, ${winner}` : winner;
+    const tail = index + 1 < winners.length ? more : "";
+    if (head.length + next.length + tail.length > CHAT_LIMIT) {
+      return head + list + more;
+    }
+    list = next;
+  }
+  return head + list;
 }
 
 const starText = (stars: number): string =>
@@ -153,6 +188,10 @@ export class Quiz {
     const at = this.deps.now();
     this.lastChat = at;
     const round = this.round;
+    if (round?.guessing) {
+      this.onGuess(round, chatter, at);
+      return;
+    }
     if (!round || round.over || !isCorrect(chatter.text, round.question)) {
       return;
     }
@@ -167,6 +206,40 @@ export class Quiz {
         return;
       }
       this.win(round, chatter, at);
+    });
+  }
+
+  // A viewer's first message that is one of the options is their one guess.
+  // @spec QZ-076, QZ-077, QZ-018
+  private onGuess(round: Round, chatter: Chatter, at: number): void {
+    const { guessing, question } = round;
+    if (
+      !guessing ||
+      round.over ||
+      at - round.startedAt > guessing.windowMs ||
+      guessing.guessed.has(chatter.userId)
+    ) {
+      return;
+    }
+    const text = normalise(chatter.text, false);
+    const picked = question.choices?.find(
+      (choice) => normalise(choice, false) === text,
+    );
+    if (picked === undefined) {
+      return;
+    }
+    guessing.guessed.add(chatter.userId);
+    if (!isCorrect(picked, question)) {
+      return;
+    }
+    this.checks = this.checks.then(async () => {
+      if (this.round !== round || round.over) {
+        return;
+      }
+      if (await this.deps.isBarred(chatter)) {
+        return;
+      }
+      guessing.right.push({ chatter, at });
     });
   }
 
@@ -471,6 +544,16 @@ export class Quiz {
     this.deps.say(
       `🧠 Trivia ${starText(question.stars)} [${question.category}]: ${question.question}`,
     );
+    if (
+      question.choices?.length &&
+      (isTrueFalse(question.choices) ||
+        modelSaysSo ||
+        dependsOnChoices(question.question) ||
+        Math.ceil(roundMs / hintMs) - 1 < 1)
+    ) {
+      this.openGuessing(round, question);
+      return;
+    }
     const levels = Math.max(1, Math.floor(roundMs / hintMs));
     const lastLevel = Math.ceil(roundMs / hintMs) - 1;
     // The options come with the question when it cannot be read without them
@@ -516,6 +599,85 @@ export class Quiz {
         void this.close(round);
       }, roundMs),
     );
+  }
+
+  // The options come with the question, nobody gets a hint, and everyone who
+  // guessed right is paid when the window closes.
+  // @spec QZ-075, QZ-076, QZ-077, QZ-078, QZ-079
+  private openGuessing(round: Round, question: Question): void {
+    const windowMs =
+      (this.data.settings.guessSeconds ?? DEFAULT_SETTINGS.guessSeconds) * 1000;
+    round.guessing = { windowMs, guessed: new Set(), right: [] };
+    this.deps.say(`Options: ${question.choices?.join(" / ")}`);
+    round.timers.push(
+      this.timers.setTimeout(() => void this.closeGuessing(round), windowMs),
+    );
+  }
+
+  // @spec QZ-078, QZ-079, QZ-024, QZ-025, QZ-059
+  private async closeGuessing(round: Round): Promise<void> {
+    const { guessing, question } = round;
+    if (!guessing || round.over) {
+      return;
+    }
+    // Answers still being checked count.
+    await this.checks;
+    if (this.round !== round || round.over) {
+      return;
+    }
+    round.over = true;
+    const worthOf = worth(question.stars, this.data.settings.worth);
+    const paid = guessing.right
+      .map(({ chatter, at }) => {
+        const elapsed = Math.max(0, at - round.startedAt);
+        return {
+          chatter,
+          elapsed,
+          points: guessScaled(worthOf, elapsed, guessing.windowMs),
+        };
+      })
+      .sort((a, b) => a.elapsed - b.elapsed);
+    for (const { chatter, elapsed, points } of paid) {
+      const saved = this.deps.award(
+        { userId: chatter.userId, user: chatter.display },
+        points,
+        {
+          type: "quiz",
+          stars: question.stars,
+          category: question.category,
+          source: question.source,
+          seconds: Math.round(elapsed / 1000),
+        },
+      );
+      if (!saved) {
+        this.deps.log("a quiz win could not be recorded in the points history");
+      }
+    }
+    this.deps.note?.(
+      `round ended: one-guess, ${guessing.guessed.size} guessed, ${paid.length} right`,
+    );
+    if (paid.length) {
+      const at = new Date(this.deps.now()).toISOString();
+      this.data.winners = [
+        ...paid.map(({ chatter, points }) => ({
+          user: chatter.display,
+          points,
+          stars: question.stars,
+          at,
+        })),
+        ...this.data.winners,
+      ].slice(0, 10);
+      this.deps.save(this.data);
+      this.deps.say(
+        winnersMessage(
+          question.answer,
+          paid.map(({ chatter, points }) => `${chatter.display} (+${points})`),
+        ),
+      );
+    } else {
+      this.deps.say(`⏰ Nobody got it. The answer was: ${question.answer}`);
+    }
+    void this.close(round);
   }
 
   // @spec QZ-020, QZ-022, QZ-023, QZ-024, QZ-025

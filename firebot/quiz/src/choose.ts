@@ -97,7 +97,7 @@ export function matchCategory(
 const NEEDS_CHOICES = new RegExp(
   [
     String.raw`\b(of|from|in|among) (the|these|those) (following|below|listed|options|choices|answers)\b`,
-    String.raw`\bthe following\b`,
+    String.raw`\b(of|from|among) (these|those)\b`,
     String.raw`\bwhich (one )?of (these|those|them|the below)\b`,
     String.raw`\b(these|those|following|listed|below) (options|choices|answers)\b`,
     String.raw`\b(options|choices|answers) (below|above|listed)\b`,

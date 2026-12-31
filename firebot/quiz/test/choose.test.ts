@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chooseSource,
+  dependsOnChoices,
   matchCategory,
   nearestStars,
   pickOwn,
@@ -109,5 +110,24 @@ describe("choosing", () => {
     expect(matchCategory("computers", known)).toBe("Science: Computers");
     expect(matchCategory("cooking", known)).toBeUndefined();
     expect(matchCategory("", known)).toBeUndefined();
+  });
+});
+
+// @spec QZ-061
+describe("dependsOnChoices", () => {
+  it.each([
+    "Which of the following is NOT a real element?",
+    "Of these elements, which has the highest atomic number?",
+    "Which element is NOT a noble gas?",
+  ])("needs the options: %s", (question) => {
+    expect(dependsOnChoices(question)).toBe(true);
+  });
+
+  it.each([
+    "What does the following expression evaluate to: 2 + 2?",
+    "What is not a fruit?",
+    "Who painted the Mona Lisa?",
+  ])("reads fine alone: %s", (question) => {
+    expect(dependsOnChoices(question)).toBe(false);
   });
 });

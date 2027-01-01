@@ -118,7 +118,7 @@ A one-guess round is a round whose options are in chat from the first moment, so
 - [x] **QZ-079**: If nobody guessed the answer in a one-guess round, then the quiz shall post the answer and that nobody got it.
 - [x] **QZ-080**: The quiz shall fetch both multiple-choice and true or false questions from the trivia service, and give a true or false question the options True and False, in that order.
 - [x] **QZ-081**: The page shall let the streamer set the guess window, a number of seconds from 5 to 600, and the quiz shall use the default when a data file or the practice-mode data has none.
-- [x] **QZ-082**: Where a saved data file holds a guess window of 30 seconds that the streamer did not choose on the page, the quiz shall use the default window instead, so that a value written as the earlier default does not outlast a change of the default. A window the streamer saves on the page that differs from the default stays as chosen, including 30 seconds.
+- [x] **QZ-082**: Where a saved data file holds a guess window of 30 seconds that the streamer did not choose on the page, the quiz shall use the default window instead, so that a value written as the earlier default does not outlast a change of the default. A window the streamer saves on the page that differs from the default stays as chosen, including 30 seconds. A 30 saved before the quiz recorded choices cannot be told from the earlier default, so it is replaced too; the streamer sets 30 again on the page if they want it.
 
 ## Changes elsewhere
 

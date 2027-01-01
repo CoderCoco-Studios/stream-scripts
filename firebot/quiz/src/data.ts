@@ -12,6 +12,7 @@ import {
 import { normalise } from "./text";
 import {
   DEFAULT_SETTINGS,
+  EARLIER_GUESS_SECONDS,
   MAX_GUESS_SECONDS,
   type QuizData,
   type RewardSetting,
@@ -102,15 +103,23 @@ function settingsFrom(value: unknown): Settings {
     ),
     roundMinutes: count(found.roundMinutes, DEFAULT_SETTINGS.roundMinutes, 1),
     hintMinutes: count(found.hintMinutes, DEFAULT_SETTINGS.hintMinutes, 0.1),
-    guessSeconds: Math.min(
-      MAX_GUESS_SECONDS,
-      count(found.guessSeconds, DEFAULT_SETTINGS.guessSeconds, 5),
-    ),
+    guessSeconds: guessSeconds(found),
+    ...(found.guessChosen === true ? { guessChosen: true } : {}),
     ownWeight: count(found.ownWeight, DEFAULT_SETTINGS.ownWeight),
     worth,
     excluded: strings(found.excluded).map((name) => name.toLowerCase()),
     rewards,
   };
+}
+
+// The guess window: a saved 30 that the streamer did not choose is the earlier default.
+// @spec QZ-082
+function guessSeconds(found: Record<string, unknown>): number {
+  const saved = count(found.guessSeconds, DEFAULT_SETTINGS.guessSeconds, 5);
+  if (saved === EARLIER_GUESS_SECONDS && found.guessChosen !== true) {
+    return DEFAULT_SETTINGS.guessSeconds;
+  }
+  return Math.min(MAX_GUESS_SECONDS, saved);
 }
 
 // @spec QZ-047

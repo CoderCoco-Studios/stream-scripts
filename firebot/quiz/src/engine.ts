@@ -87,6 +87,14 @@ export interface Redeemed {
   rewardId: string;
 }
 
+// How long the guess window is, as viewers read it.
+function windowText(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return seconds % 60 === 0 && seconds >= 120
+    ? `${seconds / 60} minutes`
+    : `${seconds} seconds`;
+}
+
 const isTrueFalse = (choices: string[]): boolean =>
   choices.length === 2 &&
   choices.every((choice) =>
@@ -615,7 +623,9 @@ export class Quiz {
         MAX_GUESS_SECONDS,
       ) * 1000;
     round.guessing = { windowMs, guessed: new Set(), right: [] };
-    this.deps.say(`Options: ${question.choices?.join(" / ")}`);
+    this.deps.say(
+      `Options: ${question.choices?.join(" / ")}. One guess each, answers open for ${windowText(windowMs)}.`,
+    );
     round.timers.push(
       this.timers.setTimeout(() => void this.closeGuessing(round), windowMs),
     );

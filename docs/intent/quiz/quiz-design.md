@@ -89,10 +89,12 @@ whose options are posted with it (because the round has no hint, or the question
 without them). Hints add nothing to these, and a race would turn into viewers copying each
 other's pick, so these rounds run differently:
 
-- The bot posts the question with its options and no hints.
+- The bot posts the question with its options and no hints, and says how long answers are
+  accepted.
 - Each viewer gets one guess: their first message that is one of the options. Later messages from
   them are ignored, and the bot says nothing about guesses while the round is open.
-- The round lasts a short guess window, 30 seconds by default, and always lasts all of it. Then
+- The round lasts a guess window, 90 seconds by default, and always lasts all of it. Chat is often
+  small and slow to notice a question, so the window is long enough to read the options and pick. Then
   the bot posts the answer, and every viewer who guessed it gets points, scaled by when they
   guessed: all of the question's worth at the instant it was posted, falling in a straight line
   to half of it at the end of the window. Copying someone costs time, so a copier earns less.

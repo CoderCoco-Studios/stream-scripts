@@ -75,6 +75,26 @@ describe("the quiz's data file", () => {
     expect(data.questions).toHaveLength(0);
   });
 
+  // @spec QZ-082
+  it("replaces a saved 30-second window the streamer did not choose, and keeps one they did", () => {
+    const write = (settings: Record<string, unknown>) =>
+      fs.writeFileSync(
+        path.join(dir, "quiz.json"),
+        JSON.stringify({ settings, questions: [], winners: [] }),
+      );
+    write({ guessSeconds: 30 });
+    expect(loadData(dir).data.settings.guessSeconds).toBe(90);
+    write({ guessSeconds: 30, guessChosen: true });
+    expect(loadData(dir).data.settings).toMatchObject({
+      guessSeconds: 30,
+      guessChosen: true,
+    });
+    write({ guessSeconds: 45 });
+    expect(loadData(dir).data.settings.guessSeconds).toBe(45);
+    write({});
+    expect(loadData(dir).data.settings.guessSeconds).toBe(90);
+  });
+
   // @spec QZ-073
   it("keeps the local AI settings and mends bad ones", () => {
     fs.writeFileSync(

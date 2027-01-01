@@ -220,7 +220,7 @@ describe("changes", () => {
       worth: "",
       excluded: "",
     };
-    expect(quiz.data.settings.guessSeconds).toBe(30);
+    expect(quiz.data.settings.guessSeconds).toBe(90);
     expect(
       await applyChange("settings", { ...form, guessSeconds: "45" }, a),
     ).toBeUndefined();
@@ -233,6 +233,17 @@ describe("changes", () => {
     ).toMatch(/Guess window/);
     expect(await applyChange("settings", form, a)).toBeUndefined();
     expect(quiz.data.settings.guessSeconds).toBe(45);
+    expect(
+      await applyChange("settings", { ...form, guessSeconds: "30" }, a),
+    ).toBeUndefined();
+    expect(quiz.data.settings).toMatchObject({
+      guessSeconds: 30,
+      guessChosen: true,
+    });
+    expect(
+      await applyChange("settings", { ...form, guessSeconds: "90" }, a),
+    ).toBeUndefined();
+    expect(quiz.data.settings.guessChosen).toBeUndefined();
   });
 
   // @spec QZ-073

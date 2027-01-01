@@ -4,7 +4,12 @@ import { randomUUID } from "node:crypto";
 import type { Question } from "./choose";
 import type { Quiz } from "./engine";
 import { isLocalAddress, isLocalModel, type LocalAi } from "./localai";
-import { MAX_GUESS_SECONDS, type QuizData, type RewardSetting } from "./model";
+import {
+  DEFAULT_SETTINGS,
+  MAX_GUESS_SECONDS,
+  type QuizData,
+  type RewardSetting,
+} from "./model";
 import { normalise } from "./text";
 
 export const ROUTE_PREFIX = "quiz";
@@ -256,6 +261,11 @@ export async function applyChange(
       settings.serviceOn = form.serviceOn === "on";
       if (guessSeconds !== undefined) {
         settings.guessSeconds = guessSeconds;
+        if (guessSeconds === DEFAULT_SETTINGS.guessSeconds) {
+          delete settings.guessChosen;
+        } else {
+          settings.guessChosen = true;
+        }
       }
       // A page that was open before this setting existed leaves it out.
       if (localAi) {

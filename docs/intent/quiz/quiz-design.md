@@ -43,7 +43,8 @@ so in Firebot's log.
 ## A round
 
 A round is one question, from being posted to being won or timing out. Only one round is open at a
-time.
+time. The steps below are an open race. A [one-guess round](#one-guess-rounds) shares step 1 and
+differs in the rest.
 
 1. **Start.** A round starts on a timer (every 40 minutes while the stream is live, and only if
    someone chatted in the last 5 minutes), or from a redemption. The bot posts the question, its
@@ -52,7 +53,7 @@ time.
    next one in order. When it has none, or it has run out, the bot instead shows the answer with
    more of its letters revealed each time, such as `_ a r _ s`, then `M a r _ s`. Spaces and
    punctuation are always shown. A question from the trivia service has no hint phrases, so it
-   always uses letters. A trivia question also has multiple-choice options; the bot does not post
+   always uses letters. A trivia question is either multiple choice or true/false, and has options; the bot does not post
    them with the question, because the first letters of the answer would let viewers pick the
    matching option. They come in the last hint of the round, in place of its letters, as a final
    help; letters shown earlier stay in chat, which is the intended last-minute help. A round with
@@ -72,7 +73,7 @@ time.
    to 15 seconds later while the check waits; the round's time starts when it is posted. Only the question's text goes
    to the model, never to a model that Ollama runs on a remote host (the quiz asks Ollama about the model first), at an address the page limits to the streaming machine, and the model
    is told to unload as soon as it answers, so it takes no memory while the streamer plays.
-3. **Answers.** Every chat message while a round is open is checked as an answer.
+3. **Answers.** Every chat message while an open-race round is open is checked as an answer.
 4. **Win.** The first correct answer closes the round. The bot names the winner and their points,
    and the points are recorded.
 5. **Time out.** After 5 minutes with no correct answer the bot reveals the answer and the round

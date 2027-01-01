@@ -18,6 +18,8 @@ export interface Settings {
   roundMinutes: number;
   hintMinutes: number;
   guessSeconds: number; // how long a one-guess round takes
+  // Set when the streamer saved a guess window on the page that differs from the default.
+  guessChosen?: boolean;
   ownWeight: number;
   worth: Record<string, number>; // star level -> points, overriding 1,000 for each star
   excluded: string[]; // lower-case usernames that cannot win or start a round
@@ -40,6 +42,9 @@ export interface QuizData {
 // The longest guess window. A timer cannot be set much past 24 days, and a longer window is no use.
 export const MAX_GUESS_SECONDS = 600;
 
+// The default before it was raised; data files written then hold it without the streamer choosing it.
+export const EARLIER_GUESS_SECONDS = 30;
+
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   serviceOn: true,
@@ -47,7 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   intervalMinutes: 40,
   roundMinutes: 5,
   hintMinutes: 1,
-  guessSeconds: 30,
+  guessSeconds: 90,
   ownWeight: 3,
   worth: {},
   excluded: [],

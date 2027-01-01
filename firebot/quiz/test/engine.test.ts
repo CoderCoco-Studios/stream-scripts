@@ -322,6 +322,7 @@ describe("a round", () => {
         choices: ["True", "False"],
       });
     const SECOND = 1000;
+    const WINDOW = DEFAULT_SETTINGS.guessSeconds * SECOND;
     // The round starts at the very moment of the test's clock, so seconds count from zero.
     async function begin(r: Rig) {
       await r.quiz.start();
@@ -337,9 +338,23 @@ describe("a round", () => {
       expect(r.said).toHaveLength(2);
       expect(r.said[1]).toContain("True / False");
       r.said.length = 0;
-      await vi.advanceTimersByTimeAsync(20 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW - 10 * SECOND);
       expect(r.said).toEqual([]);
       r.quiz.stop();
+    });
+
+    // @spec QZ-076
+    it("says how long answers are accepted", async () => {
+      const a = rig([tf()]);
+      await begin(a);
+      expect(a.said[1]).toBe(
+        "Options: True / False. One guess each, answers open for 90 seconds.",
+      );
+      a.quiz.stop();
+      const b = rig([tf()], { guessSeconds: 45 });
+      await begin(b);
+      expect(b.said[1]).toContain("answers open for 45 seconds");
+      b.quiz.stop();
     });
 
     // @spec QZ-075
@@ -370,7 +385,7 @@ describe("a round", () => {
       await vi.advanceTimersByTimeAsync(10 * SECOND);
       expect(r.awards).toEqual([]);
       expect(r.said).toHaveLength(2);
-      await vi.advanceTimersByTimeAsync(20 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW - 10 * SECOND);
       expect(r.awards.map(({ user }) => user)).toEqual(["bob"]);
       r.quiz.stop();
     });
@@ -379,7 +394,7 @@ describe("a round", () => {
     it("ignores a guess that arrives after the window", async () => {
       const r = rig([pick()]);
       await begin(r);
-      await vi.advanceTimersByTimeAsync(30 * SECOND + 1);
+      await vi.advanceTimersByTimeAsync(WINDOW + 1);
       r.quiz.onChat(chat("amy", "Beatles"));
       await vi.advanceTimersByTimeAsync(0);
       expect(r.awards).toEqual([]);
@@ -411,7 +426,7 @@ describe("a round", () => {
         return false;
       };
       r.quiz.onChat(chat("amy", "Beatles"));
-      await vi.advanceTimersByTimeAsync(30 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW);
       r.quiz.onChat(chat("bob", "Beatles"));
       release();
       await vi.advanceTimersByTimeAsync(0);
@@ -434,10 +449,10 @@ describe("a round", () => {
       const r = rig([pick()]);
       await begin(r);
       r.quiz.onChat(chat("amy", "beatles"));
-      await vi.advanceTimersByTimeAsync(15 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW / 2);
       r.quiz.onChat(chat("bob", "The Beatles"));
       r.quiz.onChat(chat("cy", "Stones"));
-      await vi.advanceTimersByTimeAsync(20 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW - 10 * SECOND);
       expect(r.awards.map(({ user, points }) => [user, points])).toEqual([
         ["amy", 2000],
         ["bob", 1500],
@@ -446,7 +461,7 @@ describe("a round", () => {
         type: "quiz",
         stars: 2,
         source: "service",
-        seconds: 15,
+        seconds: 45,
       });
       expect(r.said.at(-1)).toContain("Beatles");
       expect(r.said.at(-1)).toContain("amy");
@@ -467,7 +482,7 @@ describe("a round", () => {
       await begin(r);
       r.quiz.onChat(chat("botty", "Beatles"));
       r.quiz.onChat(chat("amy", "Beatles"));
-      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW + SECOND);
       expect(r.awards.map(({ user }) => user)).toEqual(["amy"]);
       r.quiz.stop();
     });
@@ -479,7 +494,7 @@ describe("a round", () => {
       for (let i = 0; i < 60; i += 1) {
         r.quiz.onChat(chat(`viewer_with_a_long_name_${i}`, "Beatles"));
       }
-      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW + SECOND);
       expect(r.awards).toHaveLength(60);
       expect(r.said.at(-1)!.length).toBeLessThanOrEqual(500);
       expect(r.said.at(-1)).toContain("and more");
@@ -491,7 +506,7 @@ describe("a round", () => {
       const r = rig([pick()], {}, false);
       await begin(r);
       r.quiz.onChat(chat("amy", "Beatles"));
-      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW + SECOND);
       expect(r.said.at(-1)).toContain("amy");
       r.quiz.stop();
     });
@@ -501,7 +516,7 @@ describe("a round", () => {
       const r = rig([pick()]);
       await begin(r);
       r.quiz.onChat(chat("amy", "Stones"));
-      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW + SECOND);
       expect(r.awards).toEqual([]);
       expect(r.said.at(-1)).toMatch(/nobody/i);
       expect(r.said.at(-1)).toContain("Beatles");
@@ -521,7 +536,7 @@ describe("a round", () => {
         rewardId: "r1",
       });
       expect(r.said.join("\n")).toMatch(/waiting/);
-      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      await vi.advanceTimersByTimeAsync(WINDOW + SECOND);
       expect(r.said.join("\n")).toContain("Question b?");
       r.quiz.stop();
     });

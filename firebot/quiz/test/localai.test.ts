@@ -206,8 +206,14 @@ describe("a model that Ollama runs on a remote host", () => {
 
   // @spec QZ-072
   it.each([
-    ["a remote host", { remote_host: "https://ollama.com:443" }],
-    ["a remote model", { remote_model: "gpt-oss:120b" }],
+    [
+      "a remote host",
+      { details: { family: "qwen3" }, remote_host: "https://ollama.com:443" },
+    ],
+    [
+      "a remote model",
+      { details: { family: "qwen3" }, remote_model: "gpt-oss:120b" },
+    ],
   ])("is not sent a question when it reports %s", async (_name, info) => {
     const post = routed(info);
     expect(await needsChoicesFromModel("Q?", on, post)).toBeUndefined();

@@ -8,8 +8,14 @@ import {
   type Poster,
 } from "../src/localai";
 
+// Answers the check that the model runs here as a local model, and every other
+// request with `body`.
 const answering = (body: unknown, ok = true) => {
-  return vi.fn<Poster>(async () => ({ ok, json: async () => body }));
+  return vi.fn<Poster>(async (url) => ({
+    ok,
+    json: async () =>
+      url.endsWith("/api/show") ? { details: { family: "qwen3" } } : body,
+  }));
 };
 
 // The request that carries the question or the warm-up, as opposed to the
@@ -222,6 +228,8 @@ describe("a model that Ollama runs on a remote host", () => {
     ["an empty object", {}],
     ["a list", []],
     ["text", "ok"],
+    ["an error body", { error: "unavailable" }],
+    ["details that are not an object", { details: "none" }],
   ])(
     "is not sent a question when Ollama describes it as %s",
     async (_name, info) => {

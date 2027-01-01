@@ -228,6 +228,9 @@ describe("changes", () => {
     expect(
       await applyChange("settings", { ...form, guessSeconds: "3" }, a),
     ).toMatch(/Guess window/);
+    expect(
+      await applyChange("settings", { ...form, guessSeconds: "601" }, a),
+    ).toMatch(/Guess window/);
     expect(await applyChange("settings", form, a)).toBeUndefined();
     expect(quiz.data.settings.guessSeconds).toBe(45);
   });

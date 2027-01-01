@@ -48,7 +48,7 @@ prefix: QZ
 ## Winning and points
 
 - [x] **QZ-020**: When a correct answer arrives in an open-race round, the quiz shall close the round, post the winner's name and points in chat, and ignore every later message for that round.
-- [x] **QZ-021**: If two correct answers arrive in the same instant, then the quiz shall give the win to the one Firebot delivered first.
+- [x] **QZ-021**: If two correct answers arrive in the same instant in an open-race round, then the quiz shall give the win to the one Firebot delivered first.
 - [x] **QZ-022**: The quiz shall set a question's worth to 1,000 points for each star, unless the streamer has set a different worth for that star level on the page.
 - [x] **QZ-023**: The quiz shall award the winner of an open-race round the worth scaled by speed: all of it for an answer in the first minute, falling in a straight line to half of it at the end of the round, rounded to a whole number.
 - [x] **QZ-024**: When a round is won, the quiz shall record the points through the service as one record of type `quiz`, holding the stars, the category, whether the question came from the trivia service or the streamer's own, and the seconds the answer took.
@@ -113,11 +113,11 @@ A one-guess round is a round whose options are in chat from the first moment, so
 
 - [x] **QZ-075**: The quiz shall run a round as a one-guess round when the open question is a true or false question, or has multiple-choice options that are posted with the question (QZ-060's no-hint case, QZ-061, QZ-070), and as an open-race round otherwise.
 - [x] **QZ-076**: In a one-guess round, the quiz shall post the options right after the question, post no hint, and count a viewer's first message that is one of the options, after both are normalised as in QZ-016, as that viewer's one guess. The quiz shall ignore that viewer's later messages for the round, and shall say nothing in chat about any guess until the round closes.
-- [x] **QZ-077**: In a one-guess round, the quiz shall close the round after a guess window of 30 seconds, a time the streamer can change on the page, shall ignore a message that arrives after it, and shall not close the round early, whoever has guessed.
+- [x] **QZ-077**: In a one-guess round, the quiz shall close the round after a guess window of 30 seconds, a time the streamer can change on the page (5 to 600 seconds; a saved value outside that is brought within it), shall ignore a message that arrives after it, and shall not close the round early, whoever has guessed.
 - [x] **QZ-078**: When a one-guess round closes, the quiz shall give every viewer whose guess was the answer and who may win (QZ-018) the question's worth (QZ-022) scaled by the time of that viewer's guess: all of it for a guess at the instant the question was posted, falling in a straight line to half of it at the end of the window, rounded to a whole number. It shall record each award as QZ-024 says, and post the answer and the viewers who won with their points in one message that fits in 500 characters, shortening the list with "and more" when needed.
 - [x] **QZ-079**: If nobody guessed the answer in a one-guess round, then the quiz shall post the answer and that nobody got it.
 - [x] **QZ-080**: The quiz shall fetch both multiple-choice and true or false questions from the trivia service, and give a true or false question the options True and False, in that order.
-- [x] **QZ-081**: The page shall let the streamer set the guess window, a number of seconds of at least 5, and the quiz shall use the default when a data file or the practice-mode data has none.
+- [x] **QZ-081**: The page shall let the streamer set the guess window, a number of seconds from 5 to 600, and the quiz shall use the default when a data file or the practice-mode data has none.
 
 ## Changes elsewhere
 

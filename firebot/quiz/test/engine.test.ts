@@ -399,6 +399,37 @@ describe("a round", () => {
     });
 
     // @spec QZ-078
+    it("pays a correct guess that arrives in the last instant while another check is pending", async () => {
+      const r = rig([pick()]);
+      await begin(r);
+      let release: () => void = () => undefined;
+      const slow = new Promise<void>((resolve) => (release = resolve));
+      r.deps.isBarred = async ({ username }) => {
+        if (username === "amy") {
+          await slow;
+        }
+        return false;
+      };
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(30 * SECOND);
+      r.quiz.onChat(chat("bob", "Beatles"));
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(r.awards.map(({ user }) => user).sort()).toEqual(["amy", "bob"]);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-077
+    it("keeps an oversized saved window within the limit", async () => {
+      const r = rig([pick()], { guessSeconds: 99_999_999 });
+      await begin(r);
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(601 * SECOND);
+      expect(r.awards).toHaveLength(1);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-078
     it("pays everyone right, scaled by when they guessed, and records each", async () => {
       const r = rig([pick()]);
       await begin(r);

@@ -37,6 +37,9 @@ export interface QuizData {
   winners: Winner[];
 }
 
+// The longest guess window. A timer cannot be set much past 24 days, and a longer window is no use.
+export const MAX_GUESS_SECONDS = 600;
+
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   serviceOn: true,

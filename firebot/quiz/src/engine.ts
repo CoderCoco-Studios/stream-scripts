@@ -10,6 +10,7 @@ import {
 } from "./choose";
 import {
   DEFAULT_SETTINGS,
+  MAX_GUESS_SECONDS,
   type Chatter,
   type Deps,
   type QuizData,
@@ -609,7 +610,10 @@ export class Quiz {
   // @spec QZ-075, QZ-076, QZ-077, QZ-078, QZ-079
   private openGuessing(round: Round, question: Question): void {
     const windowMs =
-      (this.data.settings.guessSeconds ?? DEFAULT_SETTINGS.guessSeconds) * 1000;
+      Math.min(
+        this.data.settings.guessSeconds ?? DEFAULT_SETTINGS.guessSeconds,
+        MAX_GUESS_SECONDS,
+      ) * 1000;
     round.guessing = { windowMs, guessed: new Set(), right: [] };
     this.deps.say(`Options: ${question.choices?.join(" / ")}`);
     round.timers.push(
@@ -623,8 +627,12 @@ export class Quiz {
     if (!guessing || round.over) {
       return;
     }
-    // Answers still being checked count.
-    await this.checks;
+    // Answers still being checked count, including ones queued while waiting.
+    let waiting: Promise<void>;
+    do {
+      waiting = this.checks;
+      await waiting;
+    } while (waiting !== this.checks);
     if (this.round !== round || round.over) {
       return;
     }

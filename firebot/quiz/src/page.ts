@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { Question } from "./choose";
 import type { Quiz } from "./engine";
 import { isLocalAddress, isLocalModel, type LocalAi } from "./localai";
-import type { QuizData, RewardSetting } from "./model";
+import { MAX_GUESS_SECONDS, type QuizData, type RewardSetting } from "./model";
 import { normalise } from "./text";
 
 export const ROUTE_PREFIX = "quiz";
@@ -205,8 +205,12 @@ export async function applyChange(
       let guessSeconds: number | undefined;
       if (form.guessSeconds !== undefined) {
         guessSeconds = Number(form.guessSeconds);
-        if (!Number.isFinite(guessSeconds) || guessSeconds < 5) {
-          return "Guess window must be a number of seconds, at least 5.";
+        if (
+          !Number.isFinite(guessSeconds) ||
+          guessSeconds < 5 ||
+          guessSeconds > MAX_GUESS_SECONDS
+        ) {
+          return `Guess window must be a number of seconds, from 5 to ${MAX_GUESS_SECONDS}.`;
         }
       }
       const worth: Record<string, number> = {};

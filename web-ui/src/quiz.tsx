@@ -167,6 +167,7 @@ function SettingsForm({
     intervalMinutes: String(settings.intervalMinutes),
     roundMinutes: String(settings.roundMinutes),
     hintMinutes: String(settings.hintMinutes),
+    guessSeconds: String(settings.guessSeconds),
     ownWeight: String(settings.ownWeight),
     worth: Object.entries(settings.worth)
       .map(([s, p]) => `${s}=${p}`)
@@ -176,7 +177,12 @@ function SettingsForm({
   const set = (key: keyof typeof v) => (e: { target: { value: string } }) =>
     setV({ ...v, [key]: e.target.value });
   const number = (
-    key: "intervalMinutes" | "roundMinutes" | "hintMinutes" | "ownWeight",
+    key:
+      | "intervalMinutes"
+      | "roundMinutes"
+      | "hintMinutes"
+      | "guessSeconds"
+      | "ownWeight",
     label: string,
     min: number,
   ) => (
@@ -245,6 +251,11 @@ function SettingsForm({
         {number("intervalMinutes", "Minutes between questions", 1)}
         {number("roundMinutes", "Round length in minutes", 1)}
         {number("hintMinutes", "Minutes between hints", 0.1)}
+        {number(
+          "guessSeconds",
+          "Seconds to guess in a true/false or pick-one question",
+          5,
+        )}
         {number("ownWeight", "Your questions are this many times as likely", 0)}
       </div>
       <Label htmlFor="worth">

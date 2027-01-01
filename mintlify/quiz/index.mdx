@@ -34,6 +34,17 @@ Every 40 minutes while you are live, the bot posts a question with its stars and
 - The first correct answer wins. The bot names the winner and their points, and the round closes.
 - If nobody answers in time, the bot gives the answer and the round closes.
 
+### True/false and pick-one questions
+
+A true or false question, and a multiple-choice question whose options are posted with it, run as a **one-guess round** instead of a race:
+
+- The bot posts the question and its options, for example `Options: True / False`, and no hints.
+- Each viewer gets one guess: the first message they send that is one of the options. Anything else they type is ignored, and so is every message after their guess. The bot says nothing about guesses until the round ends.
+- The round lasts the guess window, 30 seconds unless you change it on the page, always the whole time. Then the bot gives the answer and names everyone who got it.
+- Everyone who guessed right is paid. A guess at the instant the question appears earns all of the question's points, falling in a straight line to half of them at the end of the window. Copying someone else's guess in chat is slower, so it earns less.
+
+A multiple-choice question whose options only appear in the last hint is still a race, because its hints are the point of the round. Change the guess window on the page.
+
 Only one round is open at a time. Nothing is asked twice in one stream. If every question that fits has been asked, the bot says so and no round starts. A round that is open when Firebot closes is dropped, and nothing is awarded for it.
 
 The streamer, the bot account, Known Bots and any usernames you list on the page can never win, and their messages are never checked as answers. The bot, Known Bots and listed usernames also cannot start a quiz by redemption, and the bot says so in chat. Your own redeem does start a round, so you can create a quiz reward and test it yourself; you still cannot win it.

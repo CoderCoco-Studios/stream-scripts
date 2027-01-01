@@ -8,11 +8,12 @@ const batch = (
     wrong?: string[];
     difficulty?: string;
     category?: string;
+    type?: string;
   }[],
 ) => ({
   response_code: 0,
-  results: items.map(({ q, a, wrong, difficulty, category }) => ({
-    type: "multiple",
+  results: items.map(({ q, a, wrong, difficulty, category, type }) => ({
+    type: type ?? "multiple",
     difficulty: difficulty ?? "easy",
     category: encodeURIComponent(category ?? "Geography"),
     question: encodeURIComponent(q),
@@ -67,6 +68,26 @@ describe("the trivia service", () => {
     expect(urls.at(-1)).toContain("difficulty=hard");
     expect(urls.at(-1)).toContain("category=22");
     expect(trivia.categories()).toEqual(["Geography", "Entertainment: Music"]);
+  });
+
+  // @spec QZ-080
+  it("asks for both kinds of question and gives a true or false one True and False", async () => {
+    const { fn, urls } = fetcher({
+      "api_category.php": categories,
+      "api.php": batch([
+        {
+          q: "The sky is green.",
+          a: "False",
+          wrong: ["True"],
+          type: "boolean",
+        },
+      ]),
+    });
+    const trivia = new Trivia(fn as never, () => 0.99);
+    const question = await trivia.question({}, new Set());
+    expect(question?.choices).toEqual(["True", "False"]);
+    expect(question?.answer).toBe("False");
+    expect(urls.at(-1)).not.toContain("type=multiple");
   });
 
   // @spec QZ-030

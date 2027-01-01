@@ -17,6 +17,7 @@ export interface Settings {
   intervalMinutes: number;
   roundMinutes: number;
   hintMinutes: number;
+  guessSeconds: number; // how long a one-guess round takes
   ownWeight: number;
   worth: Record<string, number>; // star level -> points, overriding 1,000 for each star
   excluded: string[]; // lower-case usernames that cannot win or start a round
@@ -36,6 +37,9 @@ export interface QuizData {
   winners: Winner[];
 }
 
+// The longest guess window. A timer cannot be set much past 24 days, and a longer window is no use.
+export const MAX_GUESS_SECONDS = 600;
+
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   serviceOn: true,
@@ -43,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   intervalMinutes: 40,
   roundMinutes: 5,
   hintMinutes: 1,
+  guessSeconds: 30,
   ownWeight: 3,
   worth: {},
   excluded: [],

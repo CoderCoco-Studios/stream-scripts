@@ -305,6 +305,228 @@ describe("a round", () => {
     r.quiz.stop();
   });
 
+  describe("one-guess rounds", () => {
+    const pick = (extra: Partial<Question> = {}) =>
+      own("a", "Beatles", {
+        source: "service",
+        question: "Which band is NOT from the US?",
+        stars: 2,
+        choices: ["Beatles", "Stones", "Kinks", "Who"],
+        ...extra,
+      });
+    const tf = () =>
+      own("t", "False", {
+        source: "service",
+        question: "The sky is green.",
+        stars: 1,
+        choices: ["True", "False"],
+      });
+    const SECOND = 1000;
+    // The round starts at the very moment of the test's clock, so seconds count from zero.
+    async function begin(r: Rig) {
+      await r.quiz.start();
+      await vi.advanceTimersByTimeAsync(39 * MINUTE);
+      r.quiz.onChat(chat("alice", "hi"));
+      await vi.advanceTimersByTimeAsync(MINUTE);
+    }
+
+    // @spec QZ-075, QZ-076
+    it("runs a true or false question with its options and no hints", async () => {
+      const r = rig([tf()]);
+      await begin(r);
+      expect(r.said).toHaveLength(2);
+      expect(r.said[1]).toContain("True / False");
+      r.said.length = 0;
+      await vi.advanceTimersByTimeAsync(20 * SECOND);
+      expect(r.said).toEqual([]);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-075
+    it("runs a multiple-choice question whose options came with it, and leaves a hinted one an open race", async () => {
+      const a = rig([pick()]);
+      await begin(a);
+      a.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(5 * SECOND);
+      expect(a.awards).toEqual([]);
+      a.quiz.stop();
+      const b = rig([pick({ question: "Which band is from Liverpool?" })]);
+      await begin(b);
+      b.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(b.awards).toHaveLength(1);
+      b.quiz.stop();
+    });
+
+    // @spec QZ-076, QZ-077
+    it("counts only a viewer's first message that is an option, and waits out the whole window", async () => {
+      const r = rig([pick()]);
+      await begin(r);
+      r.quiz.onChat(chat("amy", "lol what"));
+      await vi.advanceTimersByTimeAsync(2 * SECOND);
+      r.quiz.onChat(chat("amy", "the stones!"));
+      r.quiz.onChat(chat("amy", "Beatles"));
+      r.quiz.onChat(chat("bob", "Beatles"));
+      await vi.advanceTimersByTimeAsync(10 * SECOND);
+      expect(r.awards).toEqual([]);
+      expect(r.said).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(20 * SECOND);
+      expect(r.awards.map(({ user }) => user)).toEqual(["bob"]);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-077
+    it("ignores a guess that arrives after the window", async () => {
+      const r = rig([pick()]);
+      await begin(r);
+      await vi.advanceTimersByTimeAsync(30 * SECOND + 1);
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(r.awards).toEqual([]);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-077
+    it("uses the window the streamer set", async () => {
+      const r = rig([pick()], { guessSeconds: 10 });
+      await begin(r);
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(9 * SECOND);
+      expect(r.awards).toEqual([]);
+      await vi.advanceTimersByTimeAsync(2 * SECOND);
+      expect(r.awards).toHaveLength(1);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-078
+    it("pays a correct guess that arrives in the last instant while another check is pending", async () => {
+      const r = rig([pick()]);
+      await begin(r);
+      let release: () => void = () => undefined;
+      const slow = new Promise<void>((resolve) => (release = resolve));
+      r.deps.isBarred = async ({ username }) => {
+        if (username === "amy") {
+          await slow;
+        }
+        return false;
+      };
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(30 * SECOND);
+      r.quiz.onChat(chat("bob", "Beatles"));
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(r.awards.map(({ user }) => user).sort()).toEqual(["amy", "bob"]);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-077
+    it("keeps an oversized saved window within the limit", async () => {
+      const r = rig([pick()], { guessSeconds: 99_999_999 });
+      await begin(r);
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(601 * SECOND);
+      expect(r.awards).toHaveLength(1);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-078
+    it("pays everyone right, scaled by when they guessed, and records each", async () => {
+      const r = rig([pick()]);
+      await begin(r);
+      r.quiz.onChat(chat("amy", "beatles"));
+      await vi.advanceTimersByTimeAsync(15 * SECOND);
+      r.quiz.onChat(chat("bob", "The Beatles"));
+      r.quiz.onChat(chat("cy", "Stones"));
+      await vi.advanceTimersByTimeAsync(20 * SECOND);
+      expect(r.awards.map(({ user, points }) => [user, points])).toEqual([
+        ["amy", 2000],
+        ["bob", 1500],
+      ]);
+      expect(r.awards[1].data).toMatchObject({
+        type: "quiz",
+        stars: 2,
+        source: "service",
+        seconds: 15,
+      });
+      expect(r.said.at(-1)).toContain("Beatles");
+      expect(r.said.at(-1)).toContain("amy");
+      expect(r.said.at(-1)).toContain("bob");
+      expect(r.said.at(-1)).not.toContain("cy");
+      expect(r.paused.at(-1)).toBe(false);
+      expect(r.quiz.data.winners.map(({ user }) => user)).toEqual([
+        "amy",
+        "bob",
+      ]);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-078, QZ-018
+    it("pays no barred account", async () => {
+      const r = rig([pick()]);
+      r.barred.add("botty");
+      await begin(r);
+      r.quiz.onChat(chat("botty", "Beatles"));
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      expect(r.awards.map(({ user }) => user)).toEqual(["amy"]);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-078
+    it("fits a long list of winners in one chat message", async () => {
+      const r = rig([pick()]);
+      await begin(r);
+      for (let i = 0; i < 60; i += 1) {
+        r.quiz.onChat(chat(`viewer_with_a_long_name_${i}`, "Beatles"));
+      }
+      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      expect(r.awards).toHaveLength(60);
+      expect(r.said.at(-1)!.length).toBeLessThanOrEqual(500);
+      expect(r.said.at(-1)).toContain("and more");
+      r.quiz.stop();
+    });
+
+    // @spec QZ-078
+    it("still announces the result when the points cannot be recorded", async () => {
+      const r = rig([pick()], {}, false);
+      await begin(r);
+      r.quiz.onChat(chat("amy", "Beatles"));
+      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      expect(r.said.at(-1)).toContain("amy");
+      r.quiz.stop();
+    });
+
+    // @spec QZ-079
+    it("posts the answer when nobody got it", async () => {
+      const r = rig([pick()]);
+      await begin(r);
+      r.quiz.onChat(chat("amy", "Stones"));
+      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      expect(r.awards).toEqual([]);
+      expect(r.said.at(-1)).toMatch(/nobody/i);
+      expect(r.said.at(-1)).toContain("Beatles");
+      expect(r.paused.at(-1)).toBe(false);
+      r.quiz.stop();
+    });
+
+    // @spec QZ-077
+    it("starts the next waiting redemption when the window closes", async () => {
+      const r = rig([pick(), own("b", "Paris")]);
+      await begin(r);
+      await r.quiz.onRedemption({
+        userId: "id-x",
+        username: "x",
+        display: "x",
+        text: "Music",
+        rewardId: "r1",
+      });
+      expect(r.said.join("\n")).toMatch(/waiting/);
+      await vi.advanceTimersByTimeAsync(31 * SECOND);
+      expect(r.said.join("\n")).toContain("Question b?");
+      r.quiz.stop();
+    });
+  });
+
   // @spec QZ-070
   it("posts the options with a question the model says needs them", async () => {
     const q = own("a", "Gold", {

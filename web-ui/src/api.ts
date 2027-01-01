@@ -49,6 +49,7 @@ export interface QuizSettings {
   intervalMinutes: number;
   roundMinutes: number;
   hintMinutes: number;
+  guessSeconds: number;
   ownWeight: number;
   worth: Record<string, number>;
   excluded: string[];

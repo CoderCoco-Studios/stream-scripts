@@ -25,3 +25,16 @@ export function speedScaled(
     roundMs > full ? Math.min(1, (elapsedMs - full) / (roundMs - full)) : 1;
   return Math.round(points * (1 - 0.5 * used));
 }
+
+// In a one-guess round: all of it for a guess at the instant the question was posted, then a
+// straight line down to half of it at the end of the guess window.
+// @spec QZ-078
+export function guessScaled(
+  points: number,
+  elapsedMs: number,
+  windowMs: number,
+): number {
+  const used =
+    windowMs > 0 ? Math.min(1, Math.max(0, elapsedMs / windowMs)) : 1;
+  return Math.round(points * (1 - 0.5 * used));
+}

@@ -43,7 +43,8 @@ so in Firebot's log.
 ## A round
 
 A round is one question, from being posted to being won or timing out. Only one round is open at a
-time.
+time. The steps below are an open race. A [one-guess round](#one-guess-rounds) shares step 1 and
+differs in the rest.
 
 1. **Start.** A round starts on a timer (every 40 minutes while the stream is live, and only if
    someone chatted in the last 5 minutes), or from a redemption. The bot posts the question, its
@@ -52,7 +53,7 @@ time.
    next one in order. When it has none, or it has run out, the bot instead shows the answer with
    more of its letters revealed each time, such as `_ a r _ s`, then `M a r _ s`. Spaces and
    punctuation are always shown. A question from the trivia service has no hint phrases, so it
-   always uses letters. A trivia question also has multiple-choice options; the bot does not post
+   always uses letters. A trivia question is either multiple choice or true/false, and has options; the bot does not post
    them with the question, because the first letters of the answer would let viewers pick the
    matching option. They come in the last hint of the round, in place of its letters, as a final
    help; letters shown earlier stay in chat, which is the intended last-minute help. A round with
@@ -72,7 +73,7 @@ time.
    to 15 seconds later while the check waits; the round's time starts when it is posted. Only the question's text goes
    to the model, never to a model that Ollama runs on a remote host (the quiz asks Ollama about the model first), at an address the page limits to the streaming machine, and the model
    is told to unload as soon as it answers, so it takes no memory while the streamer plays.
-3. **Answers.** Every chat message while a round is open is checked as an answer.
+3. **Answers.** Every chat message while an open-race round is open is checked as an answer.
 4. **Win.** The first correct answer closes the round. The bot names the winner and their points,
    and the points are recorded.
 5. **Time out.** After 5 minutes with no correct answer the bot reveals the answer and the round
@@ -80,6 +81,25 @@ time.
 
 The streamer and bot accounts, Known Bots and the usernames the streamer lists on the quiz page can neither
 win nor start a quiz by redemption. Their messages are never checked as answers.
+
+### One-guess rounds
+
+Some questions are a pick, not a recall: a true or false question, and a multiple-choice question
+whose options are posted with it (because the round has no hint, or the question cannot be read
+without them). Hints add nothing to these, and a race would turn into viewers copying each
+other's pick, so these rounds run differently:
+
+- The bot posts the question with its options and no hints.
+- Each viewer gets one guess: their first message that is one of the options. Later messages from
+  them are ignored, and the bot says nothing about guesses while the round is open.
+- The round lasts a short guess window, 30 seconds by default, and always lasts all of it. Then
+  the bot posts the answer, and every viewer who guessed it gets points, scaled by when they
+  guessed: all of the question's worth at the instant it was posted, falling in a straight line
+  to half of it at the end of the window. Copying someone costs time, so a copier earns less.
+
+A multiple-choice question whose options arrive only in the last hint stays an open race: its
+hints are the point of the round, and the options are a late help. The trivia service supplies
+both multiple-choice and true or false questions.
 
 ### Answers
 
@@ -194,6 +214,7 @@ the streaming machine and only from a page it served itself.
 | Star scale | Open ended, 1,000 per star | A fixed five-level table | The streamer adds levels as they go, and points follow with no setup |
 | Rewards | The quiz creates its own, one per star level, and pauses them while a round is open, with the waiting line as the fallback | The streamer sets them up by hand; one reward with cost tiers; disabling the rewards | A reward has one fixed cost; creating them lets the quiz change them, so pausing always works; a paused reward stays visible |
 | Hints | The streamer's hint phrases when a question has them, letters of the answer revealed over time otherwise | Letters only; written hints required on every question | Phrases let the streamer give clues without handing out the answer, and letters keep any question, including trivia from the service, playable |
+| One guess | Pick-style rounds give each viewer one guess in a fixed window and pay everyone right by time | First correct answer wins, as in open rounds | Options in chat make an early correct answer luck or copying; a fixed window lets everyone pick for themselves |
 | Speed | Linear, from full to half | Fixed worth | Rewards quick answers without making a late correct one worthless |
 | Choosing | Weighted towards the streamer's own questions, which rotate; nothing repeats within a stream | Uniform random choice | The streamer's own questions are the point of the quiz, and rotating them keeps every one in play |
 | Trivia source | Open Trivia Database plus the streamer's own | Only one of them | The service needs no setup, and the streamer's own are about the channel |

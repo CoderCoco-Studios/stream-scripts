@@ -21,6 +21,7 @@ type Fetcher = (
 interface Raw {
   difficulty: string;
   category: string;
+  type?: string;
   question: string;
   correct_answer: string;
   incorrect_answers: string[];
@@ -116,7 +117,6 @@ export class Trivia {
       try {
         const query = new URLSearchParams({
           amount: "10",
-          type: "multiple",
           encode: "url3986",
         });
         if (category) {
@@ -159,9 +159,14 @@ export class Trivia {
   private fromRaw(raw: Raw): Question {
     const answer = decode(raw.correct_answer);
     const choices = [answer, ...raw.incorrect_answers.map(decode)];
-    for (let i = choices.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(this.random() * (i + 1));
-      [choices[i], choices[j]] = [choices[j], choices[i]];
+    if (raw.type === "boolean") {
+      // True or false questions always read the same way round.
+      choices.sort((a, b) => (a === "True" ? -1 : b === "True" ? 1 : 0));
+    } else {
+      for (let i = choices.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(this.random() * (i + 1));
+        [choices[i], choices[j]] = [choices[j], choices[i]];
+      }
     }
     const question = decode(raw.question);
     return {

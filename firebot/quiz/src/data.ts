@@ -12,6 +12,7 @@ import {
 import { normalise } from "./text";
 import {
   DEFAULT_SETTINGS,
+  MAX_GUESS_SECONDS,
   type QuizData,
   type RewardSetting,
   type Settings,
@@ -101,6 +102,10 @@ function settingsFrom(value: unknown): Settings {
     ),
     roundMinutes: count(found.roundMinutes, DEFAULT_SETTINGS.roundMinutes, 1),
     hintMinutes: count(found.hintMinutes, DEFAULT_SETTINGS.hintMinutes, 0.1),
+    guessSeconds: Math.min(
+      MAX_GUESS_SECONDS,
+      count(found.guessSeconds, DEFAULT_SETTINGS.guessSeconds, 5),
+    ),
     ownWeight: count(found.ownWeight, DEFAULT_SETTINGS.ownWeight),
     worth,
     excluded: strings(found.excluded).map((name) => name.toLowerCase()),

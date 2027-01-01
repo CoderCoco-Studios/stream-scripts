@@ -209,6 +209,32 @@ describe("changes", () => {
     ).toMatch(/stars=points/);
   });
 
+  // @spec QZ-081
+  it("saves the guess window, rejects one under 5 seconds, and keeps it when a stale page leaves it out", async () => {
+    const { a, quiz } = actions();
+    const form = {
+      intervalMinutes: "20",
+      roundMinutes: "4",
+      hintMinutes: "0.5",
+      ownWeight: "5",
+      worth: "",
+      excluded: "",
+    };
+    expect(quiz.data.settings.guessSeconds).toBe(30);
+    expect(
+      await applyChange("settings", { ...form, guessSeconds: "45" }, a),
+    ).toBeUndefined();
+    expect(quiz.data.settings.guessSeconds).toBe(45);
+    expect(
+      await applyChange("settings", { ...form, guessSeconds: "3" }, a),
+    ).toMatch(/Guess window/);
+    expect(
+      await applyChange("settings", { ...form, guessSeconds: "601" }, a),
+    ).toMatch(/Guess window/);
+    expect(await applyChange("settings", form, a)).toBeUndefined();
+    expect(quiz.data.settings.guessSeconds).toBe(45);
+  });
+
   // @spec QZ-073
   it("saves the local AI check, and keeps it when a stale page leaves it out", async () => {
     const { a, quiz } = actions();
